@@ -168,32 +168,6 @@ export function SessionStage({
           </button>
         ) : null}
 
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
-          <div className="flex items-center gap-2 rounded-full bg-black/35 px-3 py-1.5 backdrop-blur">
-            <Mic
-              className={cn(
-                'h-3.5 w-3.5',
-                view.micOn ? 'text-primary' : 'text-muted-foreground',
-              )}
-              aria-hidden="true"
-            />
-            <div className="flex h-5 items-end gap-[3px]" aria-hidden="true">
-              {Array.from({ length: 14 }).map((_, index) => {
-                const active = view.micOn && view.micLevel * 14 > index + 1;
-                return (
-                  <span
-                    key={index}
-                    className={cn(
-                      'w-[3px] rounded-full transition-all duration-150',
-                      active ? 'bg-primary' : 'bg-foreground/20',
-                    )}
-                    style={{ height: `${5 + index * 0.9}px` }}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </div>
       </div>
 
       <div className="panel flex flex-col gap-2 rounded-lg px-3 py-2.5">
@@ -212,6 +186,29 @@ export function SessionStage({
             )}
             {view.micOn ? '闭麦' : '开麦'}
           </Button>
+          <div
+            className="flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-2.5 py-1.5"
+            aria-label={view.micOn ? '麦克风输入电平' : '麦克风已关闭'}
+          >
+            <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+              输入电平
+            </span>
+            <div className="flex h-5 items-end gap-[3px]" aria-hidden="true">
+              {Array.from({ length: 14 }).map((_, index) => {
+                const active = view.micOn && view.micLevel * 14 > index + 1;
+                return (
+                  <span
+                    key={index}
+                    className={cn(
+                      'w-[3px] rounded-full transition-all duration-150',
+                      active ? 'bg-primary' : 'bg-foreground/20',
+                    )}
+                    style={{ height: `${5 + index * 0.9}px` }}
+                  />
+                );
+              })}
+            </div>
+          </div>
           <Button
             variant="secondary"
             size="sm"
