@@ -62,7 +62,6 @@ export class S2SSessionEngine {
   private actsFired = 0;
   private actionMax = 2;
   private turnHasFunctionAction = false;
-  private turnFallbackActionSent = false;
   private spokenTagActions: string[] = [];
   private lastReplyText = '';
   private fallbackChecked = false;
@@ -219,7 +218,6 @@ export class S2SSessionEngine {
       return false;
     }
     this.turnHasFunctionAction = false;
-    this.turnFallbackActionSent = false;
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -247,7 +245,6 @@ export class S2SSessionEngine {
     this.upstreamSec = 0;
     this.actsFired = 0;
     this.turnHasFunctionAction = false;
-    this.turnFallbackActionSent = false;
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -474,7 +471,6 @@ export class S2SSessionEngine {
       this.outputBuffer = '';
       this.clearActionTimer();
       this.turnHasFunctionAction = false;
-      this.turnFallbackActionSent = false;
       this.spokenTagActions = [];
       this.lastReplyText = '';
       this.fallbackChecked = true;
@@ -550,7 +546,7 @@ export class S2SSessionEngine {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
       }
-      this.maybeFallbackAction(output);
+      this.maybeWarnSpokenAction(output);
       if (this.pendingResponseCreate) {
         this.pendingResponseCreate = false;
         this.qwen?.sendJson({ type: 'response.create' });
@@ -669,17 +665,12 @@ export class S2SSessionEngine {
     }
   }
 
-  private maybeFallbackAction(output: unknown[] = []): void {
+  private maybeWarnSpokenAction(output: unknown[] = []): void {
     if (this.fallbackChecked) {
       return;
     }
     this.fallbackChecked = true;
-    if (
-      this.turnHasFunctionAction ||
-      this.turnFallbackActionSent ||
-      this.actionMax <= 0 ||
-      this.actsFired >= this.actionMax
-    ) {
+    if (this.turnHasFunctionAction || this.actionMax <= 0) {
       return;
     }
     const tagAction = this.spokenTagActions.find(
@@ -690,12 +681,8 @@ export class S2SSessionEngine {
     if (!action) {
       return;
     }
-    this.actsFired += 1;
-    this.turnFallbackActionSent = true;
-    this.actions += 1;
-    logger.info(`未收到 function call，语音动作兜底 → type=9：${action}`);
-    this.pushAction(`语音兜底 · ${action}`);
-    this.queueAction(action);
+    logger.warn(`检测到口播动作但未调用 perform_action：${action}`);
+    this.pushSystem('口播动作已拦截 · 未调用 perform_action');
   }
 
   private extractResponseText(output: unknown[]): string {

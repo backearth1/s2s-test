@@ -25,7 +25,7 @@
 
 - 现象：对话框没有动作卡，会话 `actionCount=0`，日志无 `function call` / `type=9`，但语音字幕含“我慢慢…给你看”这类动作描述。
 - 根因：模型这一轮直接口播动作，没有触发 function call；工具注册、解析与 type9 链路本身可用（历史会话有成功记录）。
-- 修复：engine 在 `response.done` 且本轮无 FC 时，从括号动作或字幕提取明确动作，补发 type9 并显示「语音兜底」；prompt 已加禁止口播替代。
+- 修复：严格 FC-only。prompt 在人设后追加「动作口播禁令」；engine 在 `response.done` 且本轮无 FC 时只检测并提示「口播动作已拦截」，不再从字幕/括号补发 type9。Qwen Realtime 没有 `tool_choice`，无法强制工具调用。
 - Qwen Realtime `session.update` 用顶层 `input_audio_format`/`output_audio_format`（QwenCloud 为 `pcm`），不要用 OpenAI 嵌套 `audio.input.format`；格式错会导致 `tools` 整包不生效。
 - 动作提示词：`FORMAT_RULE` 里“不要描述动作”必须豁免 `perform_action`，动作规则放在人设前；否则模型可能只说话不调用工具。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
 - 舞台按 ARTC `videoWidth/videoHeight` 自适应：竖屏用高度预算限制 `max-height` 并按比例收窄居中，避免 16:9 容器裁切/撑满。
