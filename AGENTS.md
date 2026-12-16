@@ -14,6 +14,7 @@
 - Vidu 组件版 `type=10` 是回复文本（与回复音频对应，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，避免在数字人开口前被丢掉。
 - Vidu 形象列表 `GET /live/v1/avatars` 的封面字段是 `image_uri`（签名 URL，约 24h 有效），不是 `cover_url`；后端映射到 `S2SAvatar.coverUrl`。配置页缩略图四列，加载中显示名字首字，失败回退首字。
 - 前端动作可见性：收到 `perform_action` 时在对话框插入 `tone:'action'` 的「来自 FC · 描述」；无 FC 的用户意图兜底显示「意图兜底 · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」；纯口播动作显示「口播动作已拦截」。用这些区分「模型发了 FC」「用户意图兜底」和「真的下发给 Vidu」，不要拿 type10 解释动作。
+- 人设库：`s2s_persona` 保存每条人设的 `name`、`avatarId/avatarLabel`、`voice`、`persona`；体验台顶部选择人设后，本场只覆盖这三项，模型、温度、动作与喂流等继续读 `s2s_config`；不选则走全局默认。
 - 体验台不再放形象/音色/人设等参数，统一读全局配置（`/settings`）；页面顶部只保留「全局配置」等操作入口，不展示当前配置摘要。底部输入区同时提供「文字提问」与「动作测试」，动作测试直接调用 `sendActionTest` 发 `type=9`，不经过模型。
 - Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。模型温度设为 `0.2`，降低工具调用的随机性。
 - 语音与音色配置集中在前端 `VoiceSettingsSection`：系统音色取 `shared/api.interface.ts` 的 `QWEN_SYSTEM_VOICES`，复刻音色从 Qwen `qwen-voice-enrollment` 的 `list` 动作读取；配置项 `qwenVoice` 存音色 ID。试听走独立 `POST /api/s2s/voices/preview-sdp`，浏览器建立 recvonly WebRTC，`turn_detection:null`，不创建 Vidu 会话。
@@ -22,7 +23,7 @@
 
 ## 目录
 
-- `server/modules/s2s/`：配置、Vidu 客户端、Qwen SDP、会话记录、自检接口。
+- `server/modules/s2s/`：配置、人设库、Vidu 客户端、Qwen SDP、会话记录、自检接口。
 - `client/src/features/s2s/`：Vidu 信令 WS、ARTC、Qwen RTC、音频喂流、动作与字幕。
 - `client/src/pages/Console|Sessions|Settings/`：体验台 / 会话记录 / 配置。
 - `shared/api.interface.ts`：前后端契约。
@@ -32,7 +33,7 @@
 - 密钥只在服务端读取，接口只返回 `configured` 与掩码，永不回传明文。
 - 所有 `/api/s2s/*` 接口需要登录（`@NeedLogin()`）。
 - Vidu 会话按场计费：开始前必须确认，挂断时必须向 Vidu 发 type5 并释放 ARTC。
-- 数据库表：`s2s_config`（单行配置）、`s2s_session`（会话、转录、指标）。
+- 数据库表：`s2s_config`（单行配置）、`s2s_persona`（人设库）、`s2s_session`（会话、转录、指标）。
 
 ## 设计规范
 

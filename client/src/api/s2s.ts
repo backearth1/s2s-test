@@ -3,21 +3,26 @@ import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBac
 import type {
   CloneS2SVoiceRequest,
   CloneS2SVoiceResponse,
+  CreateS2SPersonaRequest,
   CreateS2SSessionRequest,
   CreateS2SSessionResponse,
+  DeleteS2SPersonaResponse,
   QwenSdpResponse,
   S2SAvatarListResponse,
   S2SConfigView,
+  S2SPersona,
+  S2SPersonaListResponse,
   S2SSessionDetail,
   S2SSessionListResponse,
   S2STestRequest,
   S2STestResult,
   S2SVoiceListResponse,
   UpdateS2SConfigRequest,
+  UpdateS2SPersonaRequest,
   UpdateS2SSessionRequest,
 } from '@shared/api.interface';
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH';
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function request<T>(
   method: HttpMethod,
@@ -42,6 +47,21 @@ export const s2sApi = {
 
   listAvatars: (): Promise<S2SAvatarListResponse> =>
     request('GET', '/api/s2s/avatars'),
+
+  listPersonas: (): Promise<S2SPersonaListResponse> =>
+    request('GET', '/api/s2s/personas'),
+
+  createPersona: (payload: CreateS2SPersonaRequest): Promise<S2SPersona> =>
+    request('POST', '/api/s2s/personas', payload),
+
+  updatePersona: (
+    id: string,
+    payload: UpdateS2SPersonaRequest,
+  ): Promise<S2SPersona> =>
+    request('PUT', `/api/s2s/personas/${id}`, payload),
+
+  deletePersona: (id: string): Promise<DeleteS2SPersonaResponse> =>
+    request('DELETE', `/api/s2s/personas/${id}`),
 
   listVoices: (): Promise<S2SVoiceListResponse> =>
     request('GET', '/api/s2s/voices'),

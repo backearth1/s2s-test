@@ -117,6 +117,27 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const s2sPersona = pgTable("s2s_persona", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 80 }).notNull(),
+  avatarId: varchar("avatar_id", { length: 160 }).notNull(),
+  avatarLabel: varchar("avatar_label", { length: 120 }).notNull(),
+  voice: varchar("voice", { length: 64 }).notNull().default('Tina'),
+  persona: text("persona").notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("s2s_persona_updated_idx").on(table.updatedAt),
+]);
+
 export const s2sSession = pgTable("s2s_session", {
   id: uuid("id").primaryKey().defaultRandom(),
   engine: varchar("engine", { length: 32 }).notNull().default('qwen'),
@@ -192,4 +213,5 @@ export const s2sConfig = pgTable("s2s_config", {
 
 // table aliases
 export const s2sConfigTable = s2sConfig;
+export const s2sPersonaTable = s2sPersona;
 export const s2sSessionTable = s2sSession;

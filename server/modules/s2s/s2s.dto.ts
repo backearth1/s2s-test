@@ -27,11 +27,13 @@ import {
 } from '@shared/api.interface';
 import type {
   CloneS2SVoiceRequest,
+  CreateS2SPersonaRequest,
   CreateS2SSessionRequest,
   QwenSdpRequest,
   S2STestRequest,
   S2STranscriptItem,
   UpdateS2SConfigRequest,
+  UpdateS2SPersonaRequest,
   UpdateS2SSessionRequest,
 } from '@shared/api.interface';
 
@@ -150,6 +152,73 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   @Min(0)
   @Max(1500)
   jitterMs?: number;
+}
+
+export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  avatarId!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  avatarLabel!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  voice!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(12000)
+  persona!: string;
+}
+
+export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(160)
+  avatarId?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  avatarLabel?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  voice?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(12000)
+  persona?: string;
 }
 
 export class S2STestDto implements S2STestRequest {

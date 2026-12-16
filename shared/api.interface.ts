@@ -246,6 +246,41 @@ export interface S2SAvatarListResponse {
   items: S2SAvatar[];
 }
 
+export interface S2SPersona {
+  id: string;
+  name: string;
+  avatarId: string;
+  avatarLabel: string;
+  voice: string;
+  persona: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface S2SPersonaListResponse {
+  items: S2SPersona[];
+}
+
+export interface CreateS2SPersonaRequest {
+  name: string;
+  avatarId: string;
+  avatarLabel: string;
+  voice: string;
+  persona: string;
+}
+
+export interface UpdateS2SPersonaRequest {
+  name?: string;
+  avatarId?: string;
+  avatarLabel?: string;
+  voice?: string;
+  persona?: string;
+}
+
+export interface DeleteS2SPersonaResponse {
+  id: string;
+}
+
 export interface ViduSessionRtc {
   provider: string;
   appId: string;

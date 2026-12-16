@@ -2,9 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Logger,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -17,9 +19,12 @@ import type { Request } from 'express';
 import type {
   CloneS2SVoiceResponse,
   CreateS2SSessionResponse,
+  DeleteS2SPersonaResponse,
   QwenSdpResponse,
   S2SAvatarListResponse,
   S2SConfigView,
+  S2SPersona,
+  S2SPersonaListResponse,
   S2SSessionDetail,
   S2SSessionListResponse,
   S2STestResult,
@@ -30,14 +35,17 @@ import type {
 
 import {
   CloneS2SVoiceDto,
+  CreateS2SPersonaDto,
   CreateS2SSessionDto,
   ListSessionsQueryDto,
   QwenSdpDto,
   S2STestDto,
   UpdateS2SConfigDto,
+  UpdateS2SPersonaDto,
   UpdateS2SSessionDto,
 } from './s2s.dto';
 import { S2sConfigService } from './s2s-config.service';
+import { S2sPersonaService } from './s2s-persona.service';
 import { S2sSessionService } from './s2s-session.service';
 import { QwenService } from './qwen.service';
 import { ViduService } from './vidu.service';
@@ -49,6 +57,7 @@ export class S2sController {
 
   constructor(
     private readonly configService: S2sConfigService,
+    private readonly personaService: S2sPersonaService,
     private readonly viduService: ViduService,
     private readonly qwenService: QwenService,
     private readonly sessionService: S2sSessionService,
@@ -82,6 +91,35 @@ export class S2sController {
   async listAvatars(): Promise<S2SAvatarListResponse> {
     const row = await this.configService.getRow();
     return this.viduService.listAvatars(row);
+  }
+
+  @Get('personas')
+  async listPersonas(): Promise<S2SPersonaListResponse> {
+    return this.personaService.list();
+  }
+
+  @Post('personas')
+  async createPersona(
+    @Body() dto: CreateS2SPersonaDto,
+    @Req() req: Request,
+  ): Promise<S2SPersona> {
+    return this.personaService.create(dto, req.userContext?.userId);
+  }
+
+  @Put('personas/:id')
+  async updatePersona(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateS2SPersonaDto,
+    @Req() req: Request,
+  ): Promise<S2SPersona> {
+    return this.personaService.update(id, dto, req.userContext?.userId);
+  }
+
+  @Delete('personas/:id')
+  async deletePersona(
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<DeleteS2SPersonaResponse> {
+    return this.personaService.remove(id);
   }
 
   @Get('voices')

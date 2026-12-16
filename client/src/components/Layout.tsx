@@ -1,4 +1,4 @@
-import { AudioLines, ScrollText, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, ScrollText, SlidersHorizontal, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 
 import { cn } from '@client/src/lib/utils';
@@ -12,6 +12,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: '体验台', icon: AudioLines, end: true },
+  { to: '/personas', label: '人设库', icon: Users },
   { to: '/sessions', label: '会话记录', icon: ScrollText },
   { to: '/settings', label: '全局配置', icon: SlidersHorizontal },
 ];

@@ -8,10 +8,12 @@ import {
   Settings2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { s2sApi } from '@client/src/api/s2s';
+import { PersonaSelect } from '@client/src/components/s2s/persona-select';
 import { SessionPanel } from '@client/src/components/s2s/session-panel';
 import { SessionStage } from '@client/src/components/s2s/session-stage';
 import { Button } from '@client/src/components/ui/button';
@@ -34,19 +36,45 @@ const ConsolePage = () => {
     sendActionTest,
   } = useS2SSession();
 
+  const [personaId, setPersonaId] = useState('');
   const configQuery = useQuery({
     queryKey: ['s2s', 'config'],
     queryFn: s2sApi.getConfig,
     retry: false,
   });
   const config = configQuery.data;
+  const personasQuery = useQuery({
+    queryKey: ['s2s', 'personas'],
+    queryFn: s2sApi.listPersonas,
+    retry: false,
+  });
+  const personaItems = personasQuery.data?.items ?? [];
+  const selectedPersona =
+    personaItems.find((item) => item.id === personaId) ?? null;
+
+  useEffect(() => {
+    if (!personaId) {
+      return;
+    }
+    const items = personasQuery.data?.items;
+    if (!items) {
+      return;
+    }
+    if (!items.some((item) => item.id === personaId)) {
+      setPersonaId('');
+    }
+  }, [personaId, personasQuery.data]);
 
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
   const canStart =
     !isLive &&
     !isBusy &&
-    Boolean(config?.ready.vidu && config?.ready.qwen && config.avatarId);
+    Boolean(
+      config?.ready.vidu &&
+        config?.ready.qwen &&
+        (selectedPersona?.avatarId || config.avatarId),
+    );
 
   const handleStart = async (): Promise<void> => {
     if (!config) {
@@ -57,18 +85,20 @@ const ConsolePage = () => {
       navigate('/settings');
       return;
     }
-    if (!config.avatarId) {
-      toast.error('请先在全局配置选择数字人形象');
-      navigate('/settings');
+    const avatarId = selectedPersona?.avatarId || config.avatarId;
+    if (!avatarId) {
+      toast.error('请先在全局配置或人设库选择数字人形象');
+      navigate(selectedPersona ? '/personas' : '/settings');
       return;
     }
     try {
       await start({
         engine: 'qwen',
-        avatarId: config.avatarId,
-        avatarLabel: config.avatarLabel || config.avatarId,
-        voice: config.qwenVoice || 'Tina',
-        persona: config.persona.trim() || undefined,
+        avatarId,
+        avatarLabel:
+          selectedPersona?.avatarLabel || config.avatarLabel || avatarId,
+        voice: selectedPersona?.voice || config.qwenVoice || 'Tina',
+        persona: selectedPersona?.persona || config.persona.trim() || undefined,
         jitterMs: config.jitterMs,
         actionMaxPerReply: config.actionMaxPerReply,
       });
@@ -142,6 +172,16 @@ const ConsolePage = () => {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-4 px-4 py-5 lg:px-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="mr-auto min-w-0">
+          <PersonaSelect
+            personas={personaItems}
+            value={personaId}
+            loading={personasQuery.isLoading}
+            error={personasQuery.isError}
+            disabled={isLive || isBusy}
+            onChange={setPersonaId}
+          />
+        </div>
         <Button variant="outline" asChild>
           <Link to="/settings">
             <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />

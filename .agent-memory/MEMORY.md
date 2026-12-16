@@ -21,6 +21,7 @@
 - Vidu 组件版 `type=10` 是回复文本（对应回复音频，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，别在开口前发。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
 - 体验台已去掉页内形象/音色/人设参数，统一读 `/settings` 全局配置；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
+- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona；体验台选择后只覆盖这三项，模型、温度、动作、喂流继续读 `s2s_config`，不选走全局默认。
 
 ## Qwen 只把动作说进语音、不调用 perform_action
 

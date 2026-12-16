@@ -14,6 +14,8 @@ interface AvatarPickerProps {
   disabled: boolean;
   onSelect: (avatar: S2SAvatar) => void;
   onRefresh: () => void;
+  label?: string;
+  hint?: string;
 }
 
 function AvatarThumb({ avatar }: { avatar: S2SAvatar }) {
@@ -46,15 +48,15 @@ export function AvatarPicker({
   disabled,
   onSelect,
   onRefresh,
+  label = '默认数字人形象',
+  hint = '来自 Vidu 资产库，下一场会话生效。',
 }: AvatarPickerProps) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-[12px] font-medium">默认数字人形象</div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">
-            来自 Vidu 资产库，下一场会话生效。
-          </div>
+          <div className="text-[12px] font-medium">{label}</div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">{hint}</div>
         </div>
         <Button
           variant="ghost"
@@ -88,7 +90,7 @@ export function AvatarPicker({
       <div
         className="grid grid-cols-4 gap-1.5"
         role="radiogroup"
-        aria-label="默认数字人形象"
+        aria-label={label}
       >
         {avatars.map((avatar) => {
           const selected = avatar.id === selectedId;
