@@ -165,6 +165,28 @@ export class S2SSessionEngine {
     }
   }
 
+  sendActionTest(description: string): boolean {
+    const text = description.trim();
+    if (!text) {
+      return false;
+    }
+    if (!this.live || !this.vidu) {
+      this.pushSystem('手动动作未下发 · 实时会话尚未就绪');
+      return false;
+    }
+    try {
+      this.vidu.sendAction(text);
+      this.actions += 1;
+      logger.info(`手动 type=9：${text}`);
+      this.pushAction(`手动 type=9 已下发 · ${text}`);
+      return true;
+    } catch (error) {
+      logger.warn('手动动作下发失败', error);
+      this.pushSystem(`手动动作下发失败 · ${text}`);
+      return false;
+    }
+  }
+
   toggleMic(): boolean {
     this.micOn = !this.micOn;
     this.micStream?.getAudioTracks().forEach((track) => {

@@ -16,6 +16,7 @@ export interface UseS2SSessionResult {
   toggleMic: () => boolean;
   interrupt: () => Promise<void>;
   askText: (text: string) => boolean;
+  sendActionTest: (text: string) => boolean;
 }
 
 export function useS2SSession(): UseS2SSessionResult {
@@ -49,6 +50,10 @@ export function useS2SSession(): UseS2SSessionResult {
     return engineRef.current?.askText(text) ?? false;
   }, []);
 
+  const sendActionTest = useCallback((text: string) => {
+    return engineRef.current?.sendActionTest(text) ?? false;
+  }, []);
+
   useEffect(() => {
     const handleUnload = (): void => {
       engineRef.current?.dispose();
@@ -61,5 +66,14 @@ export function useS2SSession(): UseS2SSessionResult {
     };
   }, []);
 
-  return { videoRef, view, start, stop, toggleMic, interrupt, askText };
+  return {
+    videoRef,
+    view,
+    start,
+    stop,
+    toggleMic,
+    interrupt,
+    askText,
+    sendActionTest,
+  };
 }

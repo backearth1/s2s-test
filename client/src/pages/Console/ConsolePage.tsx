@@ -1,15 +1,19 @@
 import dayjs from 'dayjs';
-import { AlertCircle, Loader2, PhoneOff, Play, RefreshCw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Loader2,
+  PhoneOff,
+  Play,
+  RefreshCw,
+  Settings2,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { s2sApi } from '@client/src/api/s2s';
-import { PersonaDialog } from '@client/src/components/s2s/persona-dialog';
 import { SessionPanel } from '@client/src/components/s2s/session-panel';
 import { SessionStage } from '@client/src/components/s2s/session-stage';
-import { SetupBar } from '@client/src/components/s2s/setup-bar';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
@@ -20,8 +24,16 @@ import { PHASE_META, formatDuration } from '@client/src/features/s2s/format';
 
 const ConsolePage = () => {
   const navigate = useNavigate();
-  const { videoRef, view, start, stop, toggleMic, interrupt, askText } =
-    useS2SSession();
+  const {
+    videoRef,
+    view,
+    start,
+    stop,
+    toggleMic,
+    interrupt,
+    askText,
+    sendActionTest,
+  } = useS2SSession();
 
   const configQuery = useQuery({
     queryKey: ['s2s', 'config'],
@@ -29,38 +41,6 @@ const ConsolePage = () => {
     retry: false,
   });
   const config = configQuery.data;
-  const avatarsQuery = useQuery({
-    queryKey: ['s2s', 'avatars'],
-    queryFn: s2sApi.listAvatars,
-    enabled: Boolean(config?.viduApiKeySet),
-    retry: false,
-    staleTime: 60000,
-  });
-  const avatars = avatarsQuery.data?.items ?? [];
-
-  const [avatarId, setAvatarId] = useState('');
-  const [avatarLabel, setAvatarLabel] = useState('');
-  const [voice, setVoice] = useState('Tina');
-  const [persona, setPersona] = useState('');
-  const [personaOpen, setPersonaOpen] = useState(false);
-  const initialized = useRef(false);
-
-  useEffect(() => {
-    if (!config || initialized.current) {
-      return;
-    }
-    initialized.current = true;
-    setAvatarId(config.avatarId);
-    setAvatarLabel(config.avatarLabel || config.avatarId);
-    setVoice(config.qwenVoice || 'Tina');
-  }, [config]);
-
-  useEffect(() => {
-    if (!avatarId && avatars.length > 0) {
-      setAvatarId(avatars[0].id);
-      setAvatarLabel(avatars[0].name);
-    }
-  }, [avatarId, avatars]);
 
   const phaseMeta = PHASE_META[view.phase];
   const isLive = view.phase === 'live';
@@ -68,28 +48,29 @@ const ConsolePage = () => {
   const canStart =
     !isLive &&
     !isBusy &&
-    Boolean(config?.ready.vidu && config?.ready.qwen && avatarId);
+    Boolean(config?.ready.vidu && config?.ready.qwen && config.avatarId);
 
   const handleStart = async (): Promise<void> => {
     if (!config) {
       return;
     }
     if (!config.ready.vidu || !config.ready.qwen) {
-      toast.error('请先在配置页填写 Vidu 与 Qwen 凭证');
+      toast.error('请先在全局配置填写 Vidu 与 Qwen 凭证');
       navigate('/settings');
       return;
     }
-    if (!avatarId) {
-      toast.error('请选择数字人形象');
+    if (!config.avatarId) {
+      toast.error('请先在全局配置选择数字人形象');
+      navigate('/settings');
       return;
     }
     try {
       await start({
         engine: 'qwen',
-        avatarId,
-        avatarLabel: avatarLabel || avatarId,
-        voice,
-        persona: persona.trim() || undefined,
+        avatarId: config.avatarId,
+        avatarLabel: config.avatarLabel || config.avatarId,
+        voice: config.qwenVoice || 'Tina',
+        persona: config.persona.trim() || undefined,
         jitterMs: config.jitterMs,
         actionMaxPerReply: config.actionMaxPerReply,
       });
@@ -114,15 +95,22 @@ const ConsolePage = () => {
     return sent;
   };
 
+  const handleActionTest = (text: string): boolean => {
+    const sent = sendActionTest(text);
+    if (!sent) {
+      toast.error('动作测试未发送：实时会话尚未就绪');
+    }
+    return sent;
+  };
+
   if (configQuery.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-6">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="mt-3 h-4 w-96" />
-        <Skeleton className="mt-6 h-24 rounded-lg" />
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <Skeleton className="h-[460px] rounded-lg" />
-          <Skeleton className="h-[460px] rounded-lg" />
+        <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Skeleton className="h-[560px] rounded-lg" />
+          <Skeleton className="h-[560px] rounded-lg" />
         </div>
       </div>
     );
@@ -145,7 +133,7 @@ const ConsolePage = () => {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1440px] flex-col gap-4 px-4 py-5 lg:px-6">
+    <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-4 px-4 py-5 lg:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
@@ -173,8 +161,34 @@ const ConsolePage = () => {
           <p className="mt-1 text-[13px] text-muted-foreground">
             Qwen-Omni Realtime 负责听与说，Vidu S3 数字人负责演。
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            <span>
+              形象
+              <span className="ml-1 text-foreground">
+                {config.avatarLabel || config.avatarId || '未配置'}
+              </span>
+            </span>
+            <span>
+              音色
+              <span className="ml-1 text-foreground">
+                {config.qwenVoice || 'Tina'}
+              </span>
+            </span>
+            <span>
+              人设
+              <span className="ml-1 text-foreground">
+                {config.persona.trim() ? '自定义' : '默认'}
+              </span>
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/settings">
+              <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              全局配置
+            </Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link to="/sessions">会话记录</Link>
           </Button>
@@ -196,51 +210,27 @@ const ConsolePage = () => {
         </div>
       </header>
 
-      <SetupBar
-        avatars={avatars}
-        avatarId={avatarId}
-        voice={voice}
-        hasPersona={Boolean(persona.trim())}
-        disabled={isLive || isBusy}
-        avatarLoading={avatarsQuery.isFetching}
-        avatarError={avatarsQuery.isError}
-        onAvatarChange={(id, label) => {
-          setAvatarId(id);
-          setAvatarLabel(label);
-        }}
-        onVoiceChange={setVoice}
-        onRefreshAvatars={() => void avatarsQuery.refetch()}
-        onOpenPersona={() => setPersonaOpen(true)}
-      />
-
-      <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <SessionStage
           videoRef={videoRef}
           view={view}
-          avatarLabel={avatarLabel}
-          voice={voice}
+          avatarLabel={config.avatarLabel || config.avatarId}
+          voice={config.qwenVoice || 'Tina'}
           onToggleMic={() => toggleMic()}
           onInterrupt={() => void interrupt()}
           onStop={() => void handleStop()}
           onAsk={handleAsk}
+          onActionTest={handleActionTest}
         />
-        <aside className="panel flex h-[520px] flex-col rounded-lg lg:h-auto">
+        <aside className="panel flex h-[560px] flex-col rounded-lg lg:h-auto">
           <SessionPanel
             view={view}
             config={config}
-            avatarId={avatarId}
-            avatarsError={avatarsQuery.isError}
+            avatarId={config.avatarId}
+            avatarsError={false}
           />
         </aside>
       </div>
-
-      <PersonaDialog
-        open={personaOpen}
-        value={persona}
-        defaultPersona={config.persona}
-        onOpenChange={setPersonaOpen}
-        onApply={setPersona}
-      />
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span className="tnum">

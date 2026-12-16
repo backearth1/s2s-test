@@ -13,7 +13,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: '体验台', icon: AudioLines, end: true },
   { to: '/sessions', label: '会话记录', icon: ScrollText },
-  { to: '/settings', label: '配置', icon: SlidersHorizontal },
+  { to: '/settings', label: '全局配置', icon: SlidersHorizontal },
 ];
 
 const Brand = () => (

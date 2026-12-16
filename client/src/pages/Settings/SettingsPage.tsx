@@ -196,9 +196,9 @@ const SettingsPage = () => {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[1180px] flex-col gap-5 px-4 py-6 lg:px-6">
       <header>
-        <h1 className="font-display text-[24px] font-semibold">配置</h1>
+        <h1 className="font-display text-[24px] font-semibold">全局配置</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          凭证只保存在服务端，页面不会回显明文；保存后立即生效于下一场会话。
+          凭证、默认形象、音色、人设与动作参数统一在这里维护；凭证只保存在服务端，页面不会回显明文，保存后立即生效于下一场会话。
         </p>
       </header>
 

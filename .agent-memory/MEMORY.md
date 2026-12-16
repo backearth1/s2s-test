@@ -19,6 +19,7 @@
 - 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（对应回复音频，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，别在开口前发。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
+- 体验台已去掉页内形象/音色/人设参数，统一读 `/settings` 全局配置；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
 - Qwen Realtime `session.update` 用顶层 `input_audio_format`/`output_audio_format`（QwenCloud 为 `pcm`），不要用 OpenAI 嵌套 `audio.input.format`；格式错会导致 `tools` 整包不生效。
 - 动作提示词：`FORMAT_RULE` 里“不要描述动作”必须豁免 `perform_action`，动作规则放在人设前；否则模型可能只说话不调用工具。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
 - 舞台按 ARTC `videoWidth/videoHeight` 自适应：竖屏用高度预算限制 `max-height` 并按比例收窄居中，避免 16:9 容器裁切/撑满。

@@ -7,6 +7,7 @@ import {
   PhoneOff,
   Radio,
   Send,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -27,6 +28,7 @@ interface SessionStageProps {
   onInterrupt: () => void;
   onStop: () => void;
   onAsk: (text: string) => boolean;
+  onActionTest: (text: string) => boolean;
 }
 
 export function SessionStage({
@@ -38,8 +40,10 @@ export function SessionStage({
   onInterrupt,
   onStop,
   onAsk,
+  onActionTest,
 }: SessionStageProps) {
   const [askInput, setAskInput] = useState('');
+  const [actionInput, setActionInput] = useState('');
   const [needsPlay, setNeedsPlay] = useState(false);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
@@ -53,9 +57,9 @@ export function SessionStage({
       ? `${view.metrics.videoWidth} / ${view.metrics.videoHeight}`
       : '16 / 9',
     width: '100%',
-    maxWidth: `min(100%, calc(min(calc(100dvh - 300px), 720px) * ${ratio}))`,
-    maxHeight: 'min(calc(100dvh - 300px), 720px)',
-    minHeight: view.videoReady ? undefined : '320px',
+    maxWidth: `min(100%, calc(min(calc(100dvh - 240px), 860px) * ${ratio}))`,
+    maxHeight: 'min(calc(100dvh - 240px), 860px)',
+    minHeight: view.videoReady ? undefined : '360px',
     marginInline: 'auto',
   };
 
@@ -74,6 +78,16 @@ export function SessionStage({
     }
     if (onAsk(value)) {
       setAskInput('');
+    }
+  };
+
+  const handleActionTest = (): void => {
+    const value = actionInput.trim();
+    if (!value) {
+      return;
+    }
+    if (onActionTest(value)) {
+      setActionInput('');
     }
   };
 
@@ -211,68 +225,104 @@ export function SessionStage({
         </div>
       </div>
 
-      <div className="panel flex flex-wrap items-center gap-2 rounded-lg px-3 py-2.5">
-        <Button
-          variant={view.micOn ? 'secondary' : 'outline'}
-          size="sm"
-          onClick={onToggleMic}
-          disabled={!isLive}
-          aria-pressed={view.micOn}
-        >
-          {view.micOn ? (
-            <Mic className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          ) : (
-            <MicOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          )}
-          {view.micOn ? '闭麦' : '开麦'}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onInterrupt}
-          disabled={!isLive}
-        >
-          <Hand className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          打断
-        </Button>
-        <span className="hidden text-[10px] text-muted-foreground md:inline">
-          建议戴耳机，避免回声
-        </span>
-
-        <div className="flex min-w-[190px] flex-1 items-center gap-2">
-          <Input
-            value={askInput}
-            onChange={(event) => setAskInput(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                handleAsk();
-              }
-            }}
-            placeholder="文字提问（备用）"
-            aria-label="文字提问"
-            disabled={!isLive}
-            className="h-9 bg-muted/40"
-          />
+      <div className="panel flex flex-col gap-2 rounded-lg px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="ghost"
-            size="icon"
-            aria-label="发送文字提问"
-            onClick={handleAsk}
-            disabled={!isLive || !askInput.trim()}
+            variant={view.micOn ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={onToggleMic}
+            disabled={!isLive}
+            aria-pressed={view.micOn}
           >
-            <Send className="h-4 w-4" aria-hidden="true" />
+            {view.micOn ? (
+              <Mic className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            ) : (
+              <MicOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {view.micOn ? '闭麦' : '开麦'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onInterrupt}
+            disabled={!isLive}
+          >
+            <Hand className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            打断
+          </Button>
+          <span className="hidden text-[10px] text-muted-foreground md:inline">
+            建议戴耳机，避免回声
+          </span>
+
+          <div className="flex min-w-[190px] flex-1 items-center gap-2">
+            <Input
+              value={askInput}
+              onChange={(event) => setAskInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  handleAsk();
+                }
+              }}
+              placeholder="文字提问（备用）"
+              aria-label="文字提问"
+              disabled={!isLive}
+              className="h-9 bg-muted/40"
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="发送文字提问"
+              onClick={handleAsk}
+              disabled={!isLive || !askInput.trim()}
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+
+          <Button
+            variant={isLive ? 'destructive' : 'outline'}
+            size="sm"
+            onClick={onStop}
+            disabled={!isLive}
+          >
+            <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            挂断
           </Button>
         </div>
 
-        <Button
-          variant={isLive ? 'destructive' : 'outline'}
-          size="sm"
-          onClick={onStop}
-          disabled={!isLive}
-        >
-          <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          挂断
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+          <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-status-warn">
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+            动作测试
+          </span>
+          <div className="flex min-w-[190px] flex-1 items-center gap-2">
+            <Input
+              value={actionInput}
+              onChange={(event) => setActionInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  handleActionTest();
+                }
+              }}
+              placeholder="直接发 type=9，例如：朝镜头挥挥手"
+              aria-label="动作测试"
+              disabled={!isLive}
+              className="h-9 bg-muted/40"
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleActionTest}
+              disabled={!isLive || !actionInput.trim()}
+            >
+              <Zap className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              下发 type9
+            </Button>
+          </div>
+          <span className="hidden text-[10px] text-muted-foreground md:inline">
+            跳过模型，直接验证 Vidu 动作
+          </span>
+        </div>
       </div>
     </section>
   );
