@@ -64,6 +64,14 @@ export interface S2SSessionMetrics {
 export const QWEN_REGIONS = ['cn-beijing', 'ap-southeast-1'] as const;
 export type QwenRegion = (typeof QWEN_REGIONS)[number];
 
+export const QWEN_SITES = ['qwencloud', 'aliyun'] as const;
+export type QwenSite = (typeof QWEN_SITES)[number];
+
+export const QWEN_SITE_LABELS: Record<QwenSite, string> = {
+  qwencloud: 'QwenCloud 国际站（无需业务空间）',
+  aliyun: '阿里云百炼（需业务空间 ID）',
+};
+
 export const QWEN_MODELS = [
   'qwen3.8-omni-flash-realtime',
   'qwen3.5-omni-plus-realtime',
@@ -76,6 +84,7 @@ export const QWEN_VOICE_SUGGESTIONS = ['Tina', 'Ethan', 'Serena', 'Chelsie', 'Ch
 
 export interface S2SConfigView {
   viduApiKeySet: boolean;
+  qwenSite: string;
   viduHost: string;
   viduModel: string;
   avatarId: string;
@@ -109,6 +118,7 @@ export interface UpdateS2SConfigRequest {
   avatarLabel?: string;
   qwenApiKey?: string;
   clearQwenApiKey?: boolean;
+  qwenSite?: 'qwencloud' | 'aliyun';
   qwenWorkspace?: string;
   qwenRegion?: string;
   qwenModel?: string;

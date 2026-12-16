@@ -7,7 +7,7 @@
 - 前端：React 19 + Vite。浏览器采集麦克风 → WebRTC 直连 Qwen-Omni；Qwen 的 24k PCM 经浏览器按 48B/ms 定速喂给 Vidu 组件 WS；ARTC 拉流显示数字人。
 - 后端：NestJS，只提供 HTTP。持有 Vidu / DashScope 密钥，代理 Qwen WebRTC 的 SDP 交换，创建 Vidu 会话，返回一次性 `client_secret` 与 ARTC 凭证，持久化配置与会话记录。
 - 平台不支持服务端 WebSocket/SSE，因此实时链路全部在浏览器侧完成，服务端不转发音频帧。
-- 引擎：Qwen-Omni Realtime（WebRTC，主）。Doubao 全双工 / GPT Live 需要常驻 WS 桥接，当前环境仅展示能力说明，不可选。
+- 引擎：Qwen-Omni Realtime（WebRTC，主），默认 `qwen3.5-omni-flash-realtime`。站点可选 QwenCloud 国际站（`{region}.maas.qwencloudapi.com`，仅需 API Key）或阿里云百炼（`{workspace}.{region}.maas.aliyuncs.com`，需要业务空间 ID）。Doubao 全双工 / GPT Live 需要常驻 WS 桥接，当前环境仅展示能力说明，不可选。
 
 ## 目录
 

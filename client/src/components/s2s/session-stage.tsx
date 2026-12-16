@@ -247,7 +247,7 @@ export function SessionStage({
         </div>
 
         <Button
-          variant="destructive"
+          variant={isLive ? 'destructive' : 'outline'}
           size="sm"
           onClick={onStop}
           disabled={!isLive}

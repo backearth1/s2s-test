@@ -13,5 +13,6 @@
 
 ## Qwen-Omni Realtime WebRTC
 
-- SDP 交换：`POST https://{workspace}.{region}.maas.aliyuncs.com/api/v1/webrtc/realtime?model=`，服务端 Bearer 代理，浏览器只拿 answer SDP。
+- 站点二选一：QwenCloud 国际站 `https://{region}.maas.qwencloudapi.com/api/v1/webrtc/realtime?model=`（仅需 API Key，无需业务空间）；阿里云百炼 `https://{workspace}.{region}.maas.aliyuncs.com/...`（需要 workspace ID）。服务端 Bearer 代理，浏览器只拿 answer SDP。
+- 鉴权自检：向 WebRTC 端点 POST `v=0`，401/403 表示 Key 不被接受，400 表示鉴权通过且不会建立媒体会话。
 - `session.update` 必须通过服务端下发的 `txt` DataChannel；工具结果用 `conversation.item.create` + `response.create` 续答；用户语音转写用 `qwen3-asr-flash-realtime`。

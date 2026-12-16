@@ -17,6 +17,7 @@ import {
 
 import {
   QWEN_REGIONS,
+  QWEN_SITES,
   S2S_AVAILABLE_ENGINES,
   S2S_SESSION_STATUSES,
   S2S_TEST_TARGETS,
@@ -86,6 +87,12 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   @IsOptional()
   @IsBoolean()
   clearQwenApiKey?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @IsIn(QWEN_SITES)
+  qwenSite?: 'qwencloud' | 'aliyun';
 
   @IsOptional()
   @Transform(trimOptionalString)

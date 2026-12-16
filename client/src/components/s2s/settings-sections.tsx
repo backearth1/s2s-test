@@ -1,4 +1,4 @@
-import type { Control } from 'react-hook-form';
+import { useWatch, type Control } from 'react-hook-form';
 import { KeyRound, Radio, SlidersHorizontal } from 'lucide-react';
 
 import {
@@ -75,7 +75,7 @@ export function ViduSettingsSection({
                 />
               </FormControl>
               <FormDescription>
-                platform.vidu.cn 控制台的 API Key，只保存在服务端。
+                Vidu 控制台的 API Key，只保存在服务端。
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -113,20 +113,51 @@ export function ViduSettingsSection({
 }
 
 export function QwenSettingsSection({ control, qwenKeyConfigured }: SectionProps) {
+  const site = useWatch({ control, name: 'qwenSite' });
   return (
     <section className="panel rounded-lg p-5">
       <SectionHeader
         icon={Radio}
         title="Qwen-Omni Realtime"
-        description="浏览器直连 WebRTC；服务端只代理 SDP 交换，密钥不下发。"
+        description="海外 QwenCloud 仅需 API Key；阿里云百炼需要业务空间。服务端只代理 SDP，密钥不下发。"
       />
       <div className="grid gap-4 md:grid-cols-2">
+        <FormField
+          control={control}
+          name="qwenSite"
+          render={({ field }) => (
+            <FormItem className="md:col-span-2">
+              <FormLabel>接入站点</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择站点" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="qwencloud">
+                    QwenCloud 国际站（无需业务空间）
+                  </SelectItem>
+                  <SelectItem value="aliyun">
+                    阿里云百炼（需业务空间 ID）
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                海外 Key 选 QwenCloud，可直接使用 qwen3.5-omni-flash-realtime。
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <FormField
           control={control}
           name="qwenApiKey"
           render={({ field }) => (
             <FormItem className="md:col-span-2">
-              <FormLabel>DashScope API Key</FormLabel>
+              <FormLabel>
+                {site === 'qwencloud' ? 'QwenCloud API Key' : 'DashScope API Key'}
+              </FormLabel>
               <FormControl>
                 <Input
                   type="password"
@@ -136,7 +167,9 @@ export function QwenSettingsSection({ control, qwenKeyConfigured }: SectionProps
                 />
               </FormControl>
               <FormDescription>
-                阿里云百炼控制台创建，地域与业务空间需要和下方一致。
+                {site === 'qwencloud'
+                  ? 'QwenCloud 控制台创建的新加坡/国际站 Key，与地域保持一致。'
+                  : '阿里云百炼控制台创建，地域与业务空间需要和下方一致。'}
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -149,8 +182,17 @@ export function QwenSettingsSection({ control, qwenKeyConfigured }: SectionProps
             <FormItem>
               <FormLabel>业务空间 ID</FormLabel>
               <FormControl>
-                <Input placeholder="例如 llm-xxxxxxxx" {...field} />
+                <Input
+                  placeholder="例如 llm-xxxxxxxx"
+                  disabled={site === 'qwencloud'}
+                  {...field}
+                />
               </FormControl>
+              <FormDescription>
+                {site === 'qwencloud'
+                  ? 'QwenCloud 站点不需要业务空间，此项忽略。'
+                  : '阿里云百炼控制台的业务空间 ID，必填。'}
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

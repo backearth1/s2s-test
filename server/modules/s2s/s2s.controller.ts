@@ -90,8 +90,10 @@ export class S2sController {
     if (!row.viduApiKey) {
       throw new BadRequestException('未配置 Vidu API Key，请先在配置页填写');
     }
-    if (!row.qwenApiKey || !row.qwenWorkspace) {
-      throw new BadRequestException('未配置 Qwen API Key 或业务空间 ID，请先在配置页填写');
+    if (!this.qwenService.hasCredentials(row)) {
+      throw new BadRequestException(
+        '未配置 Qwen API Key，或阿里云百炼缺少业务空间 ID',
+      );
     }
     const avatarId = (dto.avatarId ?? row.avatarId ?? '').trim();
     if (!avatarId) {

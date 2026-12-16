@@ -66,7 +66,10 @@ export function SessionPanel({
       },
       {
         label: 'Qwen-Omni 凭证',
-        hint: 'DashScope API Key 与业务空间 ID',
+        hint:
+          config.qwenSite === 'qwencloud'
+            ? 'QwenCloud API Key，无需业务空间'
+            : 'DashScope API Key 与业务空间 ID',
         ok: config.ready.qwen,
       },
       {

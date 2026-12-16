@@ -166,7 +166,7 @@ export const s2sConfig = pgTable("s2s_config", {
   qwenApiKey: text("qwen_api_key"),
   qwenWorkspace: varchar("qwen_workspace", { length: 120 }),
   qwenRegion: varchar("qwen_region", { length: 64 }).notNull().default('ap-southeast-1'),
-  qwenModel: varchar("qwen_model", { length: 120 }).notNull().default('qwen3.8-omni-flash-realtime'),
+  qwenModel: varchar("qwen_model", { length: 120 }).notNull().default('qwen3.5-omni-flash-realtime'),
   qwenVoice: varchar("qwen_voice", { length: 64 }).notNull().default('Tina'),
   qwenTemperature: numeric("qwen_temperature").notNull().default('0.4'),
   persona: text("persona"),
@@ -175,6 +175,7 @@ export const s2sConfig = pgTable("s2s_config", {
   idleEnabled: boolean("idle_enabled").notNull().default(true),
   idleIntervalSec: integer("idle_interval_sec").notNull().default(15),
   jitterMs: integer("jitter_ms").notNull().default(400),
+  qwenSite: varchar("qwen_site", { length: 24 }).notNull().default('qwencloud'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

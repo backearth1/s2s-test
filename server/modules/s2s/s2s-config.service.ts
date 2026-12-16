@@ -71,6 +71,7 @@ export class S2sConfigService {
   toView(row: S2SConfigRow): S2SConfigView {
     return {
       viduApiKeySet: Boolean(row.viduApiKey),
+      qwenSite: row.qwenSite,
       viduHost: row.viduHost,
       viduModel: row.viduModel,
       avatarId: row.avatarId ?? '',
@@ -89,7 +90,9 @@ export class S2sConfigService {
       jitterMs: row.jitterMs,
       ready: {
         vidu: Boolean(row.viduApiKey),
-        qwen: Boolean(row.qwenApiKey && row.qwenWorkspace),
+        qwen: Boolean(
+          row.qwenApiKey && (row.qwenSite === 'qwencloud' || row.qwenWorkspace),
+        ),
         avatar: Boolean(row.avatarId),
       },
       updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : '',
@@ -123,6 +126,9 @@ export class S2sConfigService {
     }
     if (dto.clearQwenApiKey) {
       patch.qwenApiKey = null;
+    }
+    if (dto.qwenSite !== undefined) {
+      patch.qwenSite = dto.qwenSite;
     }
     if (dto.qwenWorkspace !== undefined) {
       patch.qwenWorkspace = dto.qwenWorkspace.trim() || null;

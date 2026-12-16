@@ -25,6 +25,12 @@ function normalizeWorkspace(value: string): string {
     .trim();
 }
 
+interface QwenEndpoint {
+  host: string;
+  label: string;
+  url: string;
+}
+
 @Injectable()
 export class QwenService {
   private readonly logger = new Logger(QwenService.name);
@@ -78,12 +84,35 @@ export class QwenService {
     };
   }
 
-  private endpointHost(row: S2SConfigRow): string {
-    const raw = row.qwenWorkspace?.trim();
-    if (!raw) {
-      throw new BadRequestException('未配置 Qwen 业务空间 ID，请先在配置页填写');
+  hasCredentials(row: S2SConfigRow): boolean {
+    if (!row.qwenApiKey?.trim()) {
+      return false;
     }
-    return `${normalizeWorkspace(raw)}.${row.qwenRegion}.maas.aliyuncs.com`;
+    return row.qwenSite === 'qwencloud' || Boolean(row.qwenWorkspace?.trim());
+  }
+
+  private resolveEndpoint(row: S2SConfigRow): QwenEndpoint {
+    const region = row.qwenRegion;
+    let host: string;
+    let label: string;
+    if (row.qwenSite === 'aliyun') {
+      const raw = row.qwenWorkspace?.trim();
+      if (!raw) {
+        throw new BadRequestException(
+          '阿里云百炼需要业务空间 ID；没有业务空间请选择 QwenCloud 国际站',
+        );
+      }
+      host = `${normalizeWorkspace(raw)}.${region}.maas.aliyuncs.com`;
+      label = '阿里云百炼';
+    } else {
+      host = `${region}.maas.qwencloudapi.com`;
+      label = 'QwenCloud 国际站';
+    }
+    return {
+      host,
+      label,
+      url: `https://${host}/api/v1/webrtc/realtime?model=${encodeURIComponent(row.qwenModel)}`,
+    };
   }
 
   async exchangeSdp(row: S2SConfigRow, offerSdp: string): Promise<string> {
@@ -94,9 +123,8 @@ export class QwenService {
     if (!offerSdp.includes('v=0')) {
       throw new BadRequestException('Offer 不是有效的 SDP');
     }
-    const host = this.endpointHost(row);
-    const model = row.qwenModel;
-    const url = `https://${host}/api/v1/webrtc/realtime?model=${encodeURIComponent(model)}`;
+    const endpoint = this.resolveEndpoint(row);
+    const url = endpoint.url;
 
     let response: Response;
     try {
@@ -129,60 +157,67 @@ export class QwenService {
   async testConnection(row: S2SConfigRow): Promise<S2STestResult> {
     const startedAt = Date.now();
     const key = row.qwenApiKey?.trim();
-    const workspace = row.qwenWorkspace?.trim();
-    if (!key || !workspace) {
+    if (!key) {
       return {
         ok: false,
-        message: 'Qwen 凭证未填完整',
-        detail: '需要 API Key 与业务空间 ID',
+        message: 'Qwen API Key 未配置',
+        detail: '',
+        latencyMs: 0,
+      };
+    }
+    let endpoint: QwenEndpoint;
+    try {
+      endpoint = this.resolveEndpoint(row);
+    } catch (error) {
+      return {
+        ok: false,
+        message: 'Qwen 配置不完整',
+        detail: error instanceof Error ? error.message : String(error),
         latencyMs: 0,
       };
     }
 
-    let authStatus = 0;
-    let authOk = false;
     try {
-      const response = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/models', {
-        headers: { Authorization: `Bearer ${key}` },
-        signal: AbortSignal.timeout(12000),
+      const response = await fetch(endpoint.url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/sdp',
+        },
+        body: 'v=0',
+        signal: AbortSignal.timeout(20000),
       });
-      authStatus = response.status;
-      authOk = response.ok;
+      const text = (await response.text()).slice(0, 300);
+      if (response.status === 401 || response.status === 403) {
+        return {
+          ok: false,
+          message: `API Key 未被${endpoint.label}接受`,
+          detail: text,
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+      if (response.status === 400 || response.ok) {
+        return {
+          ok: true,
+          message: `${endpoint.label}凭证可用`,
+          detail: `${endpoint.host} · ${row.qwenModel} · 鉴权通过（未建立媒体会话）${text ? ` · ${text}` : ''}`,
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+      return {
+        ok: false,
+        message: `${endpoint.label}返回 HTTP ${response.status}`,
+        detail: text,
+        latencyMs: Date.now() - startedAt,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return {
         ok: false,
-        message: 'DashScope 不可达',
+        message: `${endpoint.label}不可达`,
         detail: message.slice(0, 240),
         latencyMs: Date.now() - startedAt,
       };
     }
-
-    const host = `${normalizeWorkspace(workspace)}.${row.qwenRegion}.maas.aliyuncs.com`;
-    let reachable = false;
-    try {
-      await fetch(`https://${host}/`, {
-        method: 'HEAD',
-        signal: AbortSignal.timeout(10000),
-      });
-      reachable = true;
-    } catch {
-      reachable = false;
-    }
-
-    if (!authOk) {
-      return {
-        ok: false,
-        message: 'DashScope API Key 校验未通过',
-        detail: `HTTP ${authStatus}；该 Key 可能只对业务空间端点生效，请直接开始会话验证`,
-        latencyMs: Date.now() - startedAt,
-      };
-    }
-    return {
-      ok: reachable,
-      message: reachable ? 'Qwen 凭证可用' : '业务空间端点不可达',
-      detail: `${host} · ${row.qwenModel}`,
-      latencyMs: Date.now() - startedAt,
-    };
   }
 }
