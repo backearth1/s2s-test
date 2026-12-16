@@ -23,6 +23,7 @@ export interface S2SChatMessage {
   text: string;
   at: string;
   pending?: boolean;
+  tone?: 'action';
 }
 
 export interface S2SMetrics {

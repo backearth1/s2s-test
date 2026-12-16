@@ -29,6 +29,8 @@ function readString(source: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+const SENTENCE_END = /[。！？!?…~;；\n]/;
+
 export class S2SSessionEngine {
   private view: S2SSessionView = createInitialView();
   private sessionId = '';
@@ -60,6 +62,10 @@ export class S2SSessionEngine {
   private actionMax = 2;
   private pendingResponseCreate = false;
   private toolDeltas = new Map<string, string>();
+  private pendingActions: string[] = [];
+  private actionTimer: number | null = null;
+  private audioSeen = false;
+  private outputBuffer = '';
 
   private tagStream = new ActionTagStream();
   private replyDraft = '';
@@ -209,6 +215,10 @@ export class S2SSessionEngine {
     this.actsFired = 0;
     this.pendingResponseCreate = false;
     this.toolDeltas.clear();
+    this.pendingActions = [];
+    this.audioSeen = false;
+    this.outputBuffer = '';
+    this.clearActionTimer();
     this.tagStream = new ActionTagStream();
     this.replyDraft = '';
     this.userDraft = '';
@@ -331,6 +341,8 @@ export class S2SSessionEngine {
 
   private sendAudio(chunk: Uint8Array): void {
     this.vidu?.sendAudio(chunk);
+    this.audioSeen = true;
+    this.flushPendingActions();
   }
 
   private captureRemoteAudio(stream: MediaStream): void {
@@ -420,6 +432,9 @@ export class S2SSessionEngine {
 
     if (type === 'input_audio_buffer.speech_started') {
       this.patch({ userSpeaking: true, speaking: false });
+      this.pendingActions = [];
+      this.outputBuffer = '';
+      this.clearActionTimer();
       if (this.draftIds.assistant) {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
@@ -455,6 +470,7 @@ export class S2SSessionEngine {
 
     if (type === 'response.created') {
       this.actsFired = 0;
+      this.audioSeen = false;
       this.patch({ speaking: true });
       return;
     }
@@ -482,6 +498,7 @@ export class S2SSessionEngine {
           this.handleToolCall(item);
         }
       });
+      this.flushOutputText();
       this.patch({ speaking: false });
       if (this.draftIds.assistant) {
         this.finalizeDraft('assistant', this.replyDraft);
@@ -503,6 +520,7 @@ export class S2SSessionEngine {
       if (parsed.text) {
         this.replyDraft += parsed.text;
         this.upsertDraft('assistant', this.replyDraft);
+        this.emitOutputText(parsed.text);
       }
       return;
     }
@@ -513,6 +531,7 @@ export class S2SSessionEngine {
       if (finalText) {
         this.finalizeDraft('assistant', finalText);
       }
+      this.flushOutputText();
       this.replyDraft = '';
       return;
     }
@@ -563,15 +582,9 @@ export class S2SSessionEngine {
         if (this.actsFired < this.actionMax) {
           this.actsFired += 1;
           this.actions += 1;
-          try {
-            this.vidu?.sendAction(description);
-            logger.info(`function call → Vidu type=9：${description}`);
-            this.pushSystem(`函数调用 · ${description}`);
-            result = 'done';
-          } catch (error) {
-            logger.warn('动作下发失败', error);
-            result = '动作下发失败';
-          }
+          this.pushAction(`来自 FC · ${description}`);
+          this.queueAction(description);
+          result = 'done';
         } else {
           result = '本轮动作已达上限，未执行';
         }
@@ -598,6 +611,91 @@ export class S2SSessionEngine {
       this.pendingResponseCreate = true;
     } else {
       this.qwen.sendJson({ type: 'response.create' });
+    }
+  }
+
+  private queueAction(description: string): void {
+    this.pendingActions.push(description);
+    if (this.audioSeen) {
+      this.flushPendingActions();
+      return;
+    }
+    if (this.actionTimer === null) {
+      this.actionTimer = window.setTimeout(() => {
+        this.actionTimer = null;
+        this.flushPendingActions();
+      }, 8000);
+    }
+  }
+
+  private flushPendingActions(): void {
+    this.clearActionTimer();
+    if (this.pendingActions.length === 0) {
+      return;
+    }
+    const actions = this.pendingActions;
+    this.pendingActions = [];
+    for (const description of actions) {
+      if (!this.vidu) {
+        this.pushSystem(`动作未下发 · Vidu 信令未连接：${description}`);
+        continue;
+      }
+      try {
+        this.vidu.sendAction(description);
+        logger.info(`function call → Vidu type=9：${description}`);
+        this.pushAction(`type=9 已下发 · ${description}`);
+      } catch (error) {
+        logger.warn('动作下发失败', error);
+        this.pushSystem(`动作下发失败 · ${description}`);
+      }
+    }
+  }
+
+  private clearActionTimer(): void {
+    if (this.actionTimer !== null) {
+      window.clearTimeout(this.actionTimer);
+      this.actionTimer = null;
+    }
+  }
+
+  private emitOutputText(text: string): void {
+    if (!text) {
+      return;
+    }
+    this.outputBuffer += text;
+    let start = 0;
+    let sent = false;
+    for (let index = 0; index < this.outputBuffer.length; index += 1) {
+      if (!SENTENCE_END.test(this.outputBuffer[index])) {
+        continue;
+      }
+      const sentence = this.outputBuffer.slice(start, index + 1).trim();
+      if (sentence) {
+        this.sendOutputText(sentence);
+        sent = true;
+      }
+      start = index + 1;
+    }
+    this.outputBuffer = this.outputBuffer.slice(start);
+    if (sent) {
+      this.flushPendingActions();
+    }
+  }
+
+  private flushOutputText(): void {
+    const rest = this.outputBuffer.trim();
+    this.outputBuffer = '';
+    if (rest) {
+      this.sendOutputText(rest);
+    }
+  }
+
+  private sendOutputText(text: string): void {
+    try {
+      this.vidu?.sendOutputText(text);
+      logger.info(`type=10 → Vidu：${text.slice(0, 40)}`);
+    } catch (error) {
+      logger.warn('输出文本下发失败', error);
     }
   }
 
@@ -782,6 +880,17 @@ export class S2SSessionEngine {
       role: 'system' as const,
       text,
       at: new Date().toISOString(),
+    };
+    this.patch({ messages: [...this.view.messages.slice(-300), message] });
+  }
+
+  private pushAction(text: string): void {
+    const message = {
+      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      role: 'system' as const,
+      text,
+      at: new Date().toISOString(),
+      tone: 'action' as const,
     };
     this.patch({ messages: [...this.view.messages.slice(-300), message] });
   }
