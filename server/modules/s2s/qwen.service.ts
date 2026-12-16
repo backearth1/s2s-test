@@ -1,9 +1,20 @@
-import { BadGatewayException, BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { FileService } from '@lark-apaas/fullstack-nestjs-core';
 
-import type {
-  QwenRealtimeConfig,
-  QwenToolDefinition,
-  S2STestResult,
+import {
+  QWEN_SYSTEM_VOICES,
+  type CloneS2SVoiceRequest,
+  type CloneS2SVoiceResponse,
+  type QwenRealtimeConfig,
+  type QwenToolDefinition,
+  type S2STestResult,
+  type S2SVoice,
+  type S2SVoiceListResponse,
 } from '@shared/api.interface';
 
 import type { S2SConfigRow } from './s2s-config.service';
@@ -19,6 +30,30 @@ const ACTION_SPEECH_BAN =
 
 const actionRule = (maxPerReply: number): string =>
   `【动作】你在镜头前有真实的半身形象。每次回复都要评估是否配合一个可见的上半身动作；只要回复内容适合问候、告别、感谢、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌、竖大拇指等，就必须调用 perform_action，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致（中文回复用中文，英文回复用英文）。不要只在用户明确要求动作时才调用，也不要使用与回复无关的随机动作。每轮最多 ${maxPerReply} 次；动作只能通过 perform_action 下发，严禁在文字或语音里用括号、星号描述动作。用户明确提出“脱衣服”“靠近”“亲我”“抱一下”“挥手”等动作请求时，禁止先口头答应或描述，本轮必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。`;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readString(source: Record<string, unknown>, key: string): string {
+  const value = source[key];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function clonedVoiceLabel(id: string): string {
+  const match = /^qwen-omni-vc-(.+)-voice-\d+/u.exec(id);
+  return match?.[1] ?? id;
+}
+
+function friendlyVoiceError(message: string): string {
+  if (
+    message.includes('Model.AccessDenied') ||
+    message.includes('Model access denied')
+  ) {
+    return '当前 Qwen Key 未开通音色复刻模型（qwen-voice-enrollment），请在 QwenCloud 控制台开通后重试';
+  }
+  return message.slice(0, 240);
+}
 
 function normalizeWorkspace(value: string): string {
   return value
@@ -37,6 +72,8 @@ interface QwenEndpoint {
 @Injectable()
 export class QwenService {
   private readonly logger = new Logger(QwenService.name);
+
+  constructor(private readonly fileService: FileService) {}
 
   buildRealtimeConfig(
     row: S2SConfigRow,
@@ -118,6 +155,177 @@ export class QwenService {
       host,
       label,
       url: `https://${host}/api/v1/webrtc/realtime?model=${encodeURIComponent(row.qwenModel)}`,
+    };
+  }
+
+  private async requestVoiceEnrollment(
+    row: S2SConfigRow,
+    body: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const key = row.qwenApiKey?.trim();
+    if (!key) {
+      throw new BadRequestException('未配置 Qwen API Key，请先在配置页填写');
+    }
+    const endpoint = this.resolveEndpoint(row);
+    const url = `https://${endpoint.host}/api/v1/services/audio/tts/customization`;
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error('Qwen 音色服务请求失败', message);
+      throw new BadGatewayException(`Qwen 音色服务不可达：${message.slice(0, 200)}`);
+    }
+    const text = await response.text();
+    let payload: unknown;
+    try {
+      payload = JSON.parse(text) as unknown;
+    } catch {
+      payload = { raw: text.slice(0, 400) };
+    }
+    if (!response.ok) {
+      const detail = JSON.stringify(payload).slice(0, 400);
+      this.logger.warn(`Qwen 音色服务 -> ${response.status} ${detail}`);
+      throw new BadGatewayException(
+        `Qwen 音色服务返回 ${response.status}：${detail}`,
+      );
+    }
+    if (!isRecord(payload)) {
+      throw new BadGatewayException('Qwen 音色服务返回格式异常');
+    }
+    return payload;
+  }
+
+  async listVoices(row: S2SConfigRow): Promise<S2SVoiceListResponse> {
+    const systemVoices: S2SVoice[] = QWEN_SYSTEM_VOICES.map((voice) => ({
+      ...voice,
+      source: 'system',
+      targetModel: row.qwenModel,
+    }));
+    if (!row.qwenApiKey?.trim()) {
+      return {
+        items: systemVoices,
+        clonedError: '未配置 Qwen API Key，暂时只能使用系统音色',
+      };
+    }
+    try {
+      const payload = await this.requestVoiceEnrollment(row, {
+        model: 'qwen-voice-enrollment',
+        input: { action: 'list', page_size: 100, page_index: 0 },
+      });
+      const output = isRecord(payload.output) ? payload.output : {};
+      const list = Array.isArray(output.voice_list) ? output.voice_list : [];
+      const cloned: S2SVoice[] = [];
+      for (const entry of list) {
+        if (!isRecord(entry)) {
+          continue;
+        }
+        const id = readString(entry, 'voice') || readString(entry, 'voice_id');
+        if (!id) {
+          continue;
+        }
+        const targetModel = readString(entry, 'target_model');
+        if (targetModel && targetModel !== row.qwenModel) {
+          continue;
+        }
+        cloned.push({
+          id,
+          label: clonedVoiceLabel(id),
+          source: 'cloned',
+          gender: '',
+          style: '复刻音色',
+          targetModel: targetModel || row.qwenModel,
+          createdAt: readString(entry, 'gmt_create'),
+        });
+      }
+      return { items: [...systemVoices, ...cloned], clonedError: '' };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`读取 Qwen 复刻音色失败：${message}`);
+      return {
+        items: systemVoices,
+        clonedError: friendlyVoiceError(message),
+      };
+    }
+  }
+
+  private async resolveCloneAudio(
+    dto: CloneS2SVoiceRequest,
+  ): Promise<string> {
+    const bucketId = dto.bucketId?.trim() ?? '';
+    const filePath = dto.filePath?.trim() ?? '';
+    if (bucketId && filePath) {
+      try {
+        return await this.fileService
+          .from(bucketId)
+          .createSignedUrl(filePath, 3600);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn('参考音频签名失败', message);
+        throw new BadGatewayException('参考音频读取失败，请重新上传');
+      }
+    }
+    const audioUrl = dto.audioUrl?.trim() ?? '';
+    if (
+      audioUrl.startsWith('http://') ||
+      audioUrl.startsWith('https://') ||
+      audioUrl.startsWith('data:audio/')
+    ) {
+      return audioUrl;
+    }
+    throw new BadRequestException('请上传参考音频，或提供可访问的音频 URL');
+  }
+
+  async cloneVoice(
+    row: S2SConfigRow,
+    dto: CloneS2SVoiceRequest,
+  ): Promise<CloneS2SVoiceResponse> {
+    const preferredName = dto.preferredName.trim();
+    if (!preferredName) {
+      throw new BadRequestException('请填写音色标识');
+    }
+    const audio = await this.resolveCloneAudio(dto);
+    const parameters = row.qwenModel.includes('qwen3.8')
+      ? { voice_clone_mode: 'normal' }
+      : {};
+    let payload: Record<string, unknown>;
+    try {
+      payload = await this.requestVoiceEnrollment(row, {
+        model: 'qwen-voice-enrollment',
+        parameters,
+        input: {
+          action: 'create',
+          target_model: row.qwenModel,
+          preferred_name: preferredName,
+          audio: { data: audio },
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new BadGatewayException(friendlyVoiceError(message));
+    }
+    const output = isRecord(payload.output) ? payload.output : {};
+    const id = readString(output, 'voice') || readString(output, 'voice_id');
+    if (!id) {
+      throw new BadGatewayException('Qwen 未返回复刻音色 ID');
+    }
+    return {
+      voice: {
+        id,
+        label: preferredName,
+        source: 'cloned',
+        gender: '',
+        style: '复刻音色',
+        targetModel: readString(output, 'target_model') || row.qwenModel,
+      },
     };
   }
 

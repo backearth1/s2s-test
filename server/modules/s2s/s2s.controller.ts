@@ -15,6 +15,7 @@ import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 
 import type {
+  CloneS2SVoiceResponse,
   CreateS2SSessionResponse,
   QwenSdpResponse,
   S2SAvatarListResponse,
@@ -22,11 +23,13 @@ import type {
   S2SSessionDetail,
   S2SSessionListResponse,
   S2STestResult,
+  S2SVoiceListResponse,
   UpdateS2SConfigRequest,
   UpdateS2SSessionRequest,
 } from '@shared/api.interface';
 
 import {
+  CloneS2SVoiceDto,
   CreateS2SSessionDto,
   ListSessionsQueryDto,
   QwenSdpDto,
@@ -79,6 +82,27 @@ export class S2sController {
   async listAvatars(): Promise<S2SAvatarListResponse> {
     const row = await this.configService.getRow();
     return this.viduService.listAvatars(row);
+  }
+
+  @Get('voices')
+  async listVoices(): Promise<S2SVoiceListResponse> {
+    const row = await this.configService.getRow();
+    return this.qwenService.listVoices(row);
+  }
+
+  @Post('voices/clone')
+  async cloneVoice(
+    @Body() dto: CloneS2SVoiceDto,
+  ): Promise<CloneS2SVoiceResponse> {
+    const row = await this.configService.getRow();
+    return this.qwenService.cloneVoice(row, dto);
+  }
+
+  @Post('voices/preview-sdp')
+  async previewSdp(@Body() dto: QwenSdpDto): Promise<QwenSdpResponse> {
+    const row = await this.configService.getRow();
+    const sdp = await this.qwenService.exchangeSdp(row, dto.sdp);
+    return { sdp };
   }
 
   @Post('sessions')

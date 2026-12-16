@@ -80,7 +80,100 @@ export const QWEN_MODELS = [
   'qwen-omni-turbo-realtime',
 ] as const;
 
-export const QWEN_VOICE_SUGGESTIONS = ['Tina', 'Ethan', 'Serena', 'Chelsie', 'Cherry'] as const;
+export interface QwenSystemVoice {
+  id: string;
+  label: string;
+  gender: '女声' | '男声';
+  style: string;
+}
+
+export const QWEN_SYSTEM_VOICES: ReadonlyArray<QwenSystemVoice> = [
+  { id: 'Tina', label: '甜甜', gender: '女声', style: '甜美温暖' },
+  { id: 'Cindy', label: '林欣宜', gender: '女声', style: '台湾嗲嗲小姐姐' },
+  { id: 'Liora Mira', label: '清欢', gender: '女声', style: '温柔烟火气' },
+  { id: 'Sunnybobi', label: '知芝', gender: '女声', style: '大大咧咧邻家姑娘' },
+  { id: 'Raymond', label: '林川野', gender: '男声', style: '清亮宅男' },
+  { id: 'Ethan', label: '晨煦', gender: '男声', style: '阳光温暖活力' },
+  { id: 'Katerina', label: '卡捷琳娜', gender: '女声', style: '御姐音色' },
+  { id: 'Ryan', label: '甜茶', gender: '男声', style: '节奏戏感强' },
+  { id: 'Mia', label: '舒然', gender: '女声', style: '细腻治愈生活艺术家' },
+  { id: 'Theo Calm', label: '予安', gender: '男声', style: '静默疗愈' },
+  { id: 'Serena', label: '苏瑶', gender: '女声', style: '温柔小姐姐' },
+  { id: 'Harvey', label: '厚', gender: '男声', style: '低沉温和' },
+  { id: 'Maia', label: '四月', gender: '女声', style: '知性温柔' },
+  { id: 'Evan', label: '江晨', gender: '男声', style: '男大学生年下感' },
+  { id: 'Qiao', label: '小乔妹', gender: '女声', style: '表面甜妹个性十足' },
+  { id: 'Momo', label: '茉兔', gender: '女声', style: '撒娇搞怪' },
+  { id: 'Wil', label: '伟伦', gender: '男声', style: '港台腔小哥哥' },
+  { id: 'Angel', label: '台普-安琪', gender: '女声', style: '带台式口音超甜' },
+  { id: 'Li Cassian', label: '东厂-李公公', gender: '男声', style: '三分留白七分察言观色' },
+  { id: 'Joyner', label: '阿逗', gender: '男声', style: '搞笑夸张接地气' },
+  { id: 'Gold', label: '金爷', gender: '男声', style: '西海岸说唱嗓' },
+  { id: 'Jennifer', label: '詹妮弗', gender: '女声', style: '电影质感美语' },
+  { id: 'Aiden', label: '艾登', gender: '男声', style: '美语大男孩' },
+  { id: 'Mione', label: '敏儿', gender: '女声', style: '成熟知性英国邻家妹妹' },
+  { id: 'Sunny', label: '四川-晴儿', gender: '女声', style: '甜到心里的川妹子' },
+  { id: 'Dylan', label: '北京-晓东', gender: '男声', style: '北京胡同少年' },
+  { id: 'Eric', label: '四川-程川', gender: '男声', style: '跳脱市井成都男子' },
+  { id: 'Peter', label: '天津-李彼得', gender: '男声', style: '天津相声捧哏' },
+  { id: 'Joseph Chen', label: '阿樸伯', gender: '男声', style: '南洋老华侨' },
+  { id: 'Marcus', label: '陕西-秦川', gender: '男声', style: '老陕味道' },
+  { id: 'Li', label: '南京-老李', gender: '男声', style: '南京话伯伯' },
+  { id: 'Rocky', label: '粤语-阿强', gender: '男声', style: '幽默风趣在线陪聊' },
+  { id: 'Kiki', label: '粤语-阿清', gender: '女声', style: '甜美港妹闺蜜' },
+  { id: 'Sohee', label: '素熙', gender: '女声', style: '温柔开朗韩国欧尼' },
+  { id: 'Eliška', label: '艾莉卡', gender: '女声', style: '中欧匠心温度' },
+  { id: 'Alek', label: '阿列克', gender: '男声', style: '冷中带暖' },
+  { id: 'Arda', label: '阿尔达', gender: '男声', style: '干净利落温润' },
+  { id: 'Dolce', label: '多尔切', gender: '男声', style: '慵懒意大利大叔' },
+  { id: 'Lenn', label: '莱恩', gender: '男声', style: '理性叛逆德国青年' },
+  { id: 'Ono Anna', label: '小野杏', gender: '女声', style: '鬼灵精怪青梅竹马' },
+  { id: 'Sonrisa', label: '索尼莎', gender: '女声', style: '热情开朗拉美大姐' },
+  { id: 'Bodega', label: '博德加', gender: '男声', style: '热情西班牙大叔' },
+  { id: 'Andre', label: '安德雷', gender: '男声', style: '磁性自然沉稳' },
+  { id: 'Radio Gol', label: '拉迪奥·戈尔', gender: '男声', style: '足球诗人解说' },
+  { id: 'Rizky', label: '阿力', gender: '男声', style: '印尼青年声线' },
+  { id: 'Roya', label: '萝雅', gender: '女声', style: '热爱运动自由女孩' },
+  { id: 'Hana', label: '阿幸', gender: '女声', style: '爱狗狗越南成熟姐姐' },
+  { id: 'Jakub', label: '雅克', gender: '男声', style: '波兰文艺青年' },
+  { id: 'Griet', label: '海娜', gender: '女声', style: '荷兰成熟文艺女性' },
+  { id: 'Marina', label: '玛丽娜', gender: '女声', style: '多元文化城市长大' },
+  { id: 'Siiri', label: '西芮', gender: '女声', style: '内敛温柔语速舒缓' },
+  { id: 'Ingrid', label: '林恩', gender: '女声', style: '挪威乡村姑娘' },
+  { id: 'Sigga', label: '海娜', gender: '女声', style: '冰岛小镇知性女青年' },
+  { id: 'Bea', label: '雅娜', gender: '女声', style: '菲律宾甜甜小姐姐' },
+  { id: 'Chloe', label: '思怡', gender: '女声', style: '马来西亚白领女生' },
+  { id: 'Emilien', label: '埃米尔安', gender: '男声', style: '浪漫法国大哥哥' },
+];
+
+export const S2S_VOICE_SOURCES = ['system', 'cloned'] as const;
+export type S2SVoiceSource = (typeof S2S_VOICE_SOURCES)[number];
+
+export interface S2SVoice {
+  id: string;
+  label: string;
+  source: S2SVoiceSource;
+  gender: '女声' | '男声' | '';
+  style: string;
+  targetModel?: string;
+  createdAt?: string;
+}
+
+export interface S2SVoiceListResponse {
+  items: S2SVoice[];
+  clonedError: string;
+}
+
+export interface CloneS2SVoiceRequest {
+  preferredName: string;
+  audioUrl?: string;
+  bucketId?: string;
+  filePath?: string;
+}
+
+export interface CloneS2SVoiceResponse {
+  voice: S2SVoice;
+}
 
 export interface S2SConfigView {
   viduApiKeySet: boolean;

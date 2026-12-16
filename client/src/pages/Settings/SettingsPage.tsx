@@ -12,6 +12,7 @@ import {
   QwenSettingsSection,
   ViduSettingsSection,
 } from '@client/src/components/s2s/settings-sections';
+import { VoiceSettingsSection } from '@client/src/components/s2s/voice-settings-section';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Form } from '@client/src/components/ui/form';
@@ -217,6 +218,10 @@ const SettingsPage = () => {
             <QwenSettingsSection
               control={form.control}
               viduKeyConfigured={config.viduApiKeySet}
+              qwenKeyConfigured={config.qwenApiKeySet}
+            />
+            <VoiceSettingsSection
+              control={form.control}
               qwenKeyConfigured={config.qwenApiKeySet}
             />
             <PersonaSettingsSection

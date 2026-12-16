@@ -1,6 +1,8 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
 import type {
+  CloneS2SVoiceRequest,
+  CloneS2SVoiceResponse,
   CreateS2SSessionRequest,
   CreateS2SSessionResponse,
   QwenSdpResponse,
@@ -10,6 +12,7 @@ import type {
   S2SSessionListResponse,
   S2STestRequest,
   S2STestResult,
+  S2SVoiceListResponse,
   UpdateS2SConfigRequest,
   UpdateS2SSessionRequest,
 } from '@shared/api.interface';
@@ -39,6 +42,17 @@ export const s2sApi = {
 
   listAvatars: (): Promise<S2SAvatarListResponse> =>
     request('GET', '/api/s2s/avatars'),
+
+  listVoices: (): Promise<S2SVoiceListResponse> =>
+    request('GET', '/api/s2s/voices'),
+
+  cloneVoice: (
+    payload: CloneS2SVoiceRequest,
+  ): Promise<CloneS2SVoiceResponse> =>
+    request('POST', '/api/s2s/voices/clone', payload),
+
+  exchangeVoicePreviewSdp: (sdp: string): Promise<QwenSdpResponse> =>
+    request('POST', '/api/s2s/voices/preview-sdp', { sdp }),
 
   createSession: (
     payload: CreateS2SSessionRequest,

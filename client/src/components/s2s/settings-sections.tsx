@@ -19,7 +19,7 @@ import {
 } from '@client/src/components/ui/select';
 import { Switch } from '@client/src/components/ui/switch';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { QWEN_MODELS, QWEN_VOICE_SUGGESTIONS } from '@shared/api.interface';
+import { QWEN_MODELS } from '@shared/api.interface';
 import type { SettingsFormValues } from '@client/src/features/s2s/settings-schema';
 
 interface SectionProps {
@@ -238,22 +238,6 @@ export function QwenSettingsSection({ control, qwenKeyConfigured }: SectionProps
                   ))}
                 </SelectContent>
               </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={control}
-          name="qwenVoice"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>音色</FormLabel>
-              <FormControl>
-                <Input placeholder="Tina" {...field} />
-              </FormControl>
-              <FormDescription>
-                常用：{QWEN_VOICE_SUGGESTIONS.join(' / ')}
-              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

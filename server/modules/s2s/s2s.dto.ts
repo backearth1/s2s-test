@@ -9,9 +9,11 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -24,6 +26,7 @@ import {
   S2S_TRANSCRIPT_ROLES,
 } from '@shared/api.interface';
 import type {
+  CloneS2SVoiceRequest,
   CreateS2SSessionRequest,
   QwenSdpRequest,
   S2STestRequest,
@@ -187,6 +190,33 @@ export class QwenSdpDto implements QwenSdpRequest {
   @IsString()
   @MaxLength(200000)
   sdp!: string;
+}
+
+export class CloneS2SVoiceDto implements CloneS2SVoiceRequest {
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(12)
+  @Matches(/^[A-Za-z0-9_]+$/u)
+  preferredName!: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(2000)
+  audioUrl?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(200)
+  bucketId?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(1000)
+  filePath?: string;
 }
 
 export class TranscriptItemDto implements S2STranscriptItem {

@@ -15,6 +15,8 @@
 - 前端动作可见性：收到 `perform_action` 时在对话框插入 `tone:'action'` 的「来自 FC · 描述」；无 FC 的用户意图兜底显示「意图兜底 · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」；纯口播动作显示「口播动作已拦截」。用这些区分「模型发了 FC」「用户意图兜底」和「真的下发给 Vidu」，不要拿 type10 解释动作。
 - 体验台不再放形象/音色/人设等参数，统一读全局配置（`/settings`）；页面顶部只保留「全局配置」等操作入口，不展示当前配置摘要。底部输入区同时提供「文字提问」与「动作测试」，动作测试直接调用 `sendActionTest` 发 `type=9`，不经过模型。
 - Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。模型温度设为 `0.2`，降低工具调用的随机性。
+- 语音与音色配置集中在前端 `VoiceSettingsSection`：系统音色取 `shared/api.interface.ts` 的 `QWEN_SYSTEM_VOICES`，复刻音色从 Qwen `qwen-voice-enrollment` 的 `list` 动作读取；配置项 `qwenVoice` 存音色 ID。试听走独立 `POST /api/s2s/voices/preview-sdp`，浏览器建立 recvonly WebRTC，`turn_detection:null`，不创建 Vidu 会话。
+- 音色复刻：客户端上传参考音频后把 `bucketId + filePath` 交后端，后端用 `FileService.from(bucketId).createSignedUrl` 换成临时 URL，再调用 Qwen `qwen-voice-enrollment` 的 `create`。当前 Qwen Key 若无该模型权限会返回 403，音色列表仍返回系统音色并附可操作的开通提示，复刻请求返回 502 对应文案。
 - 动作提示词里"不要描述动作"必须明确豁免 `perform_action`；动作口播禁令放在人设之后，用独立段落覆盖人设。function call 解析同时兜底 `response.function_call_arguments.done`、`response.output_item.done` 和 `response.done.response.output`。
 
 ## 目录
