@@ -222,7 +222,7 @@ const ConsolePage = () => {
           onAsk={handleAsk}
           onActionTest={handleActionTest}
         />
-        <aside className="panel flex h-[560px] flex-col rounded-lg lg:h-auto">
+        <aside className="panel flex h-[560px] flex-col rounded-lg">
           <SessionPanel
             view={view}
             config={config}

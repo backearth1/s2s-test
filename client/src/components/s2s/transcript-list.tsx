@@ -35,7 +35,12 @@ export function TranscriptList({
   }
 
   return (
-    <div className={cn('flex flex-1 flex-col gap-2 overflow-y-auto px-4 py-3', className)}>
+    <div
+      className={cn(
+        'flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3',
+        className,
+      )}
+    >
       {messages.map((message) => {
         const isAction = message.tone === 'action';
         return (

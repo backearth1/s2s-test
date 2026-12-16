@@ -174,7 +174,7 @@ export function SessionPanel({
           emptyHint="会话已接通。对着麦克风说话，字幕会实时出现在这里。"
         />
       ) : (
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div className="space-y-1">
             {LINK_ENTRIES.map((entry) => {
               const link = view.links[entry.key];
