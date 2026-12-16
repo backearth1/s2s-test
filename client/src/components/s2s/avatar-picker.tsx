@@ -1,4 +1,5 @@
 import { ImageOff, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 
 import { Button } from '@client/src/components/ui/button';
 import { Image } from '@client/src/components/ui/image';
@@ -13,6 +14,28 @@ interface AvatarPickerProps {
   disabled: boolean;
   onSelect: (avatar: S2SAvatar) => void;
   onRefresh: () => void;
+}
+
+function AvatarThumb({ avatar }: { avatar: S2SAvatar }) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className="relative h-full w-full bg-muted">
+      <div className="absolute inset-0 flex items-center justify-center text-[15px] font-medium text-muted-foreground">
+        {avatar.name.slice(0, 1)}
+      </div>
+      {avatar.coverUrl && !failed ? (
+        <Image
+          src={avatar.coverUrl}
+          alt={`形象 ${avatar.name}`}
+          width={160}
+          sizes="(min-width: 1024px) 76px, 22vw"
+          className="relative h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 export function AvatarPicker({
@@ -63,7 +86,7 @@ export function AvatarPicker({
       ) : null}
 
       <div
-        className="grid grid-cols-2 gap-2"
+        className="grid grid-cols-4 gap-1.5"
         role="radiogroup"
         aria-label="默认数字人形象"
       >
@@ -77,6 +100,7 @@ export function AvatarPicker({
               aria-checked={selected}
               onClick={() => onSelect(avatar)}
               disabled={disabled}
+              title={`${avatar.name} · ${avatar.id}`}
               className={cn(
                 'group overflow-hidden rounded-md border text-left transition-colors duration-200',
                 selected
@@ -84,31 +108,16 @@ export function AvatarPicker({
                   : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-accent/60',
               )}
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-                {avatar.coverUrl ? (
-                  <Image
-                    src={avatar.coverUrl}
-                    alt={`形象 ${avatar.name}`}
-                    width={320}
-                    sizes="(min-width: 1024px) 180px, 45vw"
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-[18px] font-medium text-muted-foreground">
-                    {avatar.name.slice(0, 1)}
-                  </div>
-                )}
+              <div className="relative aspect-square w-full overflow-hidden bg-muted">
+                <AvatarThumb avatar={avatar} />
                 {selected ? (
-                  <span className="absolute right-1.5 top-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-medium text-primary-foreground">
+                  <span className="absolute right-1 top-1 rounded-full bg-primary px-1 py-0.5 text-[8px] font-medium leading-none text-primary-foreground">
                     当前
                   </span>
                 ) : null}
               </div>
-              <div className="px-2 py-1.5">
-                <div className="truncate text-[11px]">{avatar.name}</div>
-                <div className="truncate text-[9px] text-muted-foreground">
-                  {avatar.id}
-                </div>
+              <div className="px-1.5 py-1">
+                <div className="truncate text-[10px]">{avatar.name}</div>
               </div>
             </button>
           );

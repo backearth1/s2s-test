@@ -39,7 +39,7 @@ const SettingsPage = () => {
     queryFn: s2sApi.listAvatars,
     enabled: Boolean(config?.viduApiKeySet),
     retry: false,
-    staleTime: 60000,
+    staleTime: 0,
   });
 
   const form = useForm<SettingsFormValues>({

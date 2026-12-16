@@ -165,13 +165,17 @@ export class ViduService {
       if (!id) {
         continue;
       }
+      const image = isRecord(entry.image) ? entry.image : {};
       items.push({
         id,
         name: readString(entry, 'name') || readString(entry, 'title') || id,
         coverUrl:
+          readString(entry, 'image_uri') ||
+          readString(image, 'image_uri') ||
           readString(entry, 'cover_url') ||
           readString(entry, 'cover') ||
-          readString(entry, 'image_url'),
+          readString(entry, 'image_url') ||
+          readString(entry, 'imageUrl'),
         status: readString(entry, 'status'),
       });
     }

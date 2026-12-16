@@ -29,3 +29,4 @@
 - Qwen Realtime `session.update` 用顶层 `input_audio_format`/`output_audio_format`（QwenCloud 为 `pcm`），不要用 OpenAI 嵌套 `audio.input.format`；格式错会导致 `tools` 整包不生效。
 - 动作提示词：`FORMAT_RULE` 里“不要描述动作”必须豁免 `perform_action`，动作规则放在人设前；否则模型可能只说话不调用工具。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
 - 舞台按 ARTC `videoWidth/videoHeight` 自适应：竖屏用高度预算限制 `max-height` 并按比例收窄居中，避免 16:9 容器裁切/撑满。
+- 形象封面：`GET /live/v1/avatars` 返回 `image_uri`（S3 签名 URL，24h 有效），不是 `cover_url`；未映射会导致配置页只有名字首字。前端四列缩略图，加载中/失败都保留首字占位。
