@@ -66,6 +66,19 @@ const SettingsPage = () => {
   const [testResults, setTestResults] = useState<
     Partial<Record<S2STestTarget, S2STestResult>>
   >({});
+  const [sdkState, setSdkState] = useState<'idle' | 'loading' | 'ok' | 'error'>(
+    'idle',
+  );
+
+  const checkArtcSdk = async (): Promise<void> => {
+    setSdkState('loading');
+    try {
+      const mod = await import('aliyun-rtc-sdk');
+      setSdkState(mod.default ? 'ok' : 'error');
+    } catch {
+      setSdkState('error');
+    }
+  };
 
   useEffect(() => {
     if (config && !form.formState.isDirty) {
@@ -291,6 +304,24 @@ const SettingsPage = () => {
               <p className="text-[10px] leading-relaxed text-muted-foreground">
                 测试使用已保存的凭证；修改后先保存再测试。
               </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start px-2 text-[11px]"
+                onClick={() => void checkArtcSdk()}
+                disabled={sdkState === 'loading'}
+              >
+                {sdkState === 'loading' ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : null}
+                {sdkState === 'idle'
+                  ? '检查 ARTC 播放 SDK'
+                  : sdkState === 'ok'
+                    ? 'ARTC SDK 已加载'
+                    : sdkState === 'error'
+                      ? 'ARTC SDK 加载失败'
+                      : '加载中…'}
+              </Button>
             </div>
           </section>
 

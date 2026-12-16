@@ -152,6 +152,7 @@ export interface ViduSessionRtc {
   appId: string;
   channelId: string;
   userId: string;
+  renderUid: string;
   token: string;
   expireAt: string;
 }

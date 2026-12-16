@@ -83,18 +83,6 @@ export class ViduService {
       moderation: 'disabled',
       managed_rtc: { provider: 'artc' },
     };
-    if (row.idleEnabled) {
-      body.idle_motion = {
-        enabled: true,
-        source: 'default',
-        recommend: 'intelligent',
-        scheduling: {
-          motion_interval: Math.min(60, Math.max(5, row.idleIntervalSec)),
-          rest_after_motion: 3,
-        },
-      };
-    }
-
     const payload = await this.request(
       row,
       '/live/s_avatar/component',
@@ -140,6 +128,10 @@ export class ViduService {
         appId: readString(rtcRaw, 'app_id'),
         channelId: readString(rtcRaw, 'channel_id'),
         userId: readString(rtcRaw, 'user_id'),
+        renderUid:
+          readString(root, 'render_uid') ||
+          readString(rtcRaw, 'render_uid') ||
+          readString(live, 'render_uid'),
         token,
         expireAt,
       },

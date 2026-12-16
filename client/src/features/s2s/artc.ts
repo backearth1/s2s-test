@@ -89,6 +89,12 @@ export async function joinArtc(
     throw new Error(`ARTC 入会失败：${message}`);
   }
 
+  if (rtc.renderUid) {
+    bindView(rtc.renderUid);
+    window.setTimeout(() => bindView(rtc.renderUid), 1200);
+    window.setTimeout(() => bindView(rtc.renderUid), 3000);
+  }
+
   return {
     leave: () => {
       if (left) {
