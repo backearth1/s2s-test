@@ -5,11 +5,10 @@ import {
   PhoneOff,
   Play,
   RefreshCw,
-  Settings2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { s2sApi } from '@client/src/api/s2s';
@@ -182,15 +181,6 @@ const ConsolePage = () => {
             onChange={setPersonaId}
           />
         </div>
-        <Button variant="outline" asChild>
-          <Link to="/settings">
-            <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            全局配置
-          </Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link to="/sessions">会话记录</Link>
-        </Button>
         {isLive ? (
           <Button variant="destructive" onClick={() => void handleStop()}>
             <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />

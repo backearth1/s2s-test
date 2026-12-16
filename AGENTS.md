@@ -12,10 +12,11 @@
 - 摄像头：默认关闭，不申请权限；会话中打开后通过已协商的 WebRTC 视频轨作为 Qwen 视频输入，关闭时替换为空轨，不重建会话。
 - 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。FC 优先；模型未调用 FC 但用户文本明确要求动作时，按用户意图兜底下发 `type=9`（不读取模型口播），显示「意图兜底」；模型只口播动作时仍提示「口播动作已拦截」。本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（与回复音频对应，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，避免在数字人开口前被丢掉。
+- Vidu 会话 60 秒无交互自动断开：会话引擎在没有用户语音/文字/动作、且数字人未说话时计时，到点发送 type5 挂断并释放 ARTC；断开后字幕提示「60 秒无交互，已自动断开」。
 - Vidu 形象列表 `GET /live/v1/avatars` 的封面字段是 `image_uri`（签名 URL，约 24h 有效），不是 `cover_url`；后端映射到 `S2SAvatar.coverUrl`。配置页缩略图四列，加载中显示名字首字，失败回退首字。
 - 前端动作可见性：收到 `perform_action` 时在对话框插入 `tone:'action'` 的「来自 FC · 描述」；无 FC 的用户意图兜底显示「意图兜底 · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」；纯口播动作显示「口播动作已拦截」。用这些区分「模型发了 FC」「用户意图兜底」和「真的下发给 Vidu」，不要拿 type10 解释动作。
 - 人设库：`s2s_persona` 保存每条人设的 `name`、`avatarId/avatarLabel`、`voice`、`persona`；体验台顶部选择人设后，本场只覆盖这三项，模型、温度、动作与喂流等继续读 `s2s_config`；不选则走旧全局默认兜底。全局设置不再展示「默认人设」和「默认数字人形象」，这两项只在人设库维护。
-- 体验台顶部只保留人设选择与「全局配置」「会话记录」等操作入口，不展示当前配置摘要；形象、人设文本、音色由人设库提供，其余参数读全局配置。底部输入区同时提供「文字提问」与「动作测试」，动作测试直接调用 `sendActionTest` 发 `type=9`，不经过模型。
+- 体验台顶部只保留人设选择与开始/挂断按钮，不展示当前配置摘要；全局配置、人设库、会话记录从左侧栏进入。形象、人设文本、音色由人设库提供，其余参数读全局配置。底部输入区同时提供「文字提问」与「动作测试」，动作测试直接调用 `sendActionTest` 发 `type=9`，不经过模型。
 - Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。模型温度设为 `0.2`，降低工具调用的随机性。
 - 语音与音色配置集中在前端 `VoiceSettingsSection`：系统音色取 `shared/api.interface.ts` 的 `QWEN_SYSTEM_VOICES`，复刻音色从 Qwen `qwen-voice-enrollment` 的 `list` 动作读取；配置项 `qwenVoice` 存音色 ID。试听走独立 `POST /api/s2s/voices/preview-sdp`，浏览器建立 recvonly WebRTC，`turn_detection:null`，不创建 Vidu 会话。
 - 音色复刻：客户端上传参考音频后把 `bucketId + filePath` 交后端，后端用 `FileService.from(bucketId).createSignedUrl` 换成临时 URL，再调用 Qwen `qwen-voice-enrollment` 的 `create`。当前 Qwen Key 若无该模型权限会返回 403，音色列表仍返回系统音色并附可操作的开通提示，复刻请求返回 502 对应文案。
@@ -45,7 +46,7 @@
 - 视觉主角：数字人画面与链路状态；页面其余部分围绕这两者服务。
 - 信息密度：高；一屏内同时看到画面、字幕、链路指标与关键操作。
 - 页面结构：全局左侧栏（体验台 / 人设库 / 会话记录 / 全局配置）；四个模块需要频繁切换，且演示时需快速跳配置。
-- 工作面板：右侧「字幕 / 链路」面板；顶部只保留人设选择与操作按钮（全局配置、会话记录、开始/挂断），不放标题、状态和只读配置摘要，把高度留给舞台与字幕。
+- 工作面板：右侧「字幕 / 链路」面板；顶部只保留人设选择与开始/挂断按钮，全局配置与会话记录从左侧栏进入，不放标题、状态和只读配置摘要，把高度留给舞台与字幕。
 - 用户风格原话：无。
 - 应用身份：不展示平台品牌；界面只出现产品名「S2S测试」。理由：单一内部测试工具，产品名即任务名。
 

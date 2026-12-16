@@ -20,7 +20,9 @@
 - 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（对应回复音频，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，别在开口前发。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
-- 体验台已去掉页内形象/音色/人设参数，统一读 `/settings` 全局配置；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
+- 体验台顶部只保留人设选择与开始/挂断，全局配置/人设库/会话记录走左侧栏；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
+- Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
+- 舞台上不要放 `.stage-frame::after` 这类内描边叠框，视频画面只保留外层容器边框。
 - 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona；体验台选择后只覆盖这三项，模型、温度、动作、喂流继续读 `s2s_config`，不选走旧全局默认兜底。全局设置只保留凭证、音色、动作与缓冲；默认人设/默认形象仅在人设库维护。
 
 ## Qwen 只把动作说进语音、不调用 perform_action

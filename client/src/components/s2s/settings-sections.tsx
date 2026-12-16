@@ -56,7 +56,7 @@ export function ViduSettingsSection({
       <SectionHeader
         icon={KeyRound}
         title="Vidu 数字人"
-        description="创建组件版会话、获取 ARTC 拉流凭证与浏览器喂流密钥。"
+        description="创建组件版会话、获取 ARTC 拉流凭证与浏览器喂流密钥；60 秒无交互会自动断开。"
       />
       <div className="grid gap-4 md:grid-cols-2">
         <FormField

@@ -32,6 +32,7 @@ function readString(source: Record<string, unknown>, key: string): string {
 }
 
 const SENTENCE_END = /[。！？!?…~;；\n]/;
+const IDLE_TIMEOUT_MS = 60_000;
 
 export class S2SSessionEngine {
   private view: S2SSessionView = createInitialView();
@@ -56,6 +57,7 @@ export class S2SSessionEngine {
 
   private tickTimer: number | null = null;
   private startedAt = 0;
+  private lastActivityAt = 0;
   private upstreamSec = 0;
   private actions = 0;
   private qwenEvents = 0;
@@ -125,6 +127,7 @@ export class S2SSessionEngine {
       this.live = true;
       this.starting = false;
       this.startedAt = Date.now();
+      this.markActivity();
       this.startTimers();
       this.patch({ phase: 'live' });
       this.pushSystem('会话已开始，直接说话即可。');
@@ -158,10 +161,13 @@ export class S2SSessionEngine {
       }
     }
     this.patch({ phase: 'ended', speaking: false, userSpeaking: false });
-    this.pushSystem('会话已结束。');
+    this.pushSystem(
+      reason === 'idle_timeout' ? '60 秒无交互，已自动断开。' : '会话已结束。',
+    );
   }
 
   async interrupt(): Promise<void> {
+    this.markActivity();
     this.feeder?.clear();
     this.tagStream = new ActionTagStream();
     this.actsFired = 0;
@@ -186,6 +192,7 @@ export class S2SSessionEngine {
     }
     try {
       this.vidu.sendAction(text);
+      this.markActivity();
       this.actions += 1;
       logger.info(`手动 type=9：${text}`);
       this.pushAction(`手动 type=9 已下发 · ${text}`);
@@ -203,6 +210,7 @@ export class S2SSessionEngine {
       track.enabled = this.micOn;
     });
     this.patch({ micOn: this.micOn });
+    this.markActivity();
     return this.micOn;
   }
 
@@ -211,6 +219,7 @@ export class S2SSessionEngine {
       this.pushSystem('摄像头切换失败 · 实时会话尚未就绪');
       return false;
     }
+    this.markActivity();
     if (this.cameraOn) {
       try {
         await this.qwen.setCameraTrack(null);
@@ -281,6 +290,7 @@ export class S2SSessionEngine {
     this.lastReplyText = '';
     this.fallbackChecked = false;
     this.qwen.sendJson({ type: 'response.create' });
+    this.markActivity();
     this.finalizeDraft('user', value);
     return true;
   }
@@ -315,6 +325,7 @@ export class S2SSessionEngine {
     this.audioSeen = false;
     this.outputBuffer = '';
     this.clearActionTimer();
+    this.lastActivityAt = 0;
     this.tagStream = new ActionTagStream();
     this.replyDraft = '';
     this.userDraft = '';
@@ -534,6 +545,7 @@ export class S2SSessionEngine {
     }
 
     if (type === 'input_audio_buffer.speech_started') {
+      this.markActivity();
       this.patch({ userSpeaking: true, speaking: false });
       this.pendingActions = [];
       this.outputBuffer = '';
@@ -558,6 +570,7 @@ export class S2SSessionEngine {
     }
 
     if (type.endsWith('input_audio_transcription.delta')) {
+      this.markActivity();
       const text = readString(event, 'text');
       const stash = readString(event, 'stash');
       this.userDraft = `${text}${stash}`.slice(-500);
@@ -583,6 +596,7 @@ export class S2SSessionEngine {
     }
 
     if (type === 'response.created') {
+      this.markActivity();
       this.actsFired = 0;
       this.audioSeen = false;
       this.turnIntentFallbackSent = false;
@@ -901,6 +915,10 @@ export class S2SSessionEngine {
     }
   }
 
+  private markActivity(): void {
+    this.lastActivityAt = Date.now();
+  }
+
   private startTimers(): void {
     if (this.tickTimer !== null) {
       window.clearInterval(this.tickTimer);
@@ -910,6 +928,17 @@ export class S2SSessionEngine {
 
   private tick(): void {
     if (!this.live) {
+      return;
+    }
+    if (this.view.speaking || this.view.userSpeaking) {
+      this.markActivity();
+    }
+    if (
+      this.lastActivityAt > 0 &&
+      Date.now() - this.lastActivityAt >= IDLE_TIMEOUT_MS
+    ) {
+      logger.info('60 秒无交互，自动结束 Vidu 会话');
+      void this.stop('idle_timeout');
       return;
     }
     if (this.micOn) {
@@ -1025,6 +1054,7 @@ export class S2SSessionEngine {
       this.micContext = null;
     }
     this.video.pause();
+    this.lastActivityAt = 0;
     this.patch({ videoReady: false, micLevel: 0, cameraOn: false });
   }
 
