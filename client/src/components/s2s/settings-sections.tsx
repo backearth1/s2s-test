@@ -348,36 +348,6 @@ export function PersonaSettingsSection({ control }: SectionProps) {
           />
           <FormField
             control={control}
-            name="idleEnabled"
-            render={({ field }) => (
-              <FormItem className="flex items-center justify-between gap-4 rounded-md border border-border/70 px-3 py-2.5">
-                <div>
-                  <FormLabel>静默小动作</FormLabel>
-                  <FormDescription className="mt-1">
-                    无人说话时由数字人自行做小动作。
-                  </FormDescription>
-                </div>
-                <FormControl>
-                  <Switch checked={field.value} onCheckedChange={field.onChange} />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={control}
-            name="idleIntervalSec"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>静默动作间隔（秒）</FormLabel>
-                <FormControl>
-                  <Input inputMode="numeric" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={control}
             name="jitterMs"
             render={({ field }) => (
               <FormItem>

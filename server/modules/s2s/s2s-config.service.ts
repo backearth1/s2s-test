@@ -85,8 +85,6 @@ export class S2sConfigService {
       persona: row.persona ?? '',
       actionEnabled: row.actionEnabled,
       actionMaxPerReply: row.actionMaxPerReply,
-      idleEnabled: row.idleEnabled,
-      idleIntervalSec: row.idleIntervalSec,
       jitterMs: row.jitterMs,
       ready: {
         vidu: Boolean(row.viduApiKey),
@@ -153,12 +151,6 @@ export class S2sConfigService {
     }
     if (dto.actionMaxPerReply !== undefined) {
       patch.actionMaxPerReply = dto.actionMaxPerReply;
-    }
-    if (dto.idleEnabled !== undefined) {
-      patch.idleEnabled = dto.idleEnabled;
-    }
-    if (dto.idleIntervalSec !== undefined) {
-      patch.idleIntervalSec = dto.idleIntervalSec;
     }
     if (dto.jitterMs !== undefined) {
       patch.jitterMs = dto.jitterMs;

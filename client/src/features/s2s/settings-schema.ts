@@ -22,8 +22,6 @@ export const settingsSchema = z.object({
   persona: z.string().max(12000, '人设不超过 12000 字'),
   actionEnabled: z.boolean(),
   actionMaxPerReply: z.enum(['0', '1', '2', '3', '4']),
-  idleEnabled: z.boolean(),
-  idleIntervalSec: boundedNumber(5, 120, '请输入 5 到 120 秒'),
   jitterMs: boundedNumber(0, 1500, '请输入 0 到 1500 毫秒'),
 });
 
@@ -46,8 +44,6 @@ export function toFormValues(config: S2SConfigView): SettingsFormValues {
     actionMaxPerReply: String(
       Math.min(4, Math.max(0, config.actionMaxPerReply)),
     ) as SettingsFormValues['actionMaxPerReply'],
-    idleEnabled: config.idleEnabled,
-    idleIntervalSec: String(config.idleIntervalSec),
     jitterMs: String(config.jitterMs),
   };
 }
@@ -65,8 +61,6 @@ export function toUpdateRequest(values: SettingsFormValues): UpdateS2SConfigRequ
     persona: values.persona,
     actionEnabled: values.actionEnabled,
     actionMaxPerReply: Number(values.actionMaxPerReply),
-    idleEnabled: values.idleEnabled,
-    idleIntervalSec: Number(values.idleIntervalSec),
     jitterMs: Number(values.jitterMs),
   };
   if (values.viduApiKey.trim()) {

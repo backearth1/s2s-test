@@ -92,8 +92,6 @@ const ConsolePage = () => {
         persona: persona.trim() || undefined,
         jitterMs: config.jitterMs,
         actionMaxPerReply: config.actionMaxPerReply,
-        idleEnabled: config.idleEnabled,
-        idleIntervalSec: config.idleIntervalSec,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '会话启动失败');

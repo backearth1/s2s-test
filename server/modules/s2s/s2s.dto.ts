@@ -142,17 +142,6 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   actionMaxPerReply?: number;
 
   @IsOptional()
-  @IsBoolean()
-  idleEnabled?: boolean;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(5)
-  @Max(120)
-  idleIntervalSec?: number;
-
-  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)

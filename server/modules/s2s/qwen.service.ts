@@ -15,7 +15,7 @@ const FORMAT_RULE =
   '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号，也不要描述动作或表情。';
 
 const actionRule = (maxPerReply: number): string =>
-  `【动作】你在镜头前有真实的半身形象。只要回复内容适合做手势、点头、歪头、指向或挥手，必须调用 perform_action，参数是一句 10 至 40 字的具体动作描述；每轮最多 ${maxPerReply} 次。动作只能通过 perform_action 下发，严禁在文字或语音里用括号、星号描述动作。用户要求你做动作时直接调用执行，调用后继续完成这轮回答。`;
+  `【动作】你在镜头前有真实的半身形象。只有在动作与这一句回复的意思直接对应时才调用 perform_action，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致（中文回复用中文，英文回复用英文）；每轮最多 ${maxPerReply} 次。不要使用与内容无关的通用动作或随机动作。动作只能通过 perform_action 下发，严禁在文字或语音里用括号、星号描述动作。用户要求你做动作时直接调用执行，调用后继续完成这轮回答。`;
 
 function normalizeWorkspace(value: string): string {
   return value
@@ -51,14 +51,14 @@ export class QwenService {
         function: {
           name: 'perform_action',
           description:
-              '做肢体动作或表情。说话时想配合手势、动作或表情就调用，参数是一句具体的动作描述。调用后继续完成这轮回答，不要停下来等待。',
+              '让数字人做出与当前回复语义一致的上半身动作或表情。动作与这句话直接相关时才调用；参数使用与回复相同的语言。',
           parameters: {
             type: 'object',
             properties: {
               description: {
                 type: 'string',
                 description:
-                  '一句具体的动作描述，10 至 40 字，明确身体部位和具体动作，如「朝镜头挥挥手」。',
+                  '一句具体的动作描述，10 至 40 字，语言与当前回复一致；明确身体部位和动作，并与这句话的意思对应，如「朝镜头挥挥手」。',
               },
             },
             required: ['description'],

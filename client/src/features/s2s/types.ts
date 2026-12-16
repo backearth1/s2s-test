@@ -61,8 +61,6 @@ export interface S2SStartInput {
   persona?: string;
   jitterMs: number;
   actionMaxPerReply: number;
-  idleEnabled: boolean;
-  idleIntervalSec: number;
 }
 
 const emptyLink = (): S2SLink => ({ status: 'pending', detail: '' });

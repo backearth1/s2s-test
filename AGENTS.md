@@ -9,7 +9,8 @@
 - 平台不支持服务端 WebSocket/SSE，因此实时链路全部在浏览器侧完成，服务端不转发音频帧。
 - 引擎：Qwen-Omni Realtime（WebRTC，主），默认 `qwen3.5-omni-flash-realtime`。站点可选 QwenCloud 国际站（`{region}.maas.qwencloudapi.com`，仅需 API Key）或阿里云百炼（`{workspace}.{region}.maas.aliyuncs.com`，需要业务空间 ID）。Doubao 全双工 / GPT Live 需要常驻 WS 桥接，当前环境仅展示能力说明，不可选。
 - 舞台按 ARTC 实际视频宽高自适应横竖屏：以视口高度预算限制最大高度并居中，竖屏不裁切、不撑满；形象封面用 contain 完整显示。
-- 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。文本里的括号标签只用于清洗字幕，不触发动作；待机动作是可选补充。
+- 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。文本里的括号标签只用于清洗字幕，不触发动作；本地待机随机动作已移除，`type=9` 只承载 function call 的动作描述。
+- Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。
 
 ## 目录
 

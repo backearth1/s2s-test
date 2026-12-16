@@ -98,8 +98,6 @@ export interface S2SConfigView {
   persona: string;
   actionEnabled: boolean;
   actionMaxPerReply: number;
-  idleEnabled: boolean;
-  idleIntervalSec: number;
   jitterMs: number;
   ready: {
     vidu: boolean;
@@ -127,8 +125,6 @@ export interface UpdateS2SConfigRequest {
   persona?: string;
   actionEnabled?: boolean;
   actionMaxPerReply?: number;
-  idleEnabled?: boolean;
-  idleIntervalSec?: number;
   jitterMs?: number;
 }
 

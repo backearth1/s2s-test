@@ -20,17 +20,6 @@ import {
 } from './types';
 import { ViduSignaling } from './vidu-signaling';
 
-const IDLE_ACTIONS = [
-  '抬手把耳边的碎发别到耳后',
-  '歪着头看着镜头微笑',
-  '单手托腮看着镜头',
-  '双手在胸前比一个小小的爱心',
-  '对着镜头轻轻挥手打招呼',
-  '轻轻点头，认真听对方说话',
-  '肩膀微微放松，换了个坐姿',
-  '手指轻轻敲了两下桌面',
-];
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -69,10 +58,6 @@ export class S2SSessionEngine {
 
   private actsFired = 0;
   private actionMax = 2;
-  private lastActionAt = 0;
-  private idleEnabled = true;
-  private idleIntervalSec = 15;
-  private idleIndex = 0;
 
   private tagStream = new ActionTagStream();
   private replyDraft = '';
@@ -122,7 +107,6 @@ export class S2SSessionEngine {
       this.live = true;
       this.starting = false;
       this.startedAt = Date.now();
-      this.lastActionAt = Date.now();
       this.startTimers();
       this.patch({ phase: 'live' });
       this.pushSystem('会话已开始，直接说话即可。');
@@ -214,8 +198,6 @@ export class S2SSessionEngine {
     this.view.avatarLabel = input.avatarLabel;
     this.view.voice = input.voice;
     this.actionMax = Math.max(0, input.actionMaxPerReply);
-    this.idleEnabled = input.idleEnabled;
-    this.idleIntervalSec = Math.max(5, input.idleIntervalSec);
     this.sessionId = '';
     this.live = false;
     this.failing = false;
@@ -223,7 +205,6 @@ export class S2SSessionEngine {
     this.qwenEvents = 0;
     this.upstreamSec = 0;
     this.actsFired = 0;
-    this.idleIndex = 0;
     this.tagStream = new ActionTagStream();
     this.replyDraft = '';
     this.userDraft = '';
@@ -403,6 +384,28 @@ export class S2SSessionEngine {
       return;
     }
 
+    if (type === 'session.updated') {
+      const session = isRecord(event.session) ? event.session : {};
+      const hasTools = Array.isArray(session.tools);
+      const tools: unknown[] = Array.isArray(session.tools) ? session.tools : [];
+      const names = tools
+        .map((tool: unknown) => {
+          if (!isRecord(tool) || !isRecord(tool.function)) {
+            return '';
+          }
+          return readString(tool.function, 'name');
+        })
+        .filter((name: string) => name.length > 0);
+      this.pushSystem(
+        names.length > 0
+          ? `Qwen 工具已注册 · ${names.join(', ')}`
+          : hasTools
+            ? 'Qwen 会话已确认 · 未注册工具'
+            : 'Qwen 会话配置已确认',
+      );
+      return;
+    }
+
     if (type === 'input_audio_buffer.speech_started') {
       this.patch({ userSpeaking: true, speaking: false });
       if (this.draftIds.assistant) {
@@ -490,6 +493,7 @@ export class S2SSessionEngine {
   }
 
   private handleToolCall(item: Record<string, unknown>): void {
+    logger.info('function call 收到', JSON.stringify(item));
     const callId = readString(item, 'call_id');
     const name = readString(item, 'name');
     const key = callId || `fp:${name}:${readString(item, 'arguments').slice(0, 80)}`;
@@ -510,16 +514,16 @@ export class S2SSessionEngine {
 
     let result = 'skipped';
     if (name === 'perform_action') {
+      const raw = readString(item, 'arguments');
       const description = readString(args, 'description').trim();
       if (description.length >= 2 && description.length <= 40) {
         if (this.actsFired < this.actionMax) {
           this.actsFired += 1;
           this.actions += 1;
-          this.lastActionAt = Date.now();
           try {
             this.vidu?.sendAction(description);
             logger.info(`function call → Vidu type=9：${description}`);
-            this.pushSystem(`动作 · ${description}`);
+            this.pushSystem(`函数调用 · ${description}`);
             result = 'done';
           } catch (error) {
             logger.warn('动作下发失败', error);
@@ -528,6 +532,9 @@ export class S2SSessionEngine {
         } else {
           result = '本轮动作已达上限，未执行';
         }
+      } else {
+        this.pushSystem(`函数调用参数无效 · ${raw.slice(0, 80)}`);
+        result = '动作描述无效';
       }
     }
 
@@ -544,25 +551,6 @@ export class S2SSessionEngine {
     });
     if (!this.view.speaking) {
       this.qwen.sendJson({ type: 'response.create' });
-    }
-  }
-
-  private fireIdleAction(action: string): void {
-    if (action.length < 2 || action.length > 40) {
-      return;
-    }
-    if (this.actsFired >= this.actionMax) {
-      return;
-    }
-    this.actsFired += 1;
-    this.actions += 1;
-    this.lastActionAt = Date.now();
-    try {
-      this.vidu?.sendAction(action);
-      logger.info(`待机动作 → Vidu type=9：${action}`);
-      this.pushSystem(`待机动作 · ${action}`);
-    } catch (error) {
-      logger.warn('动作下发失败', error);
     }
   }
 
@@ -592,17 +580,6 @@ export class S2SSessionEngine {
         qwenEvents: this.qwenEvents,
       },
     });
-
-    if (
-      this.idleEnabled &&
-      !this.view.speaking &&
-      !this.view.userSpeaking &&
-      Date.now() - this.lastActionAt > this.idleIntervalSec * 1000
-    ) {
-      const action = IDLE_ACTIONS[this.idleIndex % IDLE_ACTIONS.length];
-      this.idleIndex += 1;
-      this.fireIdleAction(action);
-    }
   }
 
   private async failRuntime(message: string): Promise<void> {

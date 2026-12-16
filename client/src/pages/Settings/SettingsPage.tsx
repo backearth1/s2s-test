@@ -58,8 +58,6 @@ const SettingsPage = () => {
       persona: '',
       actionEnabled: true,
       actionMaxPerReply: '2',
-      idleEnabled: true,
-      idleIntervalSec: '15',
       jitterMs: '400',
     },
   });

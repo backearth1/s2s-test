@@ -196,10 +196,8 @@ export class QwenRtcClient {
       session: {
         modalities: ['text', 'audio'],
         voice: config.voice,
-        audio: {
-          input: { format: { type: 'pcm', sample_rate: 16000 } },
-          output: { format: { type: 'pcm', sample_rate: 24000 } },
-        },
+        input_audio_format: 'pcm',
+        output_audio_format: 'pcm',
         instructions: config.instructions,
         turn_detection: {
           type: config.turnDetection.type,

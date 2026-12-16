@@ -16,5 +16,6 @@
 - 站点二选一：QwenCloud 国际站 `https://{region}.maas.qwencloudapi.com/api/v1/webrtc/realtime?model=`（仅需 API Key，无需业务空间）；阿里云百炼 `https://{workspace}.{region}.maas.aliyuncs.com/...`（需要 workspace ID）。服务端 Bearer 代理，浏览器只拿 answer SDP。
 - 鉴权自检：向 WebRTC 端点 POST `v=0`，401/403 表示 Key 不被接受，400 表示鉴权通过且不会建立媒体会话。
 - `session.update` 必须通过服务端下发的 `txt` DataChannel；工具结果用 `conversation.item.create` + `response.create` 续答；用户语音转写用 `qwen3-asr-flash-realtime`。
-- 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作。
+- 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
+- Qwen Realtime `session.update` 用顶层 `input_audio_format`/`output_audio_format`（QwenCloud 为 `pcm`），不要用 OpenAI 嵌套 `audio.input.format`；格式错会导致 `tools` 整包不生效。
 - 舞台按 ARTC `videoWidth/videoHeight` 自适应：竖屏用高度预算限制 `max-height` 并按比例收窄居中，避免 16:9 容器裁切/撑满。
