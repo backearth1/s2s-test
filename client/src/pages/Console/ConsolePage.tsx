@@ -28,6 +28,7 @@ const ConsolePage = () => {
     start,
     stop,
     toggleMic,
+    toggleCamera,
     interrupt,
     askText,
     sendActionTest,
@@ -81,6 +82,15 @@ const ConsolePage = () => {
       await stop();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '挂断失败');
+    }
+  };
+
+  const handleToggleCamera = async (): Promise<boolean> => {
+    try {
+      return await toggleCamera();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '摄像头切换失败');
+      return false;
     }
   };
 
@@ -163,6 +173,7 @@ const ConsolePage = () => {
           videoRef={videoRef}
           view={view}
           onToggleMic={() => toggleMic()}
+          onToggleCamera={handleToggleCamera}
           onInterrupt={() => void interrupt()}
           onStop={() => void handleStop()}
           onAsk={handleAsk}

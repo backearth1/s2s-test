@@ -39,6 +39,8 @@ export class QwenRtcClient {
   private pc: RTCPeerConnection | null = null;
   private channels: RTCDataChannel[] = [];
   private eventChannel: RTCDataChannel | null = null;
+  private cameraSender: RTCRtpSender | null = null;
+  private placeholderTrack: MediaStreamTrack | null = null;
   private config: QwenRealtimeConfig | null = null;
   private updateSent = false;
   private closed = false;
@@ -60,6 +62,7 @@ export class QwenRtcClient {
       throw new Error('麦克风没有可用音轨');
     }
     pc.addTrack(audioTrack, micStream);
+    this.attachVideoTransceiver(pc);
 
     const dc = pc.createDataChannel('oai-events');
     this.wireChannel(dc);
@@ -97,7 +100,16 @@ export class QwenRtcClient {
 
     await this.waitForChannel(8000);
     this.sendSessionUpdate();
+    await this.releasePlaceholderTrack();
     this.handlers.onState('connected');
+  }
+
+  async setCameraTrack(track: MediaStreamTrack | null): Promise<boolean> {
+    if (!this.cameraSender || this.closed) {
+      return false;
+    }
+    await this.cameraSender.replaceTrack(track);
+    return true;
   }
 
   sendJson(payload: Record<string, unknown>): boolean {
@@ -111,6 +123,9 @@ export class QwenRtcClient {
 
   close(): void {
     this.closed = true;
+    this.placeholderTrack?.stop();
+    this.placeholderTrack = null;
+    this.cameraSender = null;
     for (const channel of this.channels) {
       try {
         channel.close();
@@ -155,6 +170,34 @@ export class QwenRtcClient {
       }
       this.handlers.onEvent(parsed as QwenEvent);
     };
+  }
+
+  private attachVideoTransceiver(pc: RTCPeerConnection): void {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2;
+    canvas.height = 2;
+    const stream = canvas.captureStream(1);
+    const track = stream.getVideoTracks()[0];
+    if (!track) {
+      this.cameraSender = pc.addTransceiver('video', {
+        direction: 'sendonly',
+      }).sender;
+      return;
+    }
+    track.enabled = false;
+    this.placeholderTrack = track;
+    this.cameraSender = pc.addTransceiver(track, {
+      direction: 'sendonly',
+      streams: [stream],
+    }).sender;
+  }
+
+  private async releasePlaceholderTrack(): Promise<void> {
+    if (this.cameraSender) {
+      await this.cameraSender.replaceTrack(null).catch(() => undefined);
+    }
+    this.placeholderTrack?.stop();
+    this.placeholderTrack = null;
   }
 
   private pickChannel(): RTCDataChannel | null {

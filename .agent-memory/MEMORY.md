@@ -16,6 +16,7 @@
 - 站点二选一：QwenCloud 国际站 `https://{region}.maas.qwencloudapi.com/api/v1/webrtc/realtime?model=`（仅需 API Key，无需业务空间）；阿里云百炼 `https://{workspace}.{region}.maas.aliyuncs.com/...`（需要 workspace ID）。服务端 Bearer 代理，浏览器只拿 answer SDP。
 - 鉴权自检：向 WebRTC 端点 POST `v=0`，401/403 表示 Key 不被接受，400 表示鉴权通过且不会建立媒体会话。
 - `session.update` 必须通过服务端下发的 `txt` DataChannel；工具结果用 `conversation.item.create` + `response.create` 续答；用户语音转写用 `qwen3-asr-flash-realtime`。
+- 摄像头默认关闭；会话建立时先用隐藏 canvas 占位轨协商视频 m-line 并立即 `replaceTrack(null)`，会话中用同一 sender `replaceTrack(cameraTrack)`/`null` 开关，不重建会话。
 - 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（对应回复音频，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，别在开口前发。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。

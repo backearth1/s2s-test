@@ -46,6 +46,7 @@ export interface S2SSessionView {
   links: Record<S2SLinkKey, S2SLink>;
   metrics: S2SMetrics;
   micOn: boolean;
+  cameraOn: boolean;
   micLevel: number;
   speaking: boolean;
   userSpeaking: boolean;
@@ -90,6 +91,7 @@ export const createInitialView = (): S2SSessionView => ({
     videoHeight: 0,
   },
   micOn: true,
+  cameraOn: false,
   micLevel: 0,
   speaking: false,
   userSpeaking: false,

@@ -14,6 +14,7 @@ export interface UseS2SSessionResult {
   start: (input: S2SStartInput) => Promise<void>;
   stop: () => Promise<void>;
   toggleMic: () => boolean;
+  toggleCamera: () => Promise<boolean>;
   interrupt: () => Promise<void>;
   askText: (text: string) => boolean;
   sendActionTest: (text: string) => boolean;
@@ -40,6 +41,13 @@ export function useS2SSession(): UseS2SSessionResult {
 
   const toggleMic = useCallback(() => {
     return engineRef.current?.toggleMic() ?? false;
+  }, []);
+
+  const toggleCamera = useCallback(async () => {
+    if (!engineRef.current) {
+      return false;
+    }
+    return engineRef.current.toggleCamera();
   }, []);
 
   const interrupt = useCallback(async () => {
@@ -72,6 +80,7 @@ export function useS2SSession(): UseS2SSessionResult {
     start,
     stop,
     toggleMic,
+    toggleCamera,
     interrupt,
     askText,
     sendActionTest,

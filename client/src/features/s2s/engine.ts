@@ -41,6 +41,7 @@ export class S2SSessionEngine {
   private failing = false;
 
   private micStream: MediaStream | null = null;
+  private cameraStream: MediaStream | null = null;
   private micContext: AudioContext | null = null;
   private micAnalyser: AnalyserNode | null = null;
   private meterTimer: number | null = null;
@@ -59,6 +60,7 @@ export class S2SSessionEngine {
   private actions = 0;
   private qwenEvents = 0;
   private micOn = true;
+  private cameraOn = false;
 
   private actsFired = 0;
   private actionMax = 2;
@@ -204,6 +206,58 @@ export class S2SSessionEngine {
     return this.micOn;
   }
 
+  async toggleCamera(): Promise<boolean> {
+    if (!this.live || !this.qwen) {
+      this.pushSystem('摄像头切换失败 · 实时会话尚未就绪');
+      return false;
+    }
+    if (this.cameraOn) {
+      try {
+        await this.qwen.setCameraTrack(null);
+      } catch (error) {
+        logger.warn('关闭摄像头视频轨失败', error);
+      }
+      this.stopCameraStream();
+      this.cameraOn = false;
+      this.patch({ cameraOn: false });
+      logger.info('摄像头已关闭');
+      return false;
+    }
+
+    this.stopCameraStream();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 15, max: 15 },
+          facingMode: 'user',
+        },
+        audio: false,
+      });
+      const track = stream.getVideoTracks()[0];
+      if (!track) {
+        stream.getTracks().forEach((item) => item.stop());
+        throw new Error('没有可用的摄像头画面');
+      }
+      const attached = await this.qwen.setCameraTrack(track);
+      if (!attached) {
+        stream.getTracks().forEach((item) => item.stop());
+        throw new Error('视频轨未建立');
+      }
+      this.cameraStream = stream;
+      this.cameraOn = true;
+      this.patch({ cameraOn: true });
+      logger.info('摄像头已开启');
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '摄像头不可用';
+      this.pushSystem(`摄像头开启失败 · ${message}`);
+      logger.warn('摄像头开启失败', error);
+      throw new Error(message);
+    }
+  }
+
   askText(text: string): boolean {
     const value = text.trim();
     if (!value || !this.qwen) {
@@ -267,6 +321,13 @@ export class S2SSessionEngine {
     this.draftIds = { user: '', assistant: '' };
     this.seenCalls.clear();
     this.micOn = true;
+    this.cameraOn = false;
+    this.stopCameraStream();
+  }
+
+  private stopCameraStream(): void {
+    this.cameraStream?.getTracks().forEach((track) => track.stop());
+    this.cameraStream = null;
   }
 
   private async startMic(): Promise<void> {
@@ -953,6 +1014,8 @@ export class S2SSessionEngine {
     }
 
     this.micAnalyser = null;
+    this.stopCameraStream();
+    this.cameraOn = false;
     if (this.micStream) {
       this.micStream.getTracks().forEach((track) => track.stop());
       this.micStream = null;
@@ -962,7 +1025,7 @@ export class S2SSessionEngine {
       this.micContext = null;
     }
     this.video.pause();
-    this.patch({ videoReady: false, micLevel: 0 });
+    this.patch({ videoReady: false, micLevel: 0, cameraOn: false });
   }
 
   private duration(): number {

@@ -1,7 +1,10 @@
 import {
   AudioLines,
+  Camera,
+  CameraOff,
   ExternalLink,
   Hand,
+  Loader2,
   Mic,
   MicOff,
   PhoneOff,
@@ -22,6 +25,7 @@ interface SessionStageProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   view: S2SSessionView;
   onToggleMic: () => void;
+  onToggleCamera: () => Promise<boolean>;
   onInterrupt: () => void;
   onStop: () => void;
   onAsk: (text: string) => boolean;
@@ -32,6 +36,7 @@ export function SessionStage({
   videoRef,
   view,
   onToggleMic,
+  onToggleCamera,
   onInterrupt,
   onStop,
   onAsk,
@@ -40,6 +45,7 @@ export function SessionStage({
   const [askInput, setAskInput] = useState('');
   const [actionInput, setActionInput] = useState('');
   const [needsPlay, setNeedsPlay] = useState(false);
+  const [cameraBusy, setCameraBusy] = useState(false);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
   const hasVideoSize =
@@ -65,6 +71,18 @@ export function SessionStage({
     }
     videoRef.current?.play().catch(() => setNeedsPlay(true));
   }, [view.videoReady, videoRef]);
+
+  const handleCamera = async (): Promise<void> => {
+    if (cameraBusy) {
+      return;
+    }
+    setCameraBusy(true);
+    try {
+      await onToggleCamera();
+    } finally {
+      setCameraBusy(false);
+    }
+  };
 
   const handleAsk = (): void => {
     const value = askInput.trim();
@@ -209,6 +227,23 @@ export function SessionStage({
               })}
             </div>
           </div>
+          <Button
+            variant={view.cameraOn ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={() => void handleCamera()}
+            disabled={!isLive || cameraBusy}
+            aria-pressed={view.cameraOn}
+            title={!isLive ? '开始会话后可开启摄像头' : undefined}
+          >
+            {cameraBusy ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : view.cameraOn ? (
+              <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            ) : (
+              <CameraOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {view.cameraOn ? '关摄像头' : '开摄像头'}
+          </Button>
           <Button
             variant="secondary"
             size="sm"
