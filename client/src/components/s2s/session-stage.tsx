@@ -16,14 +16,11 @@ import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { cn } from '@client/src/lib/utils';
-import { formatDuration } from '@client/src/features/s2s/format';
 import type { S2SSessionView } from '@client/src/features/s2s/types';
 
 interface SessionStageProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   view: S2SSessionView;
-  avatarLabel: string;
-  voice: string;
   onToggleMic: () => void;
   onInterrupt: () => void;
   onStop: () => void;
@@ -34,8 +31,6 @@ interface SessionStageProps {
 export function SessionStage({
   videoRef,
   view,
-  avatarLabel,
-  voice,
   onToggleMic,
   onInterrupt,
   onStop,
@@ -173,25 +168,6 @@ export function SessionStage({
           </button>
         ) : null}
 
-        <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {isLive ? (
-              <span className="flex items-center gap-1.5 rounded-full bg-status-live/15 px-2 py-1 text-[10px] font-medium tracking-[0.14em] text-status-live">
-                <span className="signal-dot h-1.5 w-1.5 rounded-full bg-status-live" />
-                LIVE
-              </span>
-            ) : null}
-            <span className="rounded-full bg-black/35 px-2 py-1 text-[10px] text-foreground/80 backdrop-blur">
-              Qwen-Omni · Vidu S3
-            </span>
-          </div>
-          <div className="flex items-center gap-2 rounded-full bg-black/35 px-2.5 py-1 text-[10px] text-foreground/80 backdrop-blur">
-            <span>{avatarLabel || '未选择形象'}</span>
-            <span className="h-1 w-1 rounded-full bg-foreground/30" />
-            <span>{voice || 'Tina'}</span>
-          </div>
-        </div>
-
         <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
           <div className="flex items-center gap-2 rounded-full bg-black/35 px-3 py-1.5 backdrop-blur">
             <Mic
@@ -216,11 +192,6 @@ export function SessionStage({
                 );
               })}
             </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-full bg-black/35 px-3 py-1.5 text-[10px] text-foreground/75 backdrop-blur">
-            <span className="tnum">{formatDuration(view.metrics.durationSec)}</span>
-            <span>喂流 {view.metrics.fedSec}s</span>
-            <span>动作 {view.metrics.actions}</span>
           </div>
         </div>
       </div>

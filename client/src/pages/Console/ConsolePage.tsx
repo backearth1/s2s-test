@@ -162,8 +162,6 @@ const ConsolePage = () => {
         <SessionStage
           videoRef={videoRef}
           view={view}
-          avatarLabel={config.avatarLabel || config.avatarId}
-          voice={config.qwenVoice || 'Tina'}
           onToggleMic={() => toggleMic()}
           onInterrupt={() => void interrupt()}
           onStop={() => void handleStop()}
