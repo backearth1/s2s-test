@@ -18,4 +18,5 @@
 - `session.update` 必须通过服务端下发的 `txt` DataChannel；工具结果用 `conversation.item.create` + `response.create` 续答；用户语音转写用 `qwen3-asr-flash-realtime`。
 - 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
 - Qwen Realtime `session.update` 用顶层 `input_audio_format`/`output_audio_format`（QwenCloud 为 `pcm`），不要用 OpenAI 嵌套 `audio.input.format`；格式错会导致 `tools` 整包不生效。
+- 动作提示词：`FORMAT_RULE` 里“不要描述动作”必须豁免 `perform_action`，动作规则放在人设前；否则模型可能只说话不调用工具。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
 - 舞台按 ARTC `videoWidth/videoHeight` 自适应：竖屏用高度预算限制 `max-height` 并按比例收窄居中，避免 16:9 容器裁切/撑满。

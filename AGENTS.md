@@ -11,6 +11,7 @@
 - 舞台按 ARTC 实际视频宽高自适应横竖屏：以视口高度预算限制最大高度并居中，竖屏不裁切、不撑满；形象封面用 contain 完整显示。
 - 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。文本里的括号标签只用于清洗字幕，不触发动作；本地待机随机动作已移除，`type=9` 只承载 function call 的动作描述。
 - Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。
+- 动作提示词里"不要描述动作"必须明确豁免 `perform_action`，且动作规则放在人设之前；否则模型会遵守最高优先级禁令而不发工具调用。function call 解析同时兜底 `response.function_call_arguments.done`、`response.output_item.done` 和 `response.done.response.output`。
 
 ## 目录
 

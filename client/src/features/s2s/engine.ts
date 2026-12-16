@@ -58,6 +58,8 @@ export class S2SSessionEngine {
 
   private actsFired = 0;
   private actionMax = 2;
+  private pendingResponseCreate = false;
+  private toolDeltas = new Map<string, string>();
 
   private tagStream = new ActionTagStream();
   private replyDraft = '';
@@ -205,6 +207,8 @@ export class S2SSessionEngine {
     this.qwenEvents = 0;
     this.upstreamSec = 0;
     this.actsFired = 0;
+    this.pendingResponseCreate = false;
+    this.toolDeltas.clear();
     this.tagStream = new ActionTagStream();
     this.replyDraft = '';
     this.userDraft = '';
@@ -368,6 +372,14 @@ export class S2SSessionEngine {
       return;
     }
     this.qwenEvents += 1;
+    if (
+      type.includes('function_call') ||
+      type === 'response.output_item.added' ||
+      type === 'response.output_item.done' ||
+      type === 'response.done'
+    ) {
+      logger.info('Qwen 事件', type);
+    }
 
     if (type === 'error') {
       const error = isRecord(event.error) ? event.error : event;
@@ -447,11 +459,37 @@ export class S2SSessionEngine {
       return;
     }
 
+    if (type === 'response.function_call_arguments.delta') {
+      const key = readString(event, 'item_id') || readString(event, 'call_id');
+      const delta = readString(event, 'delta');
+      if (key && delta) {
+        this.toolDeltas.set(key, `${this.toolDeltas.get(key) ?? ''}${delta}`);
+      }
+      return;
+    }
+
     if (type === 'response.done') {
+      const response = isRecord(event.response) ? event.response : {};
+      const output: unknown[] = Array.isArray(response.output)
+        ? response.output
+        : [];
+      const outputTypes = output
+        .map((item: unknown) => (isRecord(item) ? readString(item, 'type') : ''))
+        .filter((value: string) => value.length > 0);
+      logger.info('Qwen response.done output', outputTypes.join(',') || 'empty');
+      output.forEach((item: unknown) => {
+        if (isRecord(item) && item.type === 'function_call') {
+          this.handleToolCall(item);
+        }
+      });
       this.patch({ speaking: false });
       if (this.draftIds.assistant) {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
+      }
+      if (this.pendingResponseCreate) {
+        this.pendingResponseCreate = false;
+        this.qwen?.sendJson({ type: 'response.create' });
       }
       return;
     }
@@ -494,9 +532,14 @@ export class S2SSessionEngine {
 
   private handleToolCall(item: Record<string, unknown>): void {
     logger.info('function call 收到', JSON.stringify(item));
+    const fn = isRecord(item.function) ? item.function : item;
     const callId = readString(item, 'call_id');
-    const name = readString(item, 'name');
-    const key = callId || `fp:${name}:${readString(item, 'arguments').slice(0, 80)}`;
+    const itemId = readString(item, 'item_id');
+    const name = readString(fn, 'name');
+    const rawArgs =
+      readString(fn, 'arguments') || (itemId ? this.toolDeltas.get(itemId) ?? '' : '');
+    const key =
+      callId || readString(item, 'id') || `fp:${name}:${rawArgs.slice(0, 80)}`;
     if (this.seenCalls.has(key)) {
       return;
     }
@@ -504,7 +547,7 @@ export class S2SSessionEngine {
 
     let args: Record<string, unknown> = {};
     try {
-      const parsed = JSON.parse(readString(item, 'arguments') || '{}') as unknown;
+      const parsed = JSON.parse(rawArgs || '{}') as unknown;
       if (isRecord(parsed)) {
         args = parsed;
       }
@@ -514,7 +557,7 @@ export class S2SSessionEngine {
 
     let result = 'skipped';
     if (name === 'perform_action') {
-      const raw = readString(item, 'arguments');
+      const raw = rawArgs;
       const description = readString(args, 'description').trim();
       if (description.length >= 2 && description.length <= 40) {
         if (this.actsFired < this.actionMax) {
@@ -536,6 +579,8 @@ export class S2SSessionEngine {
         this.pushSystem(`函数调用参数无效 · ${raw.slice(0, 80)}`);
         result = '动作描述无效';
       }
+    } else if (name) {
+      this.pushSystem(`未知工具调用 · ${name}`);
     }
 
     if (!callId || !this.qwen) {
@@ -549,7 +594,9 @@ export class S2SSessionEngine {
         output: result,
       },
     });
-    if (!this.view.speaking) {
+    if (this.view.speaking) {
+      this.pendingResponseCreate = true;
+    } else {
       this.qwen.sendJson({ type: 'response.create' });
     }
   }

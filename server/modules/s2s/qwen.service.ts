@@ -12,10 +12,10 @@ const DEFAULT_PERSONA =
   '你是「小夏」，一位亲切、反应快的数字人伙伴，正在和对方视频通话。你坐在明亮的客厅里，身后是落地窗和纱帘。说话自然口语化、有情绪，每次 1 至 2 句、不超过 40 字，最多问一个问题。不跳出角色，不提 AI、模型或设定。';
 
 const FORMAT_RULE =
-  '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号，也不要描述动作或表情。';
+  '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号。不要在文字或语音里描述动作或表情；需要动作时唯一方式是调用 perform_action，这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
 
 const actionRule = (maxPerReply: number): string =>
-  `【动作】你在镜头前有真实的半身形象。只有在动作与这一句回复的意思直接对应时才调用 perform_action，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致（中文回复用中文，英文回复用英文）；每轮最多 ${maxPerReply} 次。不要使用与内容无关的通用动作或随机动作。动作只能通过 perform_action 下发，严禁在文字或语音里用括号、星号描述动作。用户要求你做动作时直接调用执行，调用后继续完成这轮回答。`;
+  `【动作】你在镜头前有真实的半身形象。每次回复都要评估是否配合一个可见的上半身动作；只要回复内容适合问候、告别、感谢、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌、竖大拇指等，就必须调用 perform_action，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致（中文回复用中文，英文回复用英文）。不要只在用户明确要求动作时才调用，也不要使用与回复无关的随机动作。每轮最多 ${maxPerReply} 次；动作只能通过 perform_action 下发，严禁在文字或语音里用括号、星号描述动作。用户要求你做动作时直接调用执行，调用后继续完成这轮回答。`;
 
 function normalizeWorkspace(value: string): string {
   return value
@@ -42,7 +42,7 @@ export class QwenService {
     const persona = (overrides.persona ?? row.persona ?? '').trim() || DEFAULT_PERSONA;
     const maxPerReply = row.actionMaxPerReply;
     const tools: QwenToolDefinition[] = [];
-    const sections: string[] = [FORMAT_RULE, persona];
+    const sections: string[] = [FORMAT_RULE];
 
     if (row.actionEnabled && maxPerReply > 0) {
       sections.push(actionRule(maxPerReply));
@@ -51,7 +51,7 @@ export class QwenService {
         function: {
           name: 'perform_action',
           description:
-              '让数字人做出与当前回复语义一致的上半身动作或表情。动作与这句话直接相关时才调用；参数使用与回复相同的语言。',
+              '让数字人做出与当前回复语义一致的上半身动作或表情。每次回复都评估；回复适合问候、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌等动作时必须调用。参数使用与回复相同的语言。',
           parameters: {
             type: 'object',
             properties: {
@@ -66,6 +66,8 @@ export class QwenService {
         },
       });
     }
+
+    sections.push(persona);
 
     return {
       model: row.qwenModel,
