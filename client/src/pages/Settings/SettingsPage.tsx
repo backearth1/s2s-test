@@ -6,9 +6,8 @@ import { useForm, type SubmitHandler } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { s2sApi } from '@client/src/api/s2s';
-import { AvatarPicker } from '@client/src/components/s2s/avatar-picker';
 import {
-  PersonaSettingsSection,
+  ActionSettingsSection,
   QwenSettingsSection,
   ViduSettingsSection,
 } from '@client/src/components/s2s/settings-sections';
@@ -24,7 +23,7 @@ import {
   toUpdateRequest,
   type SettingsFormValues,
 } from '@client/src/features/s2s/settings-schema';
-import type { S2SAvatar, S2STestResult, S2STestTarget } from '@shared/api.interface';
+import type { S2STestResult, S2STestTarget } from '@shared/api.interface';
 
 const SettingsPage = () => {
   const queryClient = useQueryClient();
@@ -34,14 +33,6 @@ const SettingsPage = () => {
     retry: false,
   });
   const config = configQuery.data;
-
-  const avatarsQuery = useQuery({
-    queryKey: ['s2s', 'avatars'],
-    queryFn: s2sApi.listAvatars,
-    enabled: Boolean(config?.viduApiKeySet),
-    retry: false,
-    staleTime: 0,
-  });
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
@@ -56,7 +47,6 @@ const SettingsPage = () => {
       qwenModel: 'qwen3.5-omni-flash-realtime',
       qwenVoice: 'Tina',
       qwenTemperature: '0.2',
-      persona: '',
       actionEnabled: true,
       actionMaxPerReply: '2',
       jitterMs: '400',
@@ -92,7 +82,6 @@ const SettingsPage = () => {
     onSuccess: (updated) => {
       queryClient.setQueryData(['s2s', 'config'], updated);
       form.reset(toFormValues(updated));
-      void queryClient.invalidateQueries({ queryKey: ['s2s', 'avatars'] });
       toast.success('配置已保存');
     },
     onError: (error) => {
@@ -113,19 +102,6 @@ const SettingsPage = () => {
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, '连通性测试失败'));
-    },
-  });
-
-  const avatarMutation = useMutation({
-    mutationFn: (avatar: S2SAvatar) =>
-      s2sApi.updateConfig({ avatarId: avatar.id, avatarLabel: avatar.name }),
-    retry: false,
-    onSuccess: (updated) => {
-      queryClient.setQueryData(['s2s', 'config'], updated);
-      toast.success('默认形象已更新');
-    },
-    onError: (error) => {
-      toast.error(getApiErrorMessage(error, '更新默认形象失败'));
     },
   });
 
@@ -199,7 +175,7 @@ const SettingsPage = () => {
       <header>
         <h1 className="font-display text-[24px] font-semibold">全局配置</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          凭证、默认形象、音色、人设与动作参数统一在这里维护；凭证只保存在服务端，页面不会回显明文，保存后立即生效于下一场会话。
+          凭证、音色、动作与缓冲参数统一在这里维护；人设和形象请到「人设库」管理。凭证只保存在服务端，页面不会回显明文，保存后立即生效于下一场会话。
         </p>
       </header>
 
@@ -224,7 +200,7 @@ const SettingsPage = () => {
               control={form.control}
               qwenKeyConfigured={config.qwenApiKeySet}
             />
-            <PersonaSettingsSection
+            <ActionSettingsSection
               control={form.control}
               viduKeyConfigured={config.viduApiKeySet}
               qwenKeyConfigured={config.qwenApiKeySet}
@@ -327,18 +303,6 @@ const SettingsPage = () => {
                       : '加载中…'}
               </Button>
             </div>
-          </section>
-
-          <section className="panel rounded-lg p-4">
-            <AvatarPicker
-              avatars={avatarsQuery.data?.items ?? []}
-              selectedId={config.avatarId}
-              loading={avatarsQuery.isFetching}
-              error={avatarsQuery.isError}
-              disabled={avatarMutation.isPending}
-              onSelect={(avatar) => avatarMutation.mutate(avatar)}
-              onRefresh={() => void avatarsQuery.refetch()}
-            />
           </section>
         </aside>
       </div>

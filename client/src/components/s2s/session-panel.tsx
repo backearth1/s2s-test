@@ -74,7 +74,7 @@ export function SessionPanel({
       },
       {
         label: '数字人形象',
-        hint: avatarsError ? '形象库读取失败，请检查 Vidu 凭证' : '从 Vidu 资产库选择形象',
+        hint: avatarsError ? '形象库读取失败，请检查 Vidu 凭证' : '在人设库为人设选择形象',
         ok: Boolean(avatarId),
       },
       {
@@ -127,7 +127,7 @@ export function SessionPanel({
           <Button className="w-full" asChild>
             <Link to="/settings">
               <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              配置凭证与默认形象
+              配置凭证与音色
             </Link>
           </Button>
           <p className="text-center text-[11px] text-muted-foreground">

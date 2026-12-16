@@ -18,7 +18,6 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { Switch } from '@client/src/components/ui/switch';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { QWEN_MODELS } from '@shared/api.interface';
 import type { SettingsFormValues } from '@client/src/features/s2s/settings-schema';
 
@@ -261,33 +260,15 @@ export function QwenSettingsSection({ control, qwenKeyConfigured }: SectionProps
   );
 }
 
-export function PersonaSettingsSection({ control }: SectionProps) {
+export function ActionSettingsSection({ control }: SectionProps) {
   return (
     <section className="panel rounded-lg p-5">
       <SectionHeader
         icon={SlidersHorizontal}
-        title="人设与动作"
-        description="人设会在每场会话开始时注入；动作通过 perform_action 下发到数字人。"
+        title="动作与缓冲"
+        description="动作通过 perform_action 下发到数字人；人设和形象改由「人设库」维护。"
       />
       <div className="space-y-4">
-        <FormField
-          control={control}
-          name="persona"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>默认人设</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder="留空使用内置人设：亲切、口语化、每次 1 至 2 句。"
-                  className="min-h-[150px]"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
         <div className="grid gap-4 md:grid-cols-2">
           <FormField
             control={control}
