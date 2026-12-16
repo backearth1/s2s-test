@@ -3,7 +3,7 @@ const TYPE_CONN_INIT_ACK = 2;
 const TYPE_HANGUP = 5;
 const TYPE_FORCE_HANGUP = 6;
 const TYPE_INTERRUPT = 7;
-const TYPE_INPUT_TEXT = 9;
+const TYPE_ACTION = 9;
 const TYPE_OUTPUT_TEXT = 10;
 const TYPE_ERROR = 103;
 
@@ -115,10 +115,10 @@ export class ViduSignaling {
     ws.send(payload.buffer);
   }
 
-  sendInputText(content: string): void {
-    this.send(TYPE_INPUT_TEXT, {
+  sendAction(content: string): void {
+    this.send(TYPE_ACTION, {
       text_msg: {
-        msg_id: `in-${this.seq + 1}`,
+        msg_id: `act-${this.seq + 1}`,
         content,
         timestamp: Date.now(),
       },

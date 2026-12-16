@@ -91,7 +91,7 @@ export function AvatarPicker({
                     alt={`形象 ${avatar.name}`}
                     width={320}
                     sizes="(min-width: 1024px) 180px, 45vw"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-[18px] font-medium text-muted-foreground">

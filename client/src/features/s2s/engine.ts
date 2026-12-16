@@ -459,7 +459,6 @@ export class S2SSessionEngine {
         return;
       }
       const parsed = this.tagStream.feed(delta);
-      this.fireActions(parsed.actions);
       if (parsed.text) {
         this.replyDraft += parsed.text;
         this.upsertDraft('assistant', this.replyDraft);
@@ -469,7 +468,6 @@ export class S2SSessionEngine {
 
     if (type.includes('audio_transcript.done') || type.endsWith('output_text.done')) {
       const parsed = this.tagStream.flush();
-      this.fireActions(parsed.actions);
       const finalText = `${this.replyDraft}${parsed.text}`.trim();
       if (finalText) {
         this.finalizeDraft('assistant', finalText);
@@ -519,7 +517,8 @@ export class S2SSessionEngine {
           this.actions += 1;
           this.lastActionAt = Date.now();
           try {
-            this.vidu?.sendInputText(description);
+            this.vidu?.sendAction(description);
+            logger.info(`function call → Vidu type=9：${description}`);
             this.pushSystem(`动作 · ${description}`);
             result = 'done';
           } catch (error) {
@@ -543,26 +542,27 @@ export class S2SSessionEngine {
         output: result,
       },
     });
-    this.qwen.sendJson({ type: 'response.create' });
+    if (!this.view.speaking) {
+      this.qwen.sendJson({ type: 'response.create' });
+    }
   }
 
-  private fireActions(actions: string[]): void {
-    for (const action of actions) {
-      if (action.length < 2 || action.length > 40) {
-        continue;
-      }
-      if (this.actsFired >= this.actionMax) {
-        return;
-      }
-      this.actsFired += 1;
-      this.actions += 1;
-      this.lastActionAt = Date.now();
-      try {
-        this.vidu?.sendInputText(action);
-        this.pushSystem(`动作 · ${action}`);
-      } catch (error) {
-        logger.warn('动作下发失败', error);
-      }
+  private fireIdleAction(action: string): void {
+    if (action.length < 2 || action.length > 40) {
+      return;
+    }
+    if (this.actsFired >= this.actionMax) {
+      return;
+    }
+    this.actsFired += 1;
+    this.actions += 1;
+    this.lastActionAt = Date.now();
+    try {
+      this.vidu?.sendAction(action);
+      logger.info(`待机动作 → Vidu type=9：${action}`);
+      this.pushSystem(`待机动作 · ${action}`);
+    } catch (error) {
+      logger.warn('动作下发失败', error);
     }
   }
 
@@ -601,7 +601,7 @@ export class S2SSessionEngine {
     ) {
       const action = IDLE_ACTIONS[this.idleIndex % IDLE_ACTIONS.length];
       this.idleIndex += 1;
-      this.fireActions([action]);
+      this.fireIdleAction(action);
     }
   }
 

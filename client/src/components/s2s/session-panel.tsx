@@ -241,7 +241,11 @@ export function SessionPanel({
               <span>画面分辨率</span>
               <span className="tnum text-foreground">
                 {view.metrics.videoWidth > 0
-                  ? `${view.metrics.videoWidth}×${view.metrics.videoHeight}`
+                  ? `${view.metrics.videoWidth}×${view.metrics.videoHeight} · ${
+                      view.metrics.videoHeight > view.metrics.videoWidth
+                        ? '竖屏'
+                        : '横屏'
+                    }`
                   : '等待拉流'}
               </span>
             </div>

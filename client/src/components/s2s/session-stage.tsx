@@ -43,6 +43,21 @@ export function SessionStage({
   const [needsPlay, setNeedsPlay] = useState(false);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
+  const hasVideoSize =
+    view.metrics.videoWidth > 0 && view.metrics.videoHeight > 0;
+  const ratio = hasVideoSize
+    ? view.metrics.videoWidth / view.metrics.videoHeight
+    : 16 / 9;
+  const stageStyle = {
+    aspectRatio: hasVideoSize
+      ? `${view.metrics.videoWidth} / ${view.metrics.videoHeight}`
+      : '16 / 9',
+    width: '100%',
+    maxWidth: `min(100%, calc(min(calc(100dvh - 300px), 720px) * ${ratio}))`,
+    maxHeight: 'min(calc(100dvh - 300px), 720px)',
+    minHeight: view.videoReady ? undefined : '320px',
+    marginInline: 'auto',
+  };
 
   useEffect(() => {
     if (!view.videoReady) {
@@ -64,7 +79,10 @@ export function SessionStage({
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <div className="stage-frame relative flex min-h-[420px] flex-1 items-center justify-center overflow-hidden rounded-lg border border-border">
+      <div
+        className="stage-frame relative flex items-center justify-center overflow-hidden rounded-lg border border-border"
+        style={stageStyle}
+      >
         <video
           ref={videoRef}
           className={cn(
@@ -141,7 +159,7 @@ export function SessionStage({
           </button>
         ) : null}
 
-        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+        <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             {isLive ? (
               <span className="flex items-center gap-1.5 rounded-full bg-status-live/15 px-2 py-1 text-[10px] font-medium tracking-[0.14em] text-status-live">
@@ -160,7 +178,7 @@ export function SessionStage({
           </div>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between gap-3">
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
           <div className="flex items-center gap-2 rounded-full bg-black/35 px-3 py-1.5 backdrop-blur">
             <Mic
               className={cn(
