@@ -1,6 +1,129 @@
+@import url("https://miaoda.feishu.cn/fonts/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap");
 @import '@lark-apaas/client-toolkit/lib/index.css';
 @import "tw-animate-css";
 @import "./tailwind-theme.css";
 @import "./typography.css";
 
 @config "../../tailwind.config.ts";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(1100px 620px at 78% -18%, hsl(152 40% 16% / 0.5) 0%, transparent 62%),
+    radial-gradient(900px 560px at 4% 108%, hsl(36 60% 22% / 0.28) 0%, transparent 60%),
+    var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+.font-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.02em;
+}
+
+.lucide {
+  stroke-width: 1.6;
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.panel-raised {
+  background: var(--popover);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+}
+
+.stage-frame {
+  position: relative;
+  background:
+    radial-gradient(560px 320px at 50% 12%, hsl(152 45% 22% / 0.32), transparent 70%),
+    linear-gradient(180deg, hsl(40 10% 10%), hsl(40 12% 6%));
+}
+
+.stage-frame::after {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border: 1px solid hsl(40 8% 30% / 0.5);
+  border-radius: calc(var(--radius) - 2px);
+  pointer-events: none;
+}
+
+.signal-dot {
+  animation: pulse-dot 1.9s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.ant-table {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--foreground);
+  background: transparent;
+}
+
+.ant-table-thead > tr > th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  background: var(--muted) !important;
+  border-color: var(--border) !important;
+}
+
+.ant-table-tbody > tr > td {
+  border-color: var(--border) !important;
+  background: transparent;
+}
+
+.ant-table-tbody > tr:hover > td {
+  background: var(--accent) !important;
+}
+
+.ant-pagination-item,
+.ant-pagination-prev,
+.ant-pagination-next {
+  background: transparent !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .signal-dot {
+    animation: none;
+  }
+}
