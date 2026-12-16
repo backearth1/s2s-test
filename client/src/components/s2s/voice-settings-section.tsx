@@ -33,11 +33,13 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { Separator } from '@client/src/components/ui/separator';
+import { Input } from '@client/src/components/ui/input';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { VoiceClonePanel } from '@client/src/components/s2s/voice-clone-panel';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import type { SettingsFormValues } from '@client/src/features/s2s/settings-schema';
 import {
+  DEFAULT_PREVIEW_TEXT,
   QwenVoicePreview,
   type VoicePreviewState,
 } from '@client/src/features/s2s/qwen-voice-preview';
@@ -102,6 +104,7 @@ export function VoiceSettingsSection({
   const [previewVoiceId, setPreviewVoiceId] = useState('');
   const [previewState, setPreviewState] = useState<VoicePreviewState>('done');
   const [previewError, setPreviewError] = useState('');
+  const [previewText, setPreviewText] = useState(DEFAULT_PREVIEW_TEXT);
 
   const stopPreview = (): void => {
     previewRef.current?.stop();
@@ -136,7 +139,7 @@ export function VoiceSettingsSection({
     setPreviewVoiceId(voice.id);
     setPreviewState('connecting');
     setPreviewError('');
-    const preview = new QwenVoicePreview(voice.id, {
+    const preview = new QwenVoicePreview(voice.id, previewText.trim(), {
       onState: (state, detail) => {
         setPreviewState(state);
         if (state === 'error') {
@@ -223,7 +226,11 @@ export function VoiceSettingsSection({
                       void handlePreview(voice);
                     }
                   }}
-                  disabled={!field.value || voices.length === 0}
+                  disabled={
+                    !field.value ||
+                    voices.length === 0 ||
+                    previewText.trim().length === 0
+                  }
                   aria-label={previewing ? '停止试听当前音色' : '试听当前音色'}
                 >
                   {previewState === 'connecting' && previewing ? (
@@ -239,6 +246,21 @@ export function VoiceSettingsSection({
                       : '停止'
                     : '试听'}
                 </Button>
+              </div>
+              <div className="mt-3 space-y-1.5">
+                <label
+                  htmlFor="voice-preview-text"
+                  className="text-[12px] text-muted-foreground"
+                >
+                  试听文本
+                </label>
+                <Input
+                  id="voice-preview-text"
+                  value={previewText}
+                  maxLength={200}
+                  placeholder="输入试听时朗读的文本"
+                  onChange={(event) => setPreviewText(event.target.value)}
+                />
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                 <span>当前：{selectedVoice?.label ?? field.value ?? '未选择'}</span>

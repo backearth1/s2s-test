@@ -33,7 +33,7 @@ function waitForIce(pc: RTCPeerConnection, timeoutMs = 3000): Promise<void> {
   });
 }
 
-const PREVIEW_TEXT = '你好，我是小夏，很高兴见到你。';
+export const DEFAULT_PREVIEW_TEXT = '你好，我是小夏，很高兴见到你。';
 
 export class QwenVoicePreview {
   private pc: RTCPeerConnection | null = null;
@@ -49,6 +49,7 @@ export class QwenVoicePreview {
 
   constructor(
     private readonly voice: string,
+    private readonly previewText: string,
     private readonly handlers: VoicePreviewHandlers,
   ) {}
 
@@ -254,7 +255,7 @@ export class QwenVoicePreview {
         item: {
           type: 'message',
           role: 'user',
-          content: [{ type: 'input_text', text: PREVIEW_TEXT }],
+          content: [{ type: 'input_text', text: this.previewText }],
         },
       }),
     );
@@ -264,7 +265,7 @@ export class QwenVoicePreview {
         event_id: `preview-response-${Date.now()}`,
         response: {
           modalities: ['text', 'audio'],
-          instructions: `只朗读这句话：${PREVIEW_TEXT}`,
+          instructions: `只朗读这句话：${this.previewText}`,
         },
       }),
     );
