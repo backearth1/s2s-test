@@ -45,6 +45,7 @@ export class S2SSessionEngine {
   private sessionId = '';
   private live = false;
   private starting = false;
+  private failing = false;
 
   private micStream: MediaStream | null = null;
   private micContext: AudioContext | null = null;
@@ -160,6 +161,7 @@ export class S2SSessionEngine {
 
   async interrupt(): Promise<void> {
     this.feeder?.clear();
+    this.tagStream = new ActionTagStream();
     this.actsFired = 0;
     try {
       this.vidu?.sendInterrupt();
@@ -216,6 +218,7 @@ export class S2SSessionEngine {
     this.idleIntervalSec = Math.max(5, input.idleIntervalSec);
     this.sessionId = '';
     this.live = false;
+    this.failing = false;
     this.actions = 0;
     this.qwenEvents = 0;
     this.upstreamSec = 0;
@@ -393,6 +396,10 @@ export class S2SSessionEngine {
           .join(' ') || 'Qwen 返回错误';
       this.pushSystem(`引擎错误：${message}`);
       this.patch({ error: message });
+      const code = readString(error, 'code');
+      if (/401|403|invalid|access|api.?key/i.test(`${code} ${message}`)) {
+        void this.failRuntime(message);
+      }
       return;
     }
 
@@ -596,6 +603,32 @@ export class S2SSessionEngine {
       this.idleIndex += 1;
       this.fireActions([action]);
     }
+  }
+
+  private async failRuntime(message: string): Promise<void> {
+    if (this.failing || !this.live) {
+      return;
+    }
+    this.failing = true;
+    const sessionId = this.sessionId;
+    const payload = {
+      status: 'failed' as const,
+      error: message,
+      transcript: this.snapshotTranscript(),
+      metrics: this.buildMetrics(),
+      actionCount: this.actions,
+      durationSec: this.duration(),
+    };
+    this.patch({ phase: 'ending' });
+    this.teardown('engine_error');
+    if (sessionId) {
+      try {
+        await s2sApi.updateSession(sessionId, payload);
+      } catch (error) {
+        logger.error('记录失败会话失败', error);
+      }
+    }
+    this.patch({ phase: 'error', error: message });
   }
 
   private async failStart(message: string): Promise<void> {

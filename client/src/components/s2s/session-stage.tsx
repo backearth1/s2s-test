@@ -8,7 +8,7 @@ import {
   Radio,
   Send,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 
@@ -40,8 +40,17 @@ export function SessionStage({
   onAsk,
 }: SessionStageProps) {
   const [askInput, setAskInput] = useState('');
+  const [needsPlay, setNeedsPlay] = useState(false);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
+
+  useEffect(() => {
+    if (!view.videoReady) {
+      setNeedsPlay(false);
+      return;
+    }
+    videoRef.current?.play().catch(() => setNeedsPlay(true));
+  }, [view.videoReady, videoRef]);
 
   const handleAsk = (): void => {
     const value = askInput.trim();
@@ -117,6 +126,19 @@ export function SessionStage({
               </div>
             ) : null}
           </div>
+        ) : null}
+
+        {needsPlay ? (
+          <button
+            type="button"
+            onClick={() => {
+              videoRef.current?.play().catch(() => undefined);
+              setNeedsPlay(false);
+            }}
+            className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 text-[13px] text-foreground backdrop-blur-sm"
+          >
+            点击播放数字人声音
+          </button>
         ) : null}
 
         <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
@@ -195,6 +217,9 @@ export function SessionStage({
           <Hand className="mr-1.5 h-4 w-4" aria-hidden="true" />
           打断
         </Button>
+        <span className="hidden text-[10px] text-muted-foreground md:inline">
+          建议戴耳机，避免回声
+        </span>
 
         <div className="flex min-w-[190px] flex-1 items-center gap-2">
           <Input

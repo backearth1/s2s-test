@@ -1,0 +1,17 @@
+# 项目记忆
+
+## 平台限制下的实时语音架构（S2S测试）
+
+- 妙搭 NestJS 不支持服务端 WebSocket/SSE，实时 S2S 必须浏览器直连：服务端只做 HTTP（Vidu 会话创建、Qwen WebRTC SDP 代理、ARTC 凭证下发）。
+- 密钥只在服务端；Vidu 浏览器喂流用创建响应里的 `client_secret` 查询参数，Qwen 走 WebRTC（需要业务空间 ID，服务端 WS 传输在本平台不可用）。
+
+## Vidu 组件版数字人接入
+
+- `POST /live/s_avatar/component`：body 需 `avatar_id` + `managed_rtc:{provider:'artc'}` + `moderation:'disabled'`；响应取 `live.id`、`client_secret`、`rtc`（或 `managed_rtc`），`render_uid` 用于 ARTC 订阅画面。
+- 浏览器 WS：`wss://{host}/live/v1/external-lives/{live_id}/stream?conn_id=&client_secret=`；`conn_init` 为 type1，音频 s16le/24k 按 48B/ms 喂，type7 打断、type9 动作、type5 挂断。
+- ARTC 用 npm `aliyun-rtc-sdk` 动态 import；`interactive_live` + `live` 角色，`setRemoteViewConfig` 绑定 `render_uid`。
+
+## Qwen-Omni Realtime WebRTC
+
+- SDP 交换：`POST https://{workspace}.{region}.maas.aliyuncs.com/api/v1/webrtc/realtime?model=`，服务端 Bearer 代理，浏览器只拿 answer SDP。
+- `session.update` 必须通过服务端下发的 `txt` DataChannel；工具结果用 `conversation.item.create` + `response.create` 续答；用户语音转写用 `qwen3-asr-flash-realtime`。

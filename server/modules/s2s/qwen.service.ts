@@ -17,6 +17,14 @@ const FORMAT_RULE =
 const actionRule = (maxPerReply: number): string =>
   `【动作】你在镜头前有真实的半身形象，说话时可以配合内容做手势、点头、歪头等上半身动作。想做动作时调用 perform_action，参数是一句具体的动作描述（10 至 40 字）；每轮最多 ${maxPerReply} 次，大约每 25 字一次，不要每句都做。用户要求你做动作时顺从配合；调用工具不影响你继续说话。`;
 
+function normalizeWorkspace(value: string): string {
+  return value
+    .replace(/^https?:\/\//i, '')
+    .replace(/\.(cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com.*$/i, '')
+    .replace(/\/.*$/, '')
+    .trim();
+}
+
 @Injectable()
 export class QwenService {
   private readonly logger = new Logger(QwenService.name);
@@ -71,11 +79,11 @@ export class QwenService {
   }
 
   private endpointHost(row: S2SConfigRow): string {
-    const workspace = row.qwenWorkspace?.trim();
-    if (!workspace) {
+    const raw = row.qwenWorkspace?.trim();
+    if (!raw) {
       throw new BadRequestException('未配置 Qwen 业务空间 ID，请先在配置页填写');
     }
-    return `${workspace}.${row.qwenRegion}.maas.aliyuncs.com`;
+    return `${normalizeWorkspace(raw)}.${row.qwenRegion}.maas.aliyuncs.com`;
   }
 
   async exchangeSdp(row: S2SConfigRow, offerSdp: string): Promise<string> {
@@ -150,7 +158,7 @@ export class QwenService {
       };
     }
 
-    const host = `${workspace}.${row.qwenRegion}.maas.aliyuncs.com`;
+    const host = `${normalizeWorkspace(workspace)}.${row.qwenRegion}.maas.aliyuncs.com`;
     let reachable = false;
     try {
       await fetch(`https://${host}/`, {
