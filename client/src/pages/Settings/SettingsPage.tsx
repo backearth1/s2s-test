@@ -54,7 +54,7 @@ const SettingsPage = () => {
       qwenRegion: 'ap-southeast-1',
       qwenModel: 'qwen3.5-omni-flash-realtime',
       qwenVoice: 'Tina',
-      qwenTemperature: '0.4',
+      qwenTemperature: '0.2',
       persona: '',
       actionEnabled: true,
       actionMaxPerReply: '2',

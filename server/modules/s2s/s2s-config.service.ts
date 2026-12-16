@@ -81,7 +81,7 @@ export class S2sConfigService {
       qwenRegion: row.qwenRegion,
       qwenModel: row.qwenModel,
       qwenVoice: row.qwenVoice,
-      qwenTemperature: Number(row.qwenTemperature ?? 0.4),
+      qwenTemperature: Number(row.qwenTemperature ?? 0.2),
       persona: row.persona ?? '',
       actionEnabled: row.actionEnabled,
       actionMaxPerReply: row.actionMaxPerReply,

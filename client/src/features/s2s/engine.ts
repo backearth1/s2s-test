@@ -6,6 +6,7 @@ import { s2sApi } from '@client/src/api/s2s';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 
 import { extractSpokenAction } from './action-fallback';
+import { detectActionIntent } from './action-intent';
 import { ActionTagStream } from './action-stream';
 import { joinArtc, type ArtcSession } from './artc';
 import { PcmFeeder } from './audio-feeder';
@@ -62,6 +63,8 @@ export class S2SSessionEngine {
   private actsFired = 0;
   private actionMax = 2;
   private turnHasFunctionAction = false;
+  private turnIntentFallbackSent = false;
+  private pendingIntentAction: string | null = null;
   private spokenTagActions: string[] = [];
   private lastReplyText = '';
   private fallbackChecked = false;
@@ -218,6 +221,8 @@ export class S2SSessionEngine {
       return false;
     }
     this.turnHasFunctionAction = false;
+    this.turnIntentFallbackSent = false;
+    this.pendingIntentAction = detectActionIntent(value);
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -245,6 +250,8 @@ export class S2SSessionEngine {
     this.upstreamSec = 0;
     this.actsFired = 0;
     this.turnHasFunctionAction = false;
+    this.turnIntentFallbackSent = false;
+    this.pendingIntentAction = null;
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -471,6 +478,8 @@ export class S2SSessionEngine {
       this.outputBuffer = '';
       this.clearActionTimer();
       this.turnHasFunctionAction = false;
+      this.turnIntentFallbackSent = false;
+      this.pendingIntentAction = null;
       this.spokenTagActions = [];
       this.lastReplyText = '';
       this.fallbackChecked = true;
@@ -501,6 +510,11 @@ export class S2SSessionEngine {
       const finalText =
         readString(event, 'transcript') || this.userDraft || readString(event, 'text');
       if (finalText.trim()) {
+        const intentAction = detectActionIntent(finalText);
+        if (intentAction) {
+          logger.info(`用户动作意图：${intentAction}`);
+        }
+        this.pendingIntentAction = intentAction;
         this.finalizeDraft('user', finalText);
       }
       this.userDraft = '';
@@ -510,6 +524,7 @@ export class S2SSessionEngine {
     if (type === 'response.created') {
       this.actsFired = 0;
       this.audioSeen = false;
+      this.turnIntentFallbackSent = false;
       this.spokenTagActions = [];
       this.lastReplyText = '';
       this.fallbackChecked = false;
@@ -546,7 +561,10 @@ export class S2SSessionEngine {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
       }
-      this.maybeWarnSpokenAction(output);
+      const intentFallback = this.maybeDispatchIntentAction();
+      if (!intentFallback) {
+        this.maybeWarnSpokenAction(output);
+      }
       if (this.pendingResponseCreate) {
         this.pendingResponseCreate = false;
         this.qwen?.sendJson({ type: 'response.create' });
@@ -627,6 +645,7 @@ export class S2SSessionEngine {
     let result = 'skipped';
     if (name === 'perform_action') {
       this.turnHasFunctionAction = true;
+      this.pendingIntentAction = null;
       const raw = rawArgs;
       const description = readString(args, 'description').trim();
       if (description.length >= 2 && description.length <= 40) {
@@ -665,8 +684,39 @@ export class S2SSessionEngine {
     }
   }
 
+  private maybeDispatchIntentAction(): boolean {
+    if (
+      this.turnHasFunctionAction ||
+      this.turnIntentFallbackSent ||
+      this.actionMax <= 0 ||
+      this.actsFired >= this.actionMax
+    ) {
+      return false;
+    }
+    const action = this.pendingIntentAction;
+    this.pendingIntentAction = null;
+    if (!action) {
+      return false;
+    }
+    if (
+      /(抱歉|不行|不可以|不能|没法|不方便|做不到|拒绝)/u.test(
+        this.lastReplyText,
+      )
+    ) {
+      logger.info(`模型拒绝了动作请求，不做意图兜底：${action}`);
+      return false;
+    }
+    this.turnIntentFallbackSent = true;
+    this.actsFired += 1;
+    this.actions += 1;
+    logger.warn(`模型未调用 perform_action，按用户动作意图兜底：${action}`);
+    this.pushAction(`意图兜底 · ${action}`);
+    this.queueAction(action);
+    return true;
+  }
+
   private maybeWarnSpokenAction(output: unknown[] = []): void {
-    if (this.fallbackChecked) {
+    if (this.fallbackChecked || this.turnIntentFallbackSent) {
       return;
     }
     this.fallbackChecked = true;

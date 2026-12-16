@@ -9,11 +9,11 @@
 - 平台不支持服务端 WebSocket/SSE，因此实时链路全部在浏览器侧完成，服务端不转发音频帧。
 - 引擎：Qwen-Omni Realtime（WebRTC，主），默认 `qwen3.5-omni-flash-realtime`。站点可选 QwenCloud 国际站（`{region}.maas.qwencloudapi.com`，仅需 API Key）或阿里云百炼（`{workspace}.{region}.maas.aliyuncs.com`，需要业务空间 ID）。Doubao 全双工 / GPT Live 需要常驻 WS 桥接，当前环境仅展示能力说明，不可选。
 - 舞台按 ARTC 实际视频宽高自适应横竖屏：以视口高度预算限制最大高度并居中，竖屏不裁切、不撑满；形象封面用 contain 完整显示。
-- 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。严格 FC-only：动作只能由 function call 触发，禁止口播动作描述；本轮未收到 FC 但语音字幕或括号里出现明确动作时，不补发 `type=9`，只在对话框提示「口播动作已拦截」。本地待机随机动作已移除。
+- 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。FC 优先；模型未调用 FC 但用户文本明确要求动作时，按用户意图兜底下发 `type=9`（不读取模型口播），显示「意图兜底」；模型只口播动作时仍提示「口播动作已拦截」。本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（与回复音频对应，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，避免在数字人开口前被丢掉。
-- 前端动作可见性：收到 `perform_action` 时在对话框插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」；无 FC 的口播动作显示普通系统提示「口播动作已拦截」，不生成动作卡。用这些区分「模型发了 FC」和「真的下发给 Vidu」，不要拿 type10 解释动作。
+- 前端动作可见性：收到 `perform_action` 时在对话框插入 `tone:'action'` 的「来自 FC · 描述」；无 FC 的用户意图兜底显示「意图兜底 · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」；纯口播动作显示「口播动作已拦截」。用这些区分「模型发了 FC」「用户意图兜底」和「真的下发给 Vidu」，不要拿 type10 解释动作。
 - 体验台不再放形象/音色/人设等参数，统一读全局配置（`/settings`）；页面顶部只保留「全局配置」等操作入口，不展示当前配置摘要。底部输入区同时提供「文字提问」与「动作测试」，动作测试直接调用 `sendActionTest` 发 `type=9`，不经过模型。
-- Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。
+- Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。模型温度设为 `0.2`，降低工具调用的随机性。
 - 动作提示词里"不要描述动作"必须明确豁免 `perform_action`；动作口播禁令放在人设之后，用独立段落覆盖人设。function call 解析同时兜底 `response.function_call_arguments.done`、`response.output_item.done` 和 `response.done.response.output`。
 
 ## 目录
