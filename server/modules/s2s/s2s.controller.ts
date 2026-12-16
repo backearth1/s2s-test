@@ -1,0 +1,175 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Logger,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+import type { Request } from 'express';
+
+import type {
+  CreateS2SSessionResponse,
+  QwenSdpResponse,
+  S2SAvatarListResponse,
+  S2SConfigView,
+  S2SSessionDetail,
+  S2SSessionListResponse,
+  S2STestResult,
+  UpdateS2SConfigRequest,
+  UpdateS2SSessionRequest,
+} from '@shared/api.interface';
+
+import {
+  CreateS2SSessionDto,
+  ListSessionsQueryDto,
+  QwenSdpDto,
+  S2STestDto,
+  UpdateS2SConfigDto,
+  UpdateS2SSessionDto,
+} from './s2s.dto';
+import { S2sConfigService } from './s2s-config.service';
+import { S2sSessionService } from './s2s-session.service';
+import { QwenService } from './qwen.service';
+import { ViduService } from './vidu.service';
+
+@Controller('api/s2s')
+@NeedLogin()
+export class S2sController {
+  private readonly logger = new Logger(S2sController.name);
+
+  constructor(
+    private readonly configService: S2sConfigService,
+    private readonly viduService: ViduService,
+    private readonly qwenService: QwenService,
+    private readonly sessionService: S2sSessionService,
+  ) {}
+
+  @Get('config')
+  async getConfig(): Promise<S2SConfigView> {
+    const row = await this.configService.getRow();
+    return this.configService.toView(row);
+  }
+
+  @Put('config')
+  async updateConfig(
+    @Body() dto: UpdateS2SConfigDto,
+    @Req() req: Request,
+  ): Promise<S2SConfigView> {
+    const userId = req.userContext?.userId;
+    return this.configService.update(dto as UpdateS2SConfigRequest, userId);
+  }
+
+  @Post('config/test')
+  async testConfig(@Body() dto: S2STestDto): Promise<S2STestResult> {
+    const row = await this.configService.getRow();
+    if (dto.target === 'vidu') {
+      return this.viduService.testConnection(row);
+    }
+    return this.qwenService.testConnection(row);
+  }
+
+  @Get('avatars')
+  async listAvatars(): Promise<S2SAvatarListResponse> {
+    const row = await this.configService.getRow();
+    return this.viduService.listAvatars(row);
+  }
+
+  @Post('sessions')
+  async startSession(
+    @Body() dto: CreateS2SSessionDto,
+    @Req() req: Request,
+  ): Promise<CreateS2SSessionResponse> {
+    const row = await this.configService.getRow();
+    if (!row.viduApiKey) {
+      throw new BadRequestException('未配置 Vidu API Key，请先在配置页填写');
+    }
+    if (!row.qwenApiKey || !row.qwenWorkspace) {
+      throw new BadRequestException('未配置 Qwen API Key 或业务空间 ID，请先在配置页填写');
+    }
+    const avatarId = (dto.avatarId ?? row.avatarId ?? '').trim();
+    if (!avatarId) {
+      throw new BadRequestException('还没有数字人形象，请先从 Vidu 形象库选择一个');
+    }
+    const voice = (dto.voice ?? row.qwenVoice).trim() || 'Tina';
+    const avatarLabel =
+      (dto.avatarLabel ?? '').trim() ||
+      (avatarId === row.avatarId ? (row.avatarLabel ?? '') : '') ||
+      avatarId;
+
+    const qwen = this.qwenService.buildRealtimeConfig(row, {
+      voice,
+      persona: dto.persona,
+    });
+
+    const vidu = await this.viduService.createComponent(row, avatarId);
+    const sessionId = await this.sessionService.create({
+      engine: dto.engine,
+      liveId: vidu.liveId,
+      avatarId,
+      avatarLabel,
+      voice,
+      userId: req.userContext?.userId,
+    });
+    this.logger.log(`会话已创建 session=${sessionId} live=${vidu.liveId}`);
+
+    return {
+      sessionId,
+      liveId: vidu.liveId,
+      vidu,
+      qwen,
+    };
+  }
+
+  @Post('sessions/:id/qwen-sdp')
+  async exchangeSdp(
+    @Param('id') id: string,
+    @Body() dto: QwenSdpDto,
+  ): Promise<QwenSdpResponse> {
+    await this.sessionService.ensureExists(id);
+    const row = await this.configService.getRow();
+    const sdp = await this.qwenService.exchangeSdp(row, dto.sdp);
+    return { sdp };
+  }
+
+  @Patch('sessions/:id')
+  async updateSession(
+    @Param('id') id: string,
+    @Body() dto: UpdateS2SSessionDto,
+  ): Promise<S2SSessionDetail> {
+    return this.sessionService.update(id, dto as UpdateS2SSessionRequest);
+  }
+
+  @Post('sessions/:id/stop')
+  async stopSession(
+    @Param('id') id: string,
+    @Body() dto?: UpdateS2SSessionDto,
+  ): Promise<S2SSessionDetail> {
+    await this.sessionService.ensureExists(id);
+    const payload: UpdateS2SSessionRequest = {
+      ...(dto as UpdateS2SSessionRequest | undefined),
+      status: 'ended',
+    };
+    return this.sessionService.update(id, payload);
+  }
+
+  @Get('sessions')
+  async listSessions(@Query() query: ListSessionsQueryDto): Promise<S2SSessionListResponse> {
+    return this.sessionService.list({
+      page: query.page ?? 1,
+      pageSize: query.pageSize ?? 20,
+      status: query.status,
+    });
+  }
+
+  @Get('sessions/:id')
+  async getSession(@Param('id') id: string): Promise<S2SSessionDetail> {
+    return this.sessionService.detail(id);
+  }
+}

@@ -1,0 +1,100 @@
+export type S2SPhase =
+  | 'idle'
+  | 'starting'
+  | 'live'
+  | 'ending'
+  | 'ended'
+  | 'error';
+
+export type S2SLinkKey = 'vidu' | 'feed' | 'artc' | 'qwen' | 'mic';
+
+export type S2SLinkStatus = 'pending' | 'connecting' | 'ok' | 'error';
+
+export interface S2SLink {
+  status: S2SLinkStatus;
+  detail: string;
+}
+
+export type S2SChatRole = 'user' | 'assistant' | 'system';
+
+export interface S2SChatMessage {
+  id: string;
+  role: S2SChatRole;
+  text: string;
+  at: string;
+  pending?: boolean;
+}
+
+export interface S2SMetrics {
+  durationSec: number;
+  upstreamSec: number;
+  fedSec: number;
+  underruns: number;
+  actions: number;
+  qwenEvents: number;
+  videoWidth: number;
+  videoHeight: number;
+}
+
+export interface S2SSessionView {
+  phase: S2SPhase;
+  sessionId: string;
+  liveId: string;
+  error: string;
+  messages: S2SChatMessage[];
+  links: Record<S2SLinkKey, S2SLink>;
+  metrics: S2SMetrics;
+  micOn: boolean;
+  micLevel: number;
+  speaking: boolean;
+  userSpeaking: boolean;
+  videoReady: boolean;
+  avatarLabel: string;
+  voice: string;
+}
+
+export interface S2SStartInput {
+  engine: 'qwen';
+  avatarId: string;
+  avatarLabel: string;
+  voice: string;
+  persona?: string;
+  jitterMs: number;
+  actionMaxPerReply: number;
+  idleEnabled: boolean;
+  idleIntervalSec: number;
+}
+
+const emptyLink = (): S2SLink => ({ status: 'pending', detail: '' });
+
+export const createInitialView = (): S2SSessionView => ({
+  phase: 'idle',
+  sessionId: '',
+  liveId: '',
+  error: '',
+  messages: [],
+  links: {
+    vidu: emptyLink(),
+    feed: emptyLink(),
+    artc: emptyLink(),
+    qwen: emptyLink(),
+    mic: emptyLink(),
+  },
+  metrics: {
+    durationSec: 0,
+    upstreamSec: 0,
+    fedSec: 0,
+    underruns: 0,
+    actions: 0,
+    qwenEvents: 0,
+    videoWidth: 0,
+    videoHeight: 0,
+  },
+  micOn: true,
+  micLevel: 0,
+  speaking: false,
+  userSpeaking: false,
+  videoReady: false,
+  avatarLabel: '',
+  voice: '',
+});

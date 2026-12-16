@@ -1,0 +1,119 @@
+import { ImageOff, RefreshCw } from 'lucide-react';
+
+import { Button } from '@client/src/components/ui/button';
+import { Image } from '@client/src/components/ui/image';
+import { cn } from '@client/src/lib/utils';
+import type { S2SAvatar } from '@shared/api.interface';
+
+interface AvatarPickerProps {
+  avatars: S2SAvatar[];
+  selectedId: string;
+  loading: boolean;
+  error: boolean;
+  disabled: boolean;
+  onSelect: (avatar: S2SAvatar) => void;
+  onRefresh: () => void;
+}
+
+export function AvatarPicker({
+  avatars,
+  selectedId,
+  loading,
+  error,
+  disabled,
+  onSelect,
+  onRefresh,
+}: AvatarPickerProps) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-[12px] font-medium">默认数字人形象</div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">
+            来自 Vidu 资产库，下一场会话生效。
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="刷新形象库"
+          onClick={onRefresh}
+          disabled={loading || disabled}
+        >
+          <RefreshCw
+            className={cn('h-4 w-4', loading && 'animate-spin')}
+            aria-hidden="true"
+          />
+        </Button>
+      </div>
+
+      {error ? (
+        <div className="rounded-md border border-status-live/40 bg-status-live/10 px-3 py-2 text-[11px] text-status-live">
+          形象库读取失败，请先保存并验证 Vidu API Key。
+        </div>
+      ) : null}
+
+      {avatars.length === 0 && !loading ? (
+        <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border px-3 py-6 text-center">
+          <ImageOff className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+          <div className="text-[12px] text-muted-foreground">
+            还没有可用形象，去 Vidu 资产库创建一个。
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        className="grid grid-cols-2 gap-2"
+        role="radiogroup"
+        aria-label="默认数字人形象"
+      >
+        {avatars.map((avatar) => {
+          const selected = avatar.id === selectedId;
+          return (
+            <button
+              key={avatar.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onSelect(avatar)}
+              disabled={disabled}
+              className={cn(
+                'group overflow-hidden rounded-md border text-left transition-colors duration-200',
+                selected
+                  ? 'border-primary bg-primary/10'
+                  : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-accent/60',
+              )}
+            >
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+                {avatar.coverUrl ? (
+                  <Image
+                    src={avatar.coverUrl}
+                    alt={`形象 ${avatar.name}`}
+                    width={320}
+                    sizes="(min-width: 1024px) 180px, 45vw"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-[18px] font-medium text-muted-foreground">
+                    {avatar.name.slice(0, 1)}
+                  </div>
+                )}
+                {selected ? (
+                  <span className="absolute right-1.5 top-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-medium text-primary-foreground">
+                    当前
+                  </span>
+                ) : null}
+              </div>
+              <div className="px-2 py-1.5">
+                <div className="truncate text-[11px]">{avatar.name}</div>
+                <div className="truncate text-[9px] text-muted-foreground">
+                  {avatar.id}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

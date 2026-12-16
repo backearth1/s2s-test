@@ -1,0 +1,242 @@
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { PG_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { and, count, desc, eq } from 'drizzle-orm';
+
+import { s2sSession } from '@server/database/schema';
+import type {
+  S2SSessionDetail,
+  S2SSessionListResponse,
+  S2SSessionMetrics,
+  S2SSessionSummary,
+  S2STranscriptItem,
+  S2STranscriptRole,
+  UpdateS2SSessionRequest,
+} from '@shared/api.interface';
+import { isS2SSessionStatus } from '@shared/api.interface';
+
+export type S2SSessionRow = typeof s2sSession.$inferSelect;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readNumber(source: Record<string, unknown>, key: string): number | undefined {
+  const value = source[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function normalizeMetrics(value: unknown): S2SSessionMetrics {
+  if (!isRecord(value)) {
+    return {};
+  }
+  const metrics: S2SSessionMetrics = {};
+  const numericKeys: (keyof S2SSessionMetrics)[] = [
+    'fedSeconds',
+    'upstreamSeconds',
+    'underruns',
+    'actions',
+    'qwenEvents',
+    'artcVideoWidth',
+    'artcVideoHeight',
+  ];
+  for (const key of numericKeys) {
+    const parsed = readNumber(value, key);
+    if (parsed !== undefined) {
+      metrics[key] = parsed;
+    }
+  }
+  return metrics;
+}
+
+function normalizeTranscript(value: unknown): S2STranscriptItem[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const roles = new Set<S2STranscriptRole>(['user', 'assistant', 'system']);
+  const items: S2STranscriptItem[] = [];
+  for (const entry of value.slice(-500)) {
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const role = typeof entry.role === 'string' ? entry.role : '';
+    const text = typeof entry.text === 'string' ? entry.text.slice(0, 4000) : '';
+    const at = typeof entry.at === 'string' ? entry.at : '';
+    if (!roles.has(role as S2STranscriptRole) || !text) {
+      continue;
+    }
+    items.push({ role: role as S2STranscriptRole, text, at });
+  }
+  return items;
+}
+
+@Injectable()
+export class S2sSessionService {
+  constructor(@Inject(PG_DATABASE) private readonly db: PostgresJsDatabase) {}
+
+  private toSummary(row: S2SSessionRow): S2SSessionSummary {
+    const startedAt =
+      row.startedAt instanceof Date ? row.startedAt.toISOString() : String(row.startedAt);
+    const endedAt =
+      row.endedAt instanceof Date ? row.endedAt.toISOString() : row.endedAt ? String(row.endedAt) : null;
+    return {
+      id: row.id,
+      engine: row.engine,
+      liveId: row.liveId ?? '',
+      avatarLabel: row.avatarLabel ?? row.avatarId ?? '',
+      voice: row.voice ?? '',
+      status: isS2SSessionStatus(row.status) ? row.status : 'failed',
+      startedAt,
+      endedAt,
+      durationSec: row.durationSec,
+      messageCount: row.messageCount,
+      actionCount: row.actionCount,
+      fedSeconds: Number(row.fedSeconds ?? 0),
+      error: row.error ?? '',
+    };
+  }
+
+  private toDetail(row: S2SSessionRow): S2SSessionDetail {
+    return {
+      ...this.toSummary(row),
+      transcript: normalizeTranscript(row.transcript),
+      metrics: normalizeMetrics(row.metrics),
+    };
+  }
+
+  async create(input: {
+    engine: string;
+    liveId: string;
+    avatarId: string;
+    avatarLabel: string;
+    voice: string;
+    userId?: string;
+  }): Promise<string> {
+    const rows = await this.db
+      .insert(s2sSession)
+      .values({
+        engine: input.engine,
+        liveId: input.liveId,
+        avatarId: input.avatarId,
+        avatarLabel: input.avatarLabel,
+        voice: input.voice,
+        status: 'live',
+        startedAt: new Date(),
+        metrics: {},
+        transcript: [],
+        ...(input.userId ? { createdBy: input.userId, updatedBy: input.userId } : {}),
+      })
+      .returning({ id: s2sSession.id });
+    return rows[0].id;
+  }
+
+  async update(id: string, dto: UpdateS2SSessionRequest): Promise<S2SSessionDetail> {
+    const currentRows = await this.db
+      .select()
+      .from(s2sSession)
+      .where(eq(s2sSession.id, id))
+      .limit(1);
+    const current = currentRows[0];
+    if (!current) {
+      throw new NotFoundException('会话不存在');
+    }
+
+    const patch: Partial<typeof s2sSession.$inferInsert> = { updatedAt: new Date() };
+    if (dto.transcript !== undefined) {
+      const transcript = normalizeTranscript(dto.transcript);
+      patch.transcript = transcript;
+      patch.messageCount = transcript.filter((item) => item.role !== 'system').length;
+    }
+    if (dto.metrics !== undefined) {
+      const metrics = normalizeMetrics(dto.metrics);
+      patch.metrics = metrics;
+      patch.fedSeconds = String(metrics.fedSeconds ?? 0);
+    }
+    if (dto.actionCount !== undefined) {
+      patch.actionCount = dto.actionCount;
+    }
+    if (dto.durationSec !== undefined) {
+      patch.durationSec = dto.durationSec;
+    }
+    if (dto.error !== undefined) {
+      patch.error = dto.error.slice(0, 2000);
+    }
+    if (dto.status !== undefined) {
+      patch.status = dto.status;
+      if (dto.status !== 'live') {
+        patch.endedAt = new Date();
+      }
+    }
+    if (patch.durationSec === undefined && dto.status && dto.status !== 'live') {
+      const startedAt =
+        current.startedAt instanceof Date ? current.startedAt : new Date(current.startedAt);
+      patch.durationSec = Math.max(
+        0,
+        Math.round((Date.now() - startedAt.getTime()) / 1000),
+      );
+    }
+
+    const rows = await this.db
+      .update(s2sSession)
+      .set(patch)
+      .where(eq(s2sSession.id, id))
+      .returning();
+    if (rows.length === 0) {
+      throw new NotFoundException('会话不存在');
+    }
+    return this.toDetail(rows[0]);
+  }
+
+  async list(input: {
+    page: number;
+    pageSize: number;
+    status?: string;
+  }): Promise<S2SSessionListResponse> {
+    const conditions = input.status
+      ? [eq(s2sSession.status, input.status)]
+      : [];
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const items = await this.db
+      .select()
+      .from(s2sSession)
+      .where(whereClause)
+      .orderBy(desc(s2sSession.startedAt))
+      .limit(input.pageSize)
+      .offset((input.page - 1) * input.pageSize);
+
+    const totals = await this.db
+      .select({ total: count() })
+      .from(s2sSession)
+      .where(whereClause);
+
+    return {
+      items: items.map((row) => this.toSummary(row)),
+      total: totals[0]?.total ?? 0,
+      page: input.page,
+      pageSize: input.pageSize,
+    };
+  }
+
+  async detail(id: string): Promise<S2SSessionDetail> {
+    const rows = await this.db
+      .select()
+      .from(s2sSession)
+      .where(eq(s2sSession.id, id))
+      .limit(1);
+    if (!rows[0]) {
+      throw new NotFoundException('会话不存在');
+    }
+    return this.toDetail(rows[0]);
+  }
+
+  async ensureExists(id: string): Promise<void> {
+    const rows = await this.db
+      .select({ id: s2sSession.id })
+      .from(s2sSession)
+      .where(eq(s2sSession.id, id))
+      .limit(1);
+    if (!rows[0]) {
+      throw new NotFoundException('会话不存在');
+    }
+  }
+}

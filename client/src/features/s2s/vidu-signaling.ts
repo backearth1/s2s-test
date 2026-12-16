@@ -1,0 +1,213 @@
+const TYPE_CONN_INIT = 1;
+const TYPE_CONN_INIT_ACK = 2;
+const TYPE_HANGUP = 5;
+const TYPE_FORCE_HANGUP = 6;
+const TYPE_INTERRUPT = 7;
+const TYPE_INPUT_TEXT = 9;
+const TYPE_OUTPUT_TEXT = 10;
+const TYPE_ERROR = 103;
+
+interface ViduEnvelope {
+  type: number;
+  live_id: string;
+  conn_id: string;
+  seq_id: number;
+  payload: Record<string, unknown>;
+}
+
+export interface ViduSignalingHandlers {
+  onClosed?: (detail: string) => void;
+  onWarning?: (message: string) => void;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export class ViduSignaling {
+  private ws: WebSocket | null = null;
+  private seq = 0;
+  private readonly connId: string;
+  private ackWaiter: ((ack: { success: boolean; code: string }) => void) | null =
+    null;
+  private closed = false;
+
+  constructor(
+    private readonly wsUrl: string,
+    private readonly clientSecret: string,
+    private readonly liveId: string,
+    private readonly handlers: ViduSignalingHandlers = {},
+  ) {
+    this.connId = `web-${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
+  }
+
+  async connectAndInit(): Promise<void> {
+    const url = `${this.wsUrl}?conn_id=${encodeURIComponent(
+      this.connId,
+    )}&client_secret=${encodeURIComponent(this.clientSecret)}`;
+    const ws = new WebSocket(url);
+    ws.binaryType = 'arraybuffer';
+    this.ws = ws;
+
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        reject(new Error('Vidu 信令连接超时（15 秒）'));
+      }, 15000);
+      ws.onopen = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      ws.onerror = () => {
+        window.clearTimeout(timer);
+        reject(new Error('Vidu 信令连接失败，请检查 client_secret 与网络'));
+      };
+    });
+
+    ws.onmessage = (event) => this.handleMessage(event.data);
+    ws.onclose = (event) => {
+      if (!this.closed) {
+        this.handlers.onClosed?.(
+          `Vidu 信令已断开（code ${event.code}）`,
+        );
+      }
+    };
+    ws.onerror = () => {
+      this.handlers.onWarning?.('Vidu 信令连接异常');
+    };
+
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      const ack = await this.requestInit();
+      if (ack.success) {
+        return;
+      }
+      if (ack.code && ack.code !== 'NOT_READY' && ack.code !== 'ack_timeout') {
+        throw new Error(`Vidu 会话未就绪：${ack.code}`);
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+    }
+    throw new Error('Vidu 会话多次重试仍未就绪');
+  }
+
+  private requestInit(): Promise<{ success: boolean; code: string }> {
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        this.ackWaiter = null;
+        resolve({ success: false, code: 'ack_timeout' });
+      }, 2000);
+      this.ackWaiter = (ack) => {
+        window.clearTimeout(timer);
+        this.ackWaiter = null;
+        resolve(ack);
+      };
+      this.send(TYPE_CONN_INIT, { conn_init: { version: 1 } });
+    });
+  }
+
+  sendAudio(chunk: Uint8Array): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      throw new Error('Vidu 信令未连接');
+    }
+    const payload = new Uint8Array(chunk.length);
+    payload.set(chunk);
+    ws.send(payload.buffer);
+  }
+
+  sendInputText(content: string): void {
+    this.send(TYPE_INPUT_TEXT, {
+      text_msg: {
+        msg_id: `in-${this.seq + 1}`,
+        content,
+        timestamp: Date.now(),
+      },
+    });
+  }
+
+  sendOutputText(content: string): void {
+    this.send(TYPE_OUTPUT_TEXT, {
+      text_msg: {
+        msg_id: `out-${this.seq + 1}`,
+        content,
+        timestamp: Date.now(),
+      },
+    });
+  }
+
+  sendInterrupt(): void {
+    this.send(TYPE_INTERRUPT, {});
+  }
+
+  hangup(reason = 'client_hangup'): void {
+    try {
+      this.send(TYPE_HANGUP, { hangup: { hangup_reason: reason } });
+    } catch {
+      // 连接已断开时忽略
+    }
+  }
+
+  close(): void {
+    this.closed = true;
+    if (this.ws) {
+      try {
+        this.ws.close();
+      } catch {
+        // ignore
+      }
+      this.ws = null;
+    }
+  }
+
+  private send(type: number, payload: Record<string, unknown>): void {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      throw new Error('Vidu 信令未连接');
+    }
+    this.seq += 1;
+    const envelope: ViduEnvelope = {
+      type,
+      live_id: this.liveId,
+      conn_id: this.connId,
+      seq_id: this.seq,
+      payload,
+    };
+    ws.send(JSON.stringify(envelope));
+  }
+
+  private handleMessage(raw: unknown): void {
+    if (typeof raw !== 'string') {
+      return;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      return;
+    }
+    if (!isRecord(parsed)) {
+      return;
+    }
+    const type = Number(parsed.type);
+    const payload = isRecord(parsed.payload) ? parsed.payload : {};
+
+    if (type === TYPE_CONN_INIT_ACK) {
+      const ack = isRecord(payload.conn_init_ack) ? payload.conn_init_ack : {};
+      this.ackWaiter?.({
+        success: Boolean(ack.success),
+        code: typeof ack.error_code === 'string' ? ack.error_code : '',
+      });
+      return;
+    }
+    if (type === TYPE_FORCE_HANGUP) {
+      this.handlers.onClosed?.('Vidu 服务端结束了这场会话');
+      return;
+    }
+    if (type === TYPE_ERROR) {
+      const error = isRecord(payload.error) ? payload.error : {};
+      const message =
+        typeof error.message === 'string' ? error.message : '未知错误';
+      this.handlers.onWarning?.(`Vidu 操作失败：${message}`);
+    }
+  }
+}

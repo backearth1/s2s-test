@@ -1,0 +1,803 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
+
+import type { CreateS2SSessionResponse, QwenRealtimeConfig } from '@shared/api.interface';
+
+import { s2sApi } from '@client/src/api/s2s';
+import { getApiErrorMessage } from '@client/src/lib/api-error';
+
+import { ActionTagStream } from './action-stream';
+import { joinArtc, type ArtcSession } from './artc';
+import { PcmFeeder } from './audio-feeder';
+import { QwenRtcClient, type QwenEvent } from './qwen-rtc';
+import {
+  createInitialView,
+  type S2SChatRole,
+  type S2SLinkKey,
+  type S2SLinkStatus,
+  type S2SMetrics,
+  type S2SSessionView,
+  type S2SStartInput,
+} from './types';
+import { ViduSignaling } from './vidu-signaling';
+
+const IDLE_ACTIONS = [
+  '抬手把耳边的碎发别到耳后',
+  '歪着头看着镜头微笑',
+  '单手托腮看着镜头',
+  '双手在胸前比一个小小的爱心',
+  '对着镜头轻轻挥手打招呼',
+  '轻轻点头，认真听对方说话',
+  '肩膀微微放松，换了个坐姿',
+  '手指轻轻敲了两下桌面',
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readString(source: Record<string, unknown>, key: string): string {
+  const value = source[key];
+  return typeof value === 'string' ? value : '';
+}
+
+export class S2SSessionEngine {
+  private view: S2SSessionView = createInitialView();
+  private sessionId = '';
+  private live = false;
+  private starting = false;
+
+  private micStream: MediaStream | null = null;
+  private micContext: AudioContext | null = null;
+  private micAnalyser: AnalyserNode | null = null;
+  private meterTimer: number | null = null;
+
+  private remoteContext: AudioContext | null = null;
+  private remoteNode: ScriptProcessorNode | null = null;
+  private feeder: PcmFeeder | null = null;
+
+  private vidu: ViduSignaling | null = null;
+  private artc: ArtcSession | null = null;
+  private qwen: QwenRtcClient | null = null;
+
+  private tickTimer: number | null = null;
+  private startedAt = 0;
+  private upstreamSec = 0;
+  private actions = 0;
+  private qwenEvents = 0;
+  private micOn = true;
+
+  private actsFired = 0;
+  private actionMax = 2;
+  private lastActionAt = 0;
+  private idleEnabled = true;
+  private idleIntervalSec = 15;
+  private idleIndex = 0;
+
+  private tagStream = new ActionTagStream();
+  private replyDraft = '';
+  private userDraft = '';
+  private draftIds: Record<'user' | 'assistant', string> = {
+    user: '',
+    assistant: '',
+  };
+  private seenCalls = new Set<string>();
+
+  constructor(
+    private readonly video: HTMLVideoElement,
+    private readonly onUpdate: (view: S2SSessionView) => void,
+  ) {}
+
+  getView(): S2SSessionView {
+    return this.view;
+  }
+
+  async start(input: S2SStartInput): Promise<void> {
+    if (this.starting || this.live) {
+      return;
+    }
+    this.starting = true;
+    this.reset(input);
+    this.patch({ phase: 'starting' });
+
+    try {
+      await this.startMic();
+      this.setLink('mic', 'ok', '麦克风已授权');
+
+      const response = await s2sApi.createSession({
+        engine: input.engine,
+        avatarId: input.avatarId,
+        avatarLabel: input.avatarLabel,
+        voice: input.voice,
+        persona: input.persona,
+      });
+      this.sessionId = response.sessionId;
+      this.patch({ sessionId: response.sessionId, liveId: response.liveId });
+      this.setLink('vidu', 'ok', `live ${response.liveId.slice(0, 10)}…`);
+
+      await this.connectVidu(response, input.jitterMs);
+      await this.connectArtc(response);
+      await this.connectQwen(response.qwen);
+
+      this.live = true;
+      this.starting = false;
+      this.startedAt = Date.now();
+      this.lastActionAt = Date.now();
+      this.startTimers();
+      this.patch({ phase: 'live' });
+      this.pushSystem('会话已开始，直接说话即可。');
+    } catch (error) {
+      this.starting = false;
+      const message = this.describeError(error);
+      await this.failStart(message);
+      throw new Error(message);
+    }
+  }
+
+  async stop(reason = 'user_end'): Promise<void> {
+    if (this.view.phase === 'ending' || this.view.phase === 'ended') {
+      return;
+    }
+    this.patch({ phase: 'ending' });
+    const sessionId = this.sessionId;
+    const payload = {
+      transcript: this.snapshotTranscript(),
+      metrics: this.buildMetrics(),
+      actionCount: this.actions,
+      durationSec: this.duration(),
+    };
+    this.teardown(reason);
+
+    if (sessionId) {
+      try {
+        await s2sApi.stopSession(sessionId, payload);
+      } catch (error) {
+        logger.error('写入会话记录失败', error);
+      }
+    }
+    this.patch({ phase: 'ended', speaking: false, userSpeaking: false });
+    this.pushSystem('会话已结束。');
+  }
+
+  async interrupt(): Promise<void> {
+    this.feeder?.clear();
+    this.actsFired = 0;
+    try {
+      this.vidu?.sendInterrupt();
+    } catch (error) {
+      logger.warn('发送打断失败', error);
+    }
+    if (this.view.speaking) {
+      this.patch({ speaking: false });
+    }
+  }
+
+  toggleMic(): boolean {
+    this.micOn = !this.micOn;
+    this.micStream?.getAudioTracks().forEach((track) => {
+      track.enabled = this.micOn;
+    });
+    this.patch({ micOn: this.micOn });
+    return this.micOn;
+  }
+
+  askText(text: string): boolean {
+    const value = text.trim();
+    if (!value || !this.qwen) {
+      return false;
+    }
+    const sent = this.qwen.sendJson({
+      type: 'conversation.item.create',
+      item: {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: value }],
+      },
+    });
+    if (!sent) {
+      return false;
+    }
+    this.qwen.sendJson({ type: 'response.create' });
+    this.finalizeDraft('user', value);
+    return true;
+  }
+
+  dispose(): void {
+    if (this.live) {
+      this.teardown('page_unload');
+    }
+  }
+
+  private reset(input: S2SStartInput): void {
+    this.view = createInitialView();
+    this.view.avatarLabel = input.avatarLabel;
+    this.view.voice = input.voice;
+    this.actionMax = Math.max(0, input.actionMaxPerReply);
+    this.idleEnabled = input.idleEnabled;
+    this.idleIntervalSec = Math.max(5, input.idleIntervalSec);
+    this.sessionId = '';
+    this.live = false;
+    this.actions = 0;
+    this.qwenEvents = 0;
+    this.upstreamSec = 0;
+    this.actsFired = 0;
+    this.idleIndex = 0;
+    this.tagStream = new ActionTagStream();
+    this.replyDraft = '';
+    this.userDraft = '';
+    this.draftIds = { user: '', assistant: '' };
+    this.seenCalls.clear();
+    this.micOn = true;
+  }
+
+  private async startMic(): Promise<void> {
+    const context = new AudioContext();
+    this.micContext = context;
+    if (context.state === 'suspended') {
+      await context.resume().catch(() => undefined);
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      video: false,
+    });
+    this.micStream = stream;
+    const source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    this.micAnalyser = analyser;
+    this.meterTimer = window.setInterval(() => this.updateMeter(), 120);
+  }
+
+  private updateMeter(): void {
+    const analyser = this.micAnalyser;
+    if (!analyser) {
+      return;
+    }
+    const data = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (const value of data) {
+      const centered = (value - 128) / 128;
+      sum += centered * centered;
+    }
+    const rms = Math.sqrt(sum / data.length);
+    this.patch({ micLevel: Math.min(1, rms * 5) });
+  }
+
+  private async connectVidu(
+    response: CreateS2SSessionResponse,
+    jitterMs: number,
+  ): Promise<void> {
+    this.setLink('vidu', 'connecting', '建立信令连接');
+    const vidu = new ViduSignaling(
+      response.vidu.wsUrl,
+      response.vidu.clientSecret,
+      response.vidu.liveId,
+      {
+        onClosed: (detail) => {
+          if (this.live) {
+            this.pushSystem(detail);
+            void this.stop('remote_closed');
+          }
+        },
+        onWarning: (message) => this.pushSystem(message),
+      },
+    );
+    this.vidu = vidu;
+    await vidu.connectAndInit();
+    this.setLink('vidu', 'ok', '渲染侧已就绪');
+
+    this.feeder = new PcmFeeder((chunk) => this.sendAudio(chunk), jitterMs);
+    this.feeder.start();
+    this.setLink('feed', 'ok', '24 kHz 定速喂流');
+  }
+
+  private async connectArtc(response: CreateS2SSessionResponse): Promise<void> {
+    this.setLink('artc', 'connecting', '加入 ARTC 频道');
+    this.artc = await joinArtc(response.vidu.rtc, this.video, {
+      onVideoReady: (width, height) => {
+        this.setLink('artc', 'ok', `${width}×${height}`);
+        this.patch({
+          videoReady: true,
+          metrics: { ...this.view.metrics, videoWidth: width, videoHeight: height },
+        });
+      },
+      onError: (message) => this.setLink('artc', 'error', message),
+    });
+  }
+
+  private async connectQwen(config: QwenRealtimeConfig): Promise<void> {
+    this.setLink('qwen', 'connecting', '交换 SDP');
+    const client = new QwenRtcClient({
+      onEvent: (event) => this.handleQwenEvent(event),
+      onRemoteAudio: (stream) => this.captureRemoteAudio(stream),
+      onState: (state, detail) => {
+        if (state === 'connected') {
+          this.setLink('qwen', 'ok', `${config.model}`);
+        } else if (state === 'error') {
+          this.setLink('qwen', 'error', detail ?? '连接异常');
+        } else {
+          this.setLink('qwen', 'connecting', detail ?? '连接中');
+        }
+      },
+    });
+    this.qwen = client;
+    if (!this.micStream) {
+      throw new Error('麦克风未就绪');
+    }
+    await client.connect(
+      this.micStream,
+      async (offerSdp) => {
+        const result = await s2sApi.exchangeSdp(this.sessionId, offerSdp);
+        return result.sdp;
+      },
+      config,
+    );
+    this.setLink('qwen', 'ok', config.model);
+  }
+
+  private sendAudio(chunk: Uint8Array): void {
+    this.vidu?.sendAudio(chunk);
+  }
+
+  private captureRemoteAudio(stream: MediaStream): void {
+    if (this.remoteContext) {
+      return;
+    }
+    const context = new AudioContext({ sampleRate: 24000 });
+    this.remoteContext = context;
+    context.resume().catch(() => undefined);
+    const resume = (): void => {
+      context.resume().catch(() => undefined);
+    };
+    document.addEventListener('pointerdown', resume, { once: true });
+    const source = context.createMediaStreamSource(stream);
+    const processor = context.createScriptProcessor(2048, 1, 1);
+    this.remoteNode = processor;
+    processor.onaudioprocess = (event) => {
+      if (!this.live || !this.feeder) {
+        return;
+      }
+      const input = event.inputBuffer.getChannelData(0);
+      const pcm = new Int16Array(input.length);
+      for (let index = 0; index < input.length; index += 1) {
+        const clamped = Math.max(-1, Math.min(1, input[index]));
+        pcm[index] = clamped < 0 ? clamped * 32768 : clamped * 32767;
+      }
+      this.feeder.push(pcm);
+    };
+    const sink = context.createGain();
+    sink.gain.value = 0;
+    source.connect(processor);
+    processor.connect(sink);
+    sink.connect(context.destination);
+  }
+
+  private handleQwenEvent(event: QwenEvent): void {
+    const type = event.type;
+    if (!type) {
+      return;
+    }
+    this.qwenEvents += 1;
+
+    if (type === 'error') {
+      const error = isRecord(event.error) ? event.error : event;
+      const message =
+        [readString(error, 'code'), readString(error, 'message')]
+          .filter(Boolean)
+          .join(' ') || 'Qwen 返回错误';
+      this.pushSystem(`引擎错误：${message}`);
+      this.patch({ error: message });
+      return;
+    }
+
+    if (type === 'input_audio_buffer.speech_started') {
+      this.patch({ userSpeaking: true, speaking: false });
+      if (this.draftIds.assistant) {
+        this.finalizeDraft('assistant', this.replyDraft);
+        this.replyDraft = '';
+      }
+      void this.interrupt();
+      return;
+    }
+
+    if (type === 'input_audio_buffer.speech_stopped') {
+      this.patch({ userSpeaking: false });
+      return;
+    }
+
+    if (type.endsWith('input_audio_transcription.delta')) {
+      const text = readString(event, 'text');
+      const stash = readString(event, 'stash');
+      this.userDraft = `${text}${stash}`.slice(-500);
+      if (this.userDraft.trim()) {
+        this.upsertDraft('user', this.userDraft);
+      }
+      return;
+    }
+
+    if (type.endsWith('input_audio_transcription.completed')) {
+      const finalText =
+        readString(event, 'transcript') || this.userDraft || readString(event, 'text');
+      if (finalText.trim()) {
+        this.finalizeDraft('user', finalText);
+      }
+      this.userDraft = '';
+      return;
+    }
+
+    if (type === 'response.created') {
+      this.actsFired = 0;
+      this.patch({ speaking: true });
+      return;
+    }
+
+    if (type === 'response.done') {
+      this.patch({ speaking: false });
+      if (this.draftIds.assistant) {
+        this.finalizeDraft('assistant', this.replyDraft);
+        this.replyDraft = '';
+      }
+      return;
+    }
+
+    if (type.includes('audio_transcript.delta') || type.endsWith('output_text.delta')) {
+      const delta = readString(event, 'delta') || readString(event, 'text');
+      if (!delta) {
+        return;
+      }
+      const parsed = this.tagStream.feed(delta);
+      this.fireActions(parsed.actions);
+      if (parsed.text) {
+        this.replyDraft += parsed.text;
+        this.upsertDraft('assistant', this.replyDraft);
+      }
+      return;
+    }
+
+    if (type.includes('audio_transcript.done') || type.endsWith('output_text.done')) {
+      const parsed = this.tagStream.flush();
+      this.fireActions(parsed.actions);
+      const finalText = `${this.replyDraft}${parsed.text}`.trim();
+      if (finalText) {
+        this.finalizeDraft('assistant', finalText);
+      }
+      this.replyDraft = '';
+      return;
+    }
+
+    if (
+      type.endsWith('function_call_arguments.done') ||
+      (type === 'response.output_item.done' &&
+        isRecord(event.item) &&
+        event.item.type === 'function_call')
+    ) {
+      const item = type === 'response.output_item.done' && isRecord(event.item)
+        ? event.item
+        : event;
+      this.handleToolCall(item);
+    }
+  }
+
+  private handleToolCall(item: Record<string, unknown>): void {
+    const callId = readString(item, 'call_id');
+    const name = readString(item, 'name');
+    const key = callId || `fp:${name}:${readString(item, 'arguments').slice(0, 80)}`;
+    if (this.seenCalls.has(key)) {
+      return;
+    }
+    this.seenCalls.add(key);
+
+    let args: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(readString(item, 'arguments') || '{}') as unknown;
+      if (isRecord(parsed)) {
+        args = parsed;
+      }
+    } catch {
+      args = {};
+    }
+
+    let result = 'skipped';
+    if (name === 'perform_action') {
+      const description = readString(args, 'description').trim();
+      if (description.length >= 2 && description.length <= 40) {
+        if (this.actsFired < this.actionMax) {
+          this.actsFired += 1;
+          this.actions += 1;
+          this.lastActionAt = Date.now();
+          try {
+            this.vidu?.sendInputText(description);
+            this.pushSystem(`动作 · ${description}`);
+            result = 'done';
+          } catch (error) {
+            logger.warn('动作下发失败', error);
+            result = '动作下发失败';
+          }
+        } else {
+          result = '本轮动作已达上限，未执行';
+        }
+      }
+    }
+
+    if (!callId || !this.qwen) {
+      return;
+    }
+    this.qwen.sendJson({
+      type: 'conversation.item.create',
+      item: {
+        type: 'function_call_output',
+        call_id: callId,
+        output: result,
+      },
+    });
+    this.qwen.sendJson({ type: 'response.create' });
+  }
+
+  private fireActions(actions: string[]): void {
+    for (const action of actions) {
+      if (action.length < 2 || action.length > 40) {
+        continue;
+      }
+      if (this.actsFired >= this.actionMax) {
+        return;
+      }
+      this.actsFired += 1;
+      this.actions += 1;
+      this.lastActionAt = Date.now();
+      try {
+        this.vidu?.sendInputText(action);
+        this.pushSystem(`动作 · ${action}`);
+      } catch (error) {
+        logger.warn('动作下发失败', error);
+      }
+    }
+  }
+
+  private startTimers(): void {
+    if (this.tickTimer !== null) {
+      window.clearInterval(this.tickTimer);
+    }
+    this.tickTimer = window.setInterval(() => this.tick(), 1000);
+  }
+
+  private tick(): void {
+    if (!this.live) {
+      return;
+    }
+    if (this.micOn) {
+      this.upstreamSec += 1;
+    }
+    const stats = this.feeder?.stats();
+    this.patch({
+      metrics: {
+        ...this.view.metrics,
+        durationSec: this.duration(),
+        upstreamSec: this.upstreamSec,
+        fedSec: Math.round(stats?.fedSeconds ?? 0),
+        underruns: stats?.underruns ?? 0,
+        actions: this.actions,
+        qwenEvents: this.qwenEvents,
+      },
+    });
+
+    if (
+      this.idleEnabled &&
+      !this.view.speaking &&
+      !this.view.userSpeaking &&
+      Date.now() - this.lastActionAt > this.idleIntervalSec * 1000
+    ) {
+      const action = IDLE_ACTIONS[this.idleIndex % IDLE_ACTIONS.length];
+      this.idleIndex += 1;
+      this.fireActions([action]);
+    }
+  }
+
+  private async failStart(message: string): Promise<void> {
+    const sessionId = this.sessionId;
+    const payload = {
+      status: 'failed' as const,
+      error: message,
+      transcript: this.snapshotTranscript(),
+      metrics: this.buildMetrics(),
+      actionCount: this.actions,
+      durationSec: this.duration(),
+    };
+    this.teardown('error');
+    if (sessionId) {
+      try {
+        await s2sApi.updateSession(sessionId, payload);
+      } catch (error) {
+        logger.error('记录失败会话失败', error);
+      }
+    }
+    this.patch({ phase: 'error', error: message });
+  }
+
+  private teardown(reason: string): void {
+    this.live = false;
+    if (this.tickTimer !== null) {
+      window.clearInterval(this.tickTimer);
+      this.tickTimer = null;
+    }
+    if (this.meterTimer !== null) {
+      window.clearInterval(this.meterTimer);
+      this.meterTimer = null;
+    }
+    this.feeder?.stop();
+    this.feeder = null;
+
+    try {
+      this.vidu?.hangup(reason);
+    } catch {
+      // ignore
+    }
+    this.vidu?.close();
+    this.vidu = null;
+
+    this.qwen?.close();
+    this.qwen = null;
+
+    this.artc?.leave();
+    this.artc = null;
+
+    if (this.remoteNode) {
+      this.remoteNode.onaudioprocess = null;
+      this.remoteNode.disconnect();
+      this.remoteNode = null;
+    }
+    if (this.remoteContext) {
+      void this.remoteContext.close().catch(() => undefined);
+      this.remoteContext = null;
+    }
+
+    this.micAnalyser = null;
+    if (this.micStream) {
+      this.micStream.getTracks().forEach((track) => track.stop());
+      this.micStream = null;
+    }
+    if (this.micContext) {
+      void this.micContext.close().catch(() => undefined);
+      this.micContext = null;
+    }
+    this.video.pause();
+    this.patch({ videoReady: false, micLevel: 0 });
+  }
+
+  private duration(): number {
+    if (!this.startedAt) {
+      return 0;
+    }
+    return Math.max(0, Math.floor((Date.now() - this.startedAt) / 1000));
+  }
+
+  private buildMetrics(): S2SMetrics {
+    const stats = this.feeder?.stats();
+    return {
+      ...this.view.metrics,
+      durationSec: this.duration(),
+      upstreamSec: this.upstreamSec,
+      fedSec: Math.round(stats?.fedSeconds ?? this.view.metrics.fedSec),
+      underruns: stats?.underruns ?? this.view.metrics.underruns,
+      actions: this.actions,
+      qwenEvents: this.qwenEvents,
+    };
+  }
+
+  private snapshotTranscript(): { role: S2SChatRole; text: string; at: string }[] {
+    return this.view.messages
+      .filter((message) => message.text.trim().length > 0)
+      .slice(-500)
+      .map((message) => ({
+        role: message.role,
+        text: message.text,
+        at: message.at,
+      }));
+  }
+
+  private patch(partial: Partial<S2SSessionView>): void {
+    this.view = { ...this.view, ...partial };
+    this.onUpdate({
+      ...this.view,
+      messages: [...this.view.messages],
+      links: { ...this.view.links },
+      metrics: { ...this.view.metrics },
+    });
+  }
+
+  private setLink(key: S2SLinkKey, status: S2SLinkStatus, detail: string): void {
+    this.patch({
+      links: {
+        ...this.view.links,
+        [key]: { status, detail },
+      },
+    });
+  }
+
+  private pushSystem(text: string): void {
+    const message = {
+      id: `sys-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      role: 'system' as const,
+      text,
+      at: new Date().toISOString(),
+    };
+    this.patch({ messages: [...this.view.messages.slice(-300), message] });
+  }
+
+  private upsertDraft(role: 'user' | 'assistant', text: string): void {
+    const at = new Date().toISOString();
+    const draftId = this.draftIds[role];
+    if (draftId) {
+      this.patch({
+        messages: this.view.messages.map((message) =>
+          message.id === draftId ? { ...message, text, at } : message,
+        ),
+      });
+      return;
+    }
+    const id = `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    this.draftIds[role] = id;
+    this.patch({
+      messages: [
+        ...this.view.messages.slice(-300),
+        { id, role, text, at, pending: true },
+      ],
+    });
+  }
+
+  private finalizeDraft(role: 'user' | 'assistant', text: string): void {
+    const at = new Date().toISOString();
+    const draftId = this.draftIds[role];
+    this.draftIds[role] = '';
+    const clean = text.trim();
+    if (!clean) {
+      if (draftId) {
+        this.patch({
+          messages: this.view.messages.filter((message) => message.id !== draftId),
+        });
+      }
+      return;
+    }
+    if (draftId) {
+      this.patch({
+        messages: this.view.messages.map((message) =>
+          message.id === draftId
+            ? { ...message, text: clean, at, pending: false }
+            : message,
+        ),
+      });
+      return;
+    }
+    this.patch({
+      messages: [
+        ...this.view.messages.slice(-300),
+        {
+          id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          role,
+          text: clean,
+          at,
+        },
+      ],
+    });
+  }
+
+  private describeError(error: unknown): string {
+    if (error instanceof DOMException) {
+      if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+        return '浏览器未授权麦克风。请在地址栏左侧允许麦克风，或在新标签页打开本应用。';
+      }
+      if (error.name === 'NotFoundError') {
+        return '没有检测到麦克风设备。';
+      }
+    }
+    if (error instanceof Error && error.message) {
+      return error.message;
+    }
+    return getApiErrorMessage(error, '会话启动失败');
+  }
+}

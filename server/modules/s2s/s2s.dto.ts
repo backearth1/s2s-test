@@ -1,0 +1,263 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+import {
+  QWEN_REGIONS,
+  S2S_AVAILABLE_ENGINES,
+  S2S_SESSION_STATUSES,
+  S2S_TEST_TARGETS,
+  S2S_TRANSCRIPT_ROLES,
+} from '@shared/api.interface';
+import type {
+  CreateS2SSessionRequest,
+  QwenSdpRequest,
+  S2STestRequest,
+  S2STranscriptItem,
+  UpdateS2SConfigRequest,
+  UpdateS2SSessionRequest,
+} from '@shared/api.interface';
+
+const trimOptionalString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
+
+const emptyStringToUndefined = ({
+  obj,
+  key,
+  value,
+}: {
+  obj: Record<string, unknown>;
+  key: string;
+  value: unknown;
+}): unknown => (obj[key] === '' ? undefined : value);
+
+export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  viduApiKey?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  clearViduApiKey?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  viduHost?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(64)
+  viduModel?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(160)
+  avatarId?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  avatarLabel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  qwenApiKey?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  clearQwenApiKey?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  qwenWorkspace?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @IsIn(QWEN_REGIONS)
+  qwenRegion?: 'cn-beijing' | 'ap-southeast-1';
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  qwenModel?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(64)
+  qwenVoice?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(1.5)
+  qwenTemperature?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(12000)
+  persona?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  actionEnabled?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(4)
+  actionMaxPerReply?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  idleEnabled?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(5)
+  @Max(120)
+  idleIntervalSec?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1500)
+  jitterMs?: number;
+}
+
+export class S2STestDto implements S2STestRequest {
+  @IsIn(S2S_TEST_TARGETS)
+  target!: 'vidu' | 'qwen';
+}
+
+export class CreateS2SSessionDto implements CreateS2SSessionRequest {
+  @Transform(trimOptionalString)
+  @IsIn(S2S_AVAILABLE_ENGINES)
+  engine!: 'qwen';
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(160)
+  avatarId?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  avatarLabel?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(64)
+  voice?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(12000)
+  persona?: string;
+}
+
+export class QwenSdpDto implements QwenSdpRequest {
+  @IsString()
+  @MaxLength(200000)
+  sdp!: string;
+}
+
+export class TranscriptItemDto implements S2STranscriptItem {
+  @IsIn(S2S_TRANSCRIPT_ROLES)
+  role!: 'user' | 'assistant' | 'system';
+
+  @IsString()
+  @MaxLength(4000)
+  text!: string;
+
+  @IsString()
+  @MaxLength(40)
+  at!: string;
+}
+
+export class UpdateS2SSessionDto implements UpdateS2SSessionRequest {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => TranscriptItemDto)
+  transcript?: TranscriptItemDto[];
+
+  @IsOptional()
+  @IsObject()
+  metrics?: Record<string, unknown>;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100000)
+  actionCount?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(86400)
+  durationSec?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  error?: string;
+
+  @IsOptional()
+  @IsIn(['live', 'ended', 'failed'])
+  status?: 'live' | 'ended' | 'failed';
+}
+
+export class ListSessionsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  pageSize?: number;
+
+  @IsOptional()
+  @Transform(emptyStringToUndefined)
+  @IsIn(S2S_SESSION_STATUSES)
+  status?: 'creating' | 'live' | 'ended' | 'failed';
+}
