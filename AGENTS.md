@@ -12,7 +12,7 @@
 - 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。严格 FC-only：动作只能由 function call 触发，禁止口播动作描述；本轮未收到 FC 但语音字幕或括号里出现明确动作时，不补发 `type=9`，只在对话框提示「口播动作已拦截」。本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（与回复音频对应，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，避免在数字人开口前被丢掉。
 - 前端动作可见性：收到 `perform_action` 时在对话框插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」；无 FC 的口播动作显示普通系统提示「口播动作已拦截」，不生成动作卡。用这些区分「模型发了 FC」和「真的下发给 Vidu」，不要拿 type10 解释动作。
-- 体验台不再放形象/音色/人设等可编辑参数，统一读全局配置（`/settings`）；页面只保留只读摘要与「全局配置」入口。底部输入区同时提供「文字提问」与「动作测试」，动作测试直接调用 `sendActionTest` 发 `type=9`，不经过模型。
+- 体验台不再放形象/音色/人设等参数，统一读全局配置（`/settings`）；页面顶部只保留「全局配置」等操作入口，不展示当前配置摘要。底部输入区同时提供「文字提问」与「动作测试」，动作测试直接调用 `sendActionTest` 发 `type=9`，不经过模型。
 - Qwen WebRTC `session.update` 必须使用顶层 `input_audio_format` / `output_audio_format`（QwenCloud 为 `pcm`），不能套 OpenAI 的嵌套 `audio.input.format`；否则整个 update（含 `tools`）可能不生效。`session.updated` 会回显已注册工具。
 - 动作提示词里"不要描述动作"必须明确豁免 `perform_action`；动作口播禁令放在人设之后，用独立段落覆盖人设。function call 解析同时兜底 `response.function_call_arguments.done`、`response.output_item.done` 和 `response.done.response.output`。
 
@@ -40,7 +40,7 @@
 - 视觉主角：数字人画面与链路状态；页面其余部分围绕这两者服务。
 - 信息密度：高；一屏内同时看到画面、字幕、链路指标与关键操作。
 - 页面结构：全局左侧栏（体验台 / 会话记录 / 全局配置）；三个模块需要频繁切换，且演示时需快速跳配置。
-- 工作面板：右侧「字幕 / 链路」面板与顶部只读配置摘要；初始态分别显示预检清单与当前形象、音色、人设。
+- 工作面板：右侧「字幕 / 链路」面板；顶部只保留操作按钮（全局配置、会话记录、开始/挂断），不放标题、状态和只读配置摘要，把高度留给舞台与字幕。
 - 用户风格原话：无。
 - 应用身份：不展示平台品牌；界面只出现产品名「S2S测试」。理由：单一内部测试工具，产品名即任务名。
 

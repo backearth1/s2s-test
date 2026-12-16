@@ -14,13 +14,11 @@ import { toast } from 'sonner';
 import { s2sApi } from '@client/src/api/s2s';
 import { SessionPanel } from '@client/src/components/s2s/session-panel';
 import { SessionStage } from '@client/src/components/s2s/session-stage';
-import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
-import { cn } from '@client/src/lib/utils';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
-import { PHASE_META, formatDuration } from '@client/src/features/s2s/format';
+import { formatDuration } from '@client/src/features/s2s/format';
 
 const ConsolePage = () => {
   const navigate = useNavigate();
@@ -42,7 +40,6 @@ const ConsolePage = () => {
   });
   const config = configQuery.data;
 
-  const phaseMeta = PHASE_META[view.phase];
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
   const canStart =
@@ -134,81 +131,32 @@ const ConsolePage = () => {
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-4 px-4 py-5 lg:px-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-[24px] font-semibold">实时语音体验台</h1>
-            <Badge
-              variant="outline"
-              className={cn('gap-1.5 border-current/30', phaseMeta.tone)}
-            >
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  phaseMeta.dot,
-                  view.phase === 'live' && 'signal-dot',
-                )}
-                aria-hidden="true"
-              />
-              {phaseMeta.label}
-            </Badge>
-            {isLive ? (
-              <span className="tnum text-[12px] text-muted-foreground">
-                {formatDuration(view.metrics.durationSec)}
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Qwen-Omni Realtime 负责听与说，Vidu S3 数字人负责演。
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-            <span>
-              形象
-              <span className="ml-1 text-foreground">
-                {config.avatarLabel || config.avatarId || '未配置'}
-              </span>
-            </span>
-            <span>
-              音色
-              <span className="ml-1 text-foreground">
-                {config.qwenVoice || 'Tina'}
-              </span>
-            </span>
-            <span>
-              人设
-              <span className="ml-1 text-foreground">
-                {config.persona.trim() ? '自定义' : '默认'}
-              </span>
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/settings">
-              <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              全局配置
-            </Link>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="outline" asChild>
+          <Link to="/settings">
+            <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            全局配置
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link to="/sessions">会话记录</Link>
+        </Button>
+        {isLive ? (
+          <Button variant="destructive" onClick={() => void handleStop()}>
+            <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            挂断
           </Button>
-          <Button variant="outline" asChild>
-            <Link to="/sessions">会话记录</Link>
+        ) : (
+          <Button onClick={() => void handleStart()} disabled={!canStart || isBusy}>
+            {isBusy ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {view.phase === 'starting' ? '连接中' : '开始会话'}
           </Button>
-          {isLive ? (
-            <Button variant="destructive" onClick={() => void handleStop()}>
-              <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              挂断
-            </Button>
-          ) : (
-            <Button onClick={() => void handleStart()} disabled={!canStart || isBusy}>
-              {isBusy ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              )}
-              {view.phase === 'starting' ? '连接中' : '开始会话'}
-            </Button>
-          )}
-        </div>
-      </header>
+        )}
+      </div>
 
       <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <SessionStage
