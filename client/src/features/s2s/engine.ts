@@ -5,6 +5,7 @@ import type { CreateS2SSessionResponse, QwenRealtimeConfig } from '@shared/api.i
 import { s2sApi } from '@client/src/api/s2s';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 
+import { extractSpokenAction } from './action-fallback';
 import { ActionTagStream } from './action-stream';
 import { joinArtc, type ArtcSession } from './artc';
 import { PcmFeeder } from './audio-feeder';
@@ -60,6 +61,11 @@ export class S2SSessionEngine {
 
   private actsFired = 0;
   private actionMax = 2;
+  private turnHasFunctionAction = false;
+  private turnFallbackActionSent = false;
+  private spokenTagActions: string[] = [];
+  private lastReplyText = '';
+  private fallbackChecked = false;
   private pendingResponseCreate = false;
   private toolDeltas = new Map<string, string>();
   private pendingActions: string[] = [];
@@ -212,6 +218,11 @@ export class S2SSessionEngine {
     if (!sent) {
       return false;
     }
+    this.turnHasFunctionAction = false;
+    this.turnFallbackActionSent = false;
+    this.spokenTagActions = [];
+    this.lastReplyText = '';
+    this.fallbackChecked = false;
     this.qwen.sendJson({ type: 'response.create' });
     this.finalizeDraft('user', value);
     return true;
@@ -235,6 +246,11 @@ export class S2SSessionEngine {
     this.qwenEvents = 0;
     this.upstreamSec = 0;
     this.actsFired = 0;
+    this.turnHasFunctionAction = false;
+    this.turnFallbackActionSent = false;
+    this.spokenTagActions = [];
+    this.lastReplyText = '';
+    this.fallbackChecked = false;
     this.pendingResponseCreate = false;
     this.toolDeltas.clear();
     this.pendingActions = [];
@@ -457,6 +473,11 @@ export class S2SSessionEngine {
       this.pendingActions = [];
       this.outputBuffer = '';
       this.clearActionTimer();
+      this.turnHasFunctionAction = false;
+      this.turnFallbackActionSent = false;
+      this.spokenTagActions = [];
+      this.lastReplyText = '';
+      this.fallbackChecked = true;
       if (this.draftIds.assistant) {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
@@ -493,6 +514,9 @@ export class S2SSessionEngine {
     if (type === 'response.created') {
       this.actsFired = 0;
       this.audioSeen = false;
+      this.spokenTagActions = [];
+      this.lastReplyText = '';
+      this.fallbackChecked = false;
       this.patch({ speaking: true });
       return;
     }
@@ -526,6 +550,7 @@ export class S2SSessionEngine {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
       }
+      this.maybeFallbackAction(output);
       if (this.pendingResponseCreate) {
         this.pendingResponseCreate = false;
         this.qwen?.sendJson({ type: 'response.create' });
@@ -539,6 +564,9 @@ export class S2SSessionEngine {
         return;
       }
       const parsed = this.tagStream.feed(delta);
+      if (parsed.actions.length > 0) {
+        this.spokenTagActions.push(...parsed.actions);
+      }
       if (parsed.text) {
         this.replyDraft += parsed.text;
         this.upsertDraft('assistant', this.replyDraft);
@@ -549,8 +577,12 @@ export class S2SSessionEngine {
 
     if (type.includes('audio_transcript.done') || type.endsWith('output_text.done')) {
       const parsed = this.tagStream.flush();
+      if (parsed.actions.length > 0) {
+        this.spokenTagActions.push(...parsed.actions);
+      }
       const finalText = `${this.replyDraft}${parsed.text}`.trim();
       if (finalText) {
+        this.lastReplyText = finalText;
         this.finalizeDraft('assistant', finalText);
       }
       this.flushOutputText();
@@ -598,6 +630,7 @@ export class S2SSessionEngine {
 
     let result = 'skipped';
     if (name === 'perform_action') {
+      this.turnHasFunctionAction = true;
       const raw = rawArgs;
       const description = readString(args, 'description').trim();
       if (description.length >= 2 && description.length <= 40) {
@@ -636,6 +669,55 @@ export class S2SSessionEngine {
     }
   }
 
+  private maybeFallbackAction(output: unknown[] = []): void {
+    if (this.fallbackChecked) {
+      return;
+    }
+    this.fallbackChecked = true;
+    if (
+      this.turnHasFunctionAction ||
+      this.turnFallbackActionSent ||
+      this.actionMax <= 0 ||
+      this.actsFired >= this.actionMax
+    ) {
+      return;
+    }
+    const tagAction = this.spokenTagActions.find(
+      (item: string) => item.length >= 2,
+    );
+    const text = this.lastReplyText || this.extractResponseText(output);
+    const action = tagAction ?? extractSpokenAction(text);
+    if (!action) {
+      return;
+    }
+    this.actsFired += 1;
+    this.turnFallbackActionSent = true;
+    this.actions += 1;
+    logger.info(`未收到 function call，语音动作兜底 → type=9：${action}`);
+    this.pushAction(`语音兜底 · ${action}`);
+    this.queueAction(action);
+  }
+
+  private extractResponseText(output: unknown[]): string {
+    const parts: string[] = [];
+    output.forEach((item: unknown) => {
+      if (!isRecord(item)) {
+        return;
+      }
+      const content = Array.isArray(item.content) ? item.content : [];
+      content.forEach((part: unknown) => {
+        if (!isRecord(part)) {
+          return;
+        }
+        const text = readString(part, 'transcript') || readString(part, 'text');
+        if (text) {
+          parts.push(text);
+        }
+      });
+    });
+    return parts.join(' ').trim();
+  }
+
   private queueAction(description: string): void {
     this.pendingActions.push(description);
     if (this.audioSeen) {
@@ -664,7 +746,7 @@ export class S2SSessionEngine {
       }
       try {
         this.vidu.sendAction(description);
-        logger.info(`function call → Vidu type=9：${description}`);
+        logger.info(`动作 → Vidu type=9：${description}`);
         this.pushAction(`type=9 已下发 · ${description}`);
       } catch (error) {
         logger.warn('动作下发失败', error);
