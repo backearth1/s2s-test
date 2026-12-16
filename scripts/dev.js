@@ -59,10 +59,23 @@ function timestamp() {
   );
 }
 
-/** Write to terminal + dev.std.log */
+// Cap pending async stdout writes so a stalled pty consumer can't grow memory unbounded.
+// Each pending fs.write retains ~1.5 KB (msg + libuv/V8 wrappers); 1000 ≈ ~1.5 MB ceiling.
+let _stdoutInFlight = 0;
+const STDOUT_MAX_INFLIGHT = 1000;
+
+/** Write to dev.std.log (sync, guaranteed) + mirror to terminal (async, non-blocking) */
 function writeOutput(msg) {
-  try { process.stdout.write(msg); } catch {}
+  // File first and synchronously — read-logs reads this file; it must never be gated
+  // by the terminal consumer.
   try { fs.writeSync(devStdLogFd, msg); } catch {}
+  // stdout mirror via async fs.write: if process.stdout is a pty/pipe whose consumer
+  // stalls, the block happens on the libuv threadpool, NOT the event loop — so the
+  // synchronous log-FILE writes above (and subsequent readline callbacks) keep running.
+  // Drop overflow when too many writes are already pending (best-effort mirror).
+  if (_stdoutInFlight >= STDOUT_MAX_INFLIGHT) { return; }
+  _stdoutInFlight++;
+  try { fs.write(1, msg, () => { _stdoutInFlight--; }); } catch { _stdoutInFlight--; }
 }
 
 /** Structured event log → terminal + dev.std.log + dev.log */
@@ -248,138 +261,20 @@ function cleanStaleDist() {
   }
 }
 
-// Exact SemVer, including prerelease and build metadata. Tags and ranges use the CLI.
-const SEMVER_NUMBER = '(?:0|[1-9][0-9]*)';
-const SEMVER_PRERELEASE = '(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)';
-const EXACT_PLUGIN_VERSION = new RegExp(
-  '^' +
-    SEMVER_NUMBER +
-    '\\.' +
-    SEMVER_NUMBER +
-    '\\.' +
-    SEMVER_NUMBER +
-    '(?:-' +
-    SEMVER_PRERELEASE +
-    '(?:\\.' +
-    SEMVER_PRERELEASE +
-    ')*)?' +
-    '(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$'
-);
-const PLUGIN_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i;
-
-function getActionPluginInitDecision() {
-  let manifest;
-  try {
-    manifest = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8')
-    );
-  } catch {
-    return {
-      skip: false,
-      reason: 'project_manifest_unreadable',
-      pluginCount: null,
-    };
-  }
-
-  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
-    return {
-      skip: false,
-      reason: 'invalid_project_manifest',
-      pluginCount: null,
-    };
-  }
-  const plugins = manifest.actionPlugins ?? {};
-  if (typeof plugins !== 'object' || Array.isArray(plugins)) {
-    return { skip: false, reason: 'invalid_plugin_config', pluginCount: null };
-  }
-
-  const entries = Object.entries(plugins);
-  const pluginCount = entries.length;
-  for (const [name, version] of entries) {
-    if (name.trim() !== name || !PLUGIN_NAME.test(name)) {
-      return { skip: false, reason: 'invalid_plugin_name', pluginCount };
-    }
-    if (
-      typeof version !== 'string' ||
-      version.trim() !== version ||
-      !EXACT_PLUGIN_VERSION.test(version)
-    ) {
-      return { skip: false, reason: 'non_exact_version', pluginCount };
-    }
-
-    // Follow the CLI's installation layout and require an exact version match.
-    const installedManifest = path.join(
-      PROJECT_ROOT,
-      'node_modules',
-      name,
-      'package.json'
-    );
-    let installedVersion;
-    try {
-      installedVersion = JSON.parse(
-        fs.readFileSync(installedManifest, 'utf8')
-      ).version;
-    } catch (error) {
-      const reason =
-        error.code === 'ENOENT'
-          ? 'plugin_missing'
-          : 'plugin_manifest_unreadable';
-      return { skip: false, reason, pluginCount };
-    }
-    if (installedVersion !== version) {
-      return { skip: false, reason: 'version_mismatch', pluginCount };
-    }
-  }
-
-  return {
-    skip: true,
-    reason: pluginCount === 0 ? 'no_plugins' : 'versions_match',
-    pluginCount,
-  };
-}
-
-function initActionPlugins() {
-  const startTime = Date.now();
-  const { skip, reason, pluginCount } = getActionPluginInitDecision();
-  let status = 'skipped';
-
-  if (!skip) {
-    writeOutput('\n🔌 Initializing action plugins...\n');
-    try {
-      execSync('fullstack-cli action-plugin init', {
-        cwd: PROJECT_ROOT,
-        stdio: 'inherit',
-      });
-      status = 'succeeded';
-      writeOutput('✅ Action plugins initialized\n\n');
-    } catch {
-      status = 'failed';
-      writeOutput(
-        '⚠️  Action plugin initialization failed, continuing anyway...\n\n'
-      );
-    }
-  }
-
-  logEvent(
-    status === 'failed' ? 'WARN' : 'INFO',
-    'action-plugin-init',
-    JSON.stringify({
-      mode: skip ? 'fast-skip' : 'cli',
-      reason,
-      plugin_count: pluginCount,
-      status,
-      duration_ms: Date.now() - startTime,
-    })
-  );
-}
-
 // ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
   logEvent('INFO', 'main', '========== Dev session started ==========');
 
   cleanStaleDist();
 
-  initActionPlugins();
+  // Initialize action plugins
+  writeOutput('\n🔌 Initializing action plugins...\n');
+  try {
+    execSync('fullstack-cli action-plugin init', { cwd: PROJECT_ROOT, stdio: 'inherit' });
+    writeOutput('✅ Action plugins initialized\n\n');
+  } catch {
+    writeOutput('⚠️  Action plugin initialization failed, continuing anyway...\n\n');
+  }
 
   // Start server and client
   const serverPromise = startProcess({
