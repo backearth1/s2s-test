@@ -177,12 +177,14 @@ export interface CloneS2SVoiceResponse {
 
 export interface S2SConfigView {
   viduApiKeySet: boolean;
+  viduApiKeyOwn: boolean;
   qwenSite: string;
   viduHost: string;
   viduModel: string;
   avatarId: string;
   avatarLabel: string;
   qwenApiKeySet: boolean;
+  qwenApiKeyOwn: boolean;
   qwenWorkspace: string;
   qwenRegion: string;
   qwenModel: string;

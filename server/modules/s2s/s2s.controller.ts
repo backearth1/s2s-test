@@ -64,9 +64,8 @@ export class S2sController {
   ) {}
 
   @Get('config')
-  async getConfig(): Promise<S2SConfigView> {
-    const row = await this.configService.getRow();
-    return this.configService.toView(row);
+  async getConfig(@Req() req: Request): Promise<S2SConfigView> {
+    return this.configService.getConfigView(req.userContext?.userId);
   }
 
   @Put('config')
@@ -79,8 +78,11 @@ export class S2sController {
   }
 
   @Post('config/test')
-  async testConfig(@Body() dto: S2STestDto): Promise<S2STestResult> {
-    const row = await this.configService.getRow();
+  async testConfig(
+    @Body() dto: S2STestDto,
+    @Req() req: Request,
+  ): Promise<S2STestResult> {
+    const row = await this.configService.getRow(req.userContext?.userId);
     if (dto.target === 'vidu') {
       return this.viduService.testConnection(row);
     }
@@ -88,8 +90,8 @@ export class S2sController {
   }
 
   @Get('avatars')
-  async listAvatars(): Promise<S2SAvatarListResponse> {
-    const row = await this.configService.getRow();
+  async listAvatars(@Req() req: Request): Promise<S2SAvatarListResponse> {
+    const row = await this.configService.getRow(req.userContext?.userId);
     return this.viduService.listAvatars(row);
   }
 
@@ -123,22 +125,26 @@ export class S2sController {
   }
 
   @Get('voices')
-  async listVoices(): Promise<S2SVoiceListResponse> {
-    const row = await this.configService.getRow();
+  async listVoices(@Req() req: Request): Promise<S2SVoiceListResponse> {
+    const row = await this.configService.getRow(req.userContext?.userId);
     return this.qwenService.listVoices(row);
   }
 
   @Post('voices/clone')
   async cloneVoice(
     @Body() dto: CloneS2SVoiceDto,
+    @Req() req: Request,
   ): Promise<CloneS2SVoiceResponse> {
-    const row = await this.configService.getRow();
+    const row = await this.configService.getRow(req.userContext?.userId);
     return this.qwenService.cloneVoice(row, dto);
   }
 
   @Post('voices/preview-sdp')
-  async previewSdp(@Body() dto: QwenSdpDto): Promise<QwenSdpResponse> {
-    const row = await this.configService.getRow();
+  async previewSdp(
+    @Body() dto: QwenSdpDto,
+    @Req() req: Request,
+  ): Promise<QwenSdpResponse> {
+    const row = await this.configService.getRow(req.userContext?.userId);
     const sdp = await this.qwenService.exchangeSdp(row, dto.sdp);
     return { sdp };
   }
@@ -148,7 +154,7 @@ export class S2sController {
     @Body() dto: CreateS2SSessionDto,
     @Req() req: Request,
   ): Promise<CreateS2SSessionResponse> {
-    const row = await this.configService.getRow();
+    const row = await this.configService.getRow(req.userContext?.userId);
     if (!row.viduApiKey) {
       throw new BadRequestException('未配置 Vidu API Key，请先在配置页填写');
     }
@@ -195,9 +201,10 @@ export class S2sController {
   async exchangeSdp(
     @Param('id') id: string,
     @Body() dto: QwenSdpDto,
+    @Req() req: Request,
   ): Promise<QwenSdpResponse> {
     await this.sessionService.ensureExists(id);
-    const row = await this.configService.getRow();
+    const row = await this.configService.getRow(req.userContext?.userId);
     const sdp = await this.qwenService.exchangeSdp(row, dto.sdp);
     return { sdp };
   }

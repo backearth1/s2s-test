@@ -1,4 +1,11 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { PG_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq } from 'drizzle-orm';
 
@@ -6,6 +13,22 @@ import { s2sConfig } from '@server/database/schema';
 import type { S2SConfigView, UpdateS2SConfigRequest } from '@shared/api.interface';
 
 const CONFIG_SCOPE = 'default';
+const USER_SCOPE_PREFIX = 'user:';
+const MAX_SCOPE_LENGTH = 32;
+
+function userConfigScope(userId: string): string {
+  const raw = `${USER_SCOPE_PREFIX}${userId.trim()}`;
+  if (raw.length <= MAX_SCOPE_LENGTH) {
+    return raw;
+  }
+  const digest = createHash('sha256').update(userId).digest('hex').slice(0, 24);
+  return `${USER_SCOPE_PREFIX}${digest}`;
+}
+
+interface UserKeyOwnership {
+  vidu: boolean;
+  qwen: boolean;
+}
 
 export type S2SConfigRow = typeof s2sConfig.$inferSelect;
 
@@ -36,17 +59,17 @@ export class S2sConfigService {
 
   constructor(@Inject(PG_DATABASE) private readonly db: PostgresJsDatabase) {}
 
-  private async findRow(): Promise<S2SConfigRow | null> {
+  private async findRowByScope(scope: string): Promise<S2SConfigRow | null> {
     const rows = await this.db
       .select()
       .from(s2sConfig)
-      .where(eq(s2sConfig.configScope, CONFIG_SCOPE))
+      .where(eq(s2sConfig.configScope, scope))
       .limit(1);
     return rows[0] ?? null;
   }
 
-  async getRow(): Promise<S2SConfigRow> {
-    const existing = await this.findRow();
+  private async getDefaultRow(): Promise<S2SConfigRow> {
+    const existing = await this.findRowByScope(CONFIG_SCOPE);
     if (existing) {
       return existing;
     }
@@ -58,7 +81,7 @@ export class S2sConfigService {
       return inserted[0];
     } catch (error) {
       if (extractPostgresErrorCode(error) === '23505') {
-        const raced = await this.findRow();
+        const raced = await this.findRowByScope(CONFIG_SCOPE);
         if (raced) {
           return raced;
         }
@@ -68,15 +91,80 @@ export class S2sConfigService {
     }
   }
 
-  toView(row: S2SConfigRow): S2SConfigView {
+  private async findUserRow(userId?: string): Promise<S2SConfigRow | null> {
+    if (!userId?.trim()) {
+      return null;
+    }
+    return this.findRowByScope(userConfigScope(userId));
+  }
+
+  private mergeRow(
+    base: S2SConfigRow,
+    override: S2SConfigRow | null,
+  ): S2SConfigRow {
+    if (!override) {
+      return base;
+    }
+    return {
+      ...base,
+      viduApiKey: override.viduApiKey ?? base.viduApiKey,
+      qwenApiKey: override.qwenApiKey ?? base.qwenApiKey,
+    };
+  }
+
+  async getRow(userId?: string): Promise<S2SConfigRow> {
+    const base = await this.getDefaultRow();
+    const override = await this.findUserRow(userId);
+    return this.mergeRow(base, override);
+  }
+
+  async getConfigView(userId?: string): Promise<S2SConfigView> {
+    const base = await this.getDefaultRow();
+    const override = await this.findUserRow(userId);
+    return this.toView(this.mergeRow(base, override), {
+      vidu: Boolean(override?.viduApiKey),
+      qwen: Boolean(override?.qwenApiKey),
+    });
+  }
+
+  private async ensureUserRow(userId: string): Promise<S2SConfigRow> {
+    const scope = userConfigScope(userId);
+    const existing = await this.findRowByScope(scope);
+    if (existing) {
+      return existing;
+    }
+    try {
+      const inserted = await this.db
+        .insert(s2sConfig)
+        .values({ configScope: scope })
+        .returning();
+      return inserted[0];
+    } catch (error) {
+      if (extractPostgresErrorCode(error) === '23505') {
+        const raced = await this.findRowByScope(scope);
+        if (raced) {
+          return raced;
+        }
+      }
+      this.logger.error('创建用户配置失败', String(error));
+      throw error;
+    }
+  }
+
+  toView(
+    row: S2SConfigRow,
+    own: UserKeyOwnership = { vidu: false, qwen: false },
+  ): S2SConfigView {
     return {
       viduApiKeySet: Boolean(row.viduApiKey),
+      viduApiKeyOwn: own.vidu,
       qwenSite: row.qwenSite,
       viduHost: row.viduHost,
       viduModel: row.viduModel,
       avatarId: row.avatarId ?? '',
       avatarLabel: row.avatarLabel ?? '',
       qwenApiKeySet: Boolean(row.qwenApiKey),
+      qwenApiKeyOwn: own.qwen,
       qwenWorkspace: row.qwenWorkspace ?? '',
       qwenRegion: row.qwenRegion,
       qwenModel: row.qwenModel,
@@ -97,83 +185,108 @@ export class S2sConfigService {
     };
   }
 
-  async update(dto: UpdateS2SConfigRequest, userId?: string): Promise<S2SConfigView> {
-    const current = await this.getRow();
-    const patch: Partial<typeof s2sConfig.$inferInsert> = {};
+  async update(
+    dto: UpdateS2SConfigRequest,
+    userId?: string,
+  ): Promise<S2SConfigView> {
+    const base = await this.getDefaultRow();
+    let override = await this.findUserRow(userId);
+    const basePatch: Partial<typeof s2sConfig.$inferInsert> = {};
+    const keyPatch: Partial<
+      Pick<typeof s2sConfig.$inferInsert, 'viduApiKey' | 'qwenApiKey'>
+    > = {};
 
     if (dto.viduApiKey !== undefined && dto.viduApiKey.trim() !== '') {
-      patch.viduApiKey = dto.viduApiKey.trim();
+      keyPatch.viduApiKey = dto.viduApiKey.trim();
     }
     if (dto.clearViduApiKey) {
-      patch.viduApiKey = null;
-    }
-    if (dto.viduHost !== undefined && dto.viduHost.trim() !== '') {
-      patch.viduHost = normalizeHost(dto.viduHost);
-    }
-    if (dto.viduModel !== undefined && dto.viduModel.trim() !== '') {
-      patch.viduModel = dto.viduModel.trim();
-    }
-    if (dto.avatarId !== undefined) {
-      patch.avatarId = dto.avatarId.trim() || null;
-    }
-    if (dto.avatarLabel !== undefined) {
-      patch.avatarLabel = dto.avatarLabel.trim() || null;
+      keyPatch.viduApiKey = null;
     }
     if (dto.qwenApiKey !== undefined && dto.qwenApiKey.trim() !== '') {
-      patch.qwenApiKey = dto.qwenApiKey.trim();
+      keyPatch.qwenApiKey = dto.qwenApiKey.trim();
     }
     if (dto.clearQwenApiKey) {
-      patch.qwenApiKey = null;
+      keyPatch.qwenApiKey = null;
+    }
+    if (dto.viduHost !== undefined && dto.viduHost.trim() !== '') {
+      basePatch.viduHost = normalizeHost(dto.viduHost);
+    }
+    if (dto.viduModel !== undefined && dto.viduModel.trim() !== '') {
+      basePatch.viduModel = dto.viduModel.trim();
+    }
+    if (dto.avatarId !== undefined) {
+      basePatch.avatarId = dto.avatarId.trim() || null;
+    }
+    if (dto.avatarLabel !== undefined) {
+      basePatch.avatarLabel = dto.avatarLabel.trim() || null;
     }
     if (dto.qwenSite !== undefined) {
-      patch.qwenSite = dto.qwenSite;
+      basePatch.qwenSite = dto.qwenSite;
     }
     if (dto.qwenWorkspace !== undefined) {
-      patch.qwenWorkspace = dto.qwenWorkspace.trim() || null;
+      basePatch.qwenWorkspace = dto.qwenWorkspace.trim() || null;
     }
     if (dto.qwenRegion !== undefined) {
-      patch.qwenRegion = dto.qwenRegion;
+      basePatch.qwenRegion = dto.qwenRegion;
     }
     if (dto.qwenModel !== undefined && dto.qwenModel.trim() !== '') {
-      patch.qwenModel = dto.qwenModel.trim();
+      basePatch.qwenModel = dto.qwenModel.trim();
     }
     if (dto.qwenVoice !== undefined && dto.qwenVoice.trim() !== '') {
-      patch.qwenVoice = dto.qwenVoice.trim();
+      basePatch.qwenVoice = dto.qwenVoice.trim();
     }
     if (dto.qwenTemperature !== undefined) {
-      patch.qwenTemperature = dto.qwenTemperature.toFixed(2);
+      basePatch.qwenTemperature = dto.qwenTemperature.toFixed(2);
     }
     if (dto.persona !== undefined) {
-      patch.persona = dto.persona.trim() || null;
+      basePatch.persona = dto.persona.trim() || null;
     }
     if (dto.actionEnabled !== undefined) {
-      patch.actionEnabled = dto.actionEnabled;
+      basePatch.actionEnabled = dto.actionEnabled;
     }
     if (dto.actionMaxPerReply !== undefined) {
-      patch.actionMaxPerReply = dto.actionMaxPerReply;
+      basePatch.actionMaxPerReply = dto.actionMaxPerReply;
     }
     if (dto.jitterMs !== undefined) {
-      patch.jitterMs = dto.jitterMs;
+      basePatch.jitterMs = dto.jitterMs;
     }
 
-    if (Object.keys(patch).length === 0) {
-      return this.toView(current);
+    let updatedBase = base;
+    if (Object.keys(keyPatch).length > 0) {
+      if (!userId?.trim()) {
+        throw new BadRequestException('缺少用户身份，无法保存个人 Key');
+      }
+      const userRow = await this.ensureUserRow(userId.trim());
+      const rows = await this.db
+        .update(s2sConfig)
+        .set({ ...keyPatch, updatedAt: new Date(), updatedBy: userId.trim() })
+        .where(eq(s2sConfig.id, userRow.id))
+        .returning();
+      if (rows.length === 0) {
+        throw new Error('个人 Key 更新未生效');
+      }
+      override = rows[0];
     }
 
-    patch.updatedAt = new Date();
-    if (userId) {
-      patch.updatedBy = userId;
+    if (Object.keys(basePatch).length > 0) {
+      basePatch.updatedAt = new Date();
+      if (userId) {
+        basePatch.updatedBy = userId;
+      }
+      const rows = await this.db
+        .update(s2sConfig)
+        .set(basePatch)
+        .where(eq(s2sConfig.id, base.id))
+        .returning();
+      if (rows.length === 0) {
+        throw new Error('配置更新未生效');
+      }
+      updatedBase = rows[0];
     }
 
-    const rows = await this.db
-      .update(s2sConfig)
-      .set(patch)
-      .where(eq(s2sConfig.id, current.id))
-      .returning();
-
-    if (rows.length === 0) {
-      throw new Error('配置更新未生效');
-    }
-    return this.toView(rows[0]);
+    return this.toView(this.mergeRow(updatedBase, override), {
+      vidu: Boolean(override?.viduApiKey),
+      qwen: Boolean(override?.qwenApiKey),
+    });
   }
 }

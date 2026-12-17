@@ -25,6 +25,8 @@ interface SectionProps {
   control: Control<SettingsFormValues>;
   viduKeyConfigured: boolean;
   qwenKeyConfigured: boolean;
+  viduKeyOwn?: boolean;
+  qwenKeyOwn?: boolean;
 }
 
 function SectionHeader({
@@ -50,6 +52,7 @@ function SectionHeader({
 export function ViduSettingsSection({
   control,
   viduKeyConfigured,
+  viduKeyOwn = false,
 }: SectionProps) {
   return (
     <section className="panel rounded-lg p-5">
@@ -69,12 +72,22 @@ export function ViduSettingsSection({
                 <Input
                   type="password"
                   autoComplete="off"
-                  placeholder={viduKeyConfigured ? '已保存，留空保持不变' : 'vda_…'}
+                  placeholder={
+                    viduKeyOwn
+                      ? '已保存自己的 Key，留空保持不变'
+                      : viduKeyConfigured
+                        ? '使用默认 Key，可填入自己的 Key'
+                        : 'vda_…'
+                  }
                   {...field}
                 />
               </FormControl>
               <FormDescription>
-                Vidu 控制台的 API Key，只保存在服务端。
+                {viduKeyOwn
+                  ? '当前使用你保存的 Key；可在右侧凭证状态中恢复默认 Key。'
+                  : viduKeyConfigured
+                    ? '当前使用默认 Key；填入后只覆盖你自己的 Key，不影响其他用户。'
+                    : 'Vidu 控制台的 API Key，只保存在服务端。'}
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -111,7 +124,11 @@ export function ViduSettingsSection({
   );
 }
 
-export function QwenSettingsSection({ control, qwenKeyConfigured }: SectionProps) {
+export function QwenSettingsSection({
+  control,
+  qwenKeyConfigured,
+  qwenKeyOwn = false,
+}: SectionProps) {
   const site = useWatch({ control, name: 'qwenSite' });
   return (
     <section className="panel rounded-lg p-5">
@@ -161,14 +178,24 @@ export function QwenSettingsSection({ control, qwenKeyConfigured }: SectionProps
                 <Input
                   type="password"
                   autoComplete="off"
-                  placeholder={qwenKeyConfigured ? '已保存，留空保持不变' : 'sk-…'}
+                  placeholder={
+                    qwenKeyOwn
+                      ? '已保存自己的 Key，留空保持不变'
+                      : qwenKeyConfigured
+                        ? '使用默认 Key，可填入自己的 Key'
+                        : 'sk-…'
+                  }
                   {...field}
                 />
               </FormControl>
               <FormDescription>
-                {site === 'qwencloud'
-                  ? 'QwenCloud 控制台创建的新加坡/国际站 Key，与地域保持一致。'
-                  : '阿里云百炼控制台创建，地域与业务空间需要和下方一致。'}
+                {qwenKeyOwn
+                  ? '当前使用你保存的 Key；可在右侧凭证状态中恢复默认 Key。'
+                  : qwenKeyConfigured
+                    ? '当前使用默认 Key；填入后只覆盖你自己的 Key，不影响其他用户。'
+                    : site === 'qwencloud'
+                      ? 'QwenCloud 控制台创建的新加坡/国际站 Key，与地域保持一致。'
+                      : '阿里云百炼控制台创建，地域与业务空间需要和下方一致。'}
               </FormDescription>
               <FormMessage />
             </FormItem>

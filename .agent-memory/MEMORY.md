@@ -4,6 +4,7 @@
 
 - 妙搭 NestJS 不支持服务端 WebSocket/SSE，实时 S2S 必须浏览器直连：服务端只做 HTTP（Vidu 会话创建、Qwen WebRTC SDP 代理、ARTC 凭证下发）。
 - 密钥只在服务端；Vidu 浏览器喂流用创建响应里的 `client_secret` 查询参数，Qwen 走 WebRTC（需要业务空间 ID，服务端 WS 传输在本平台不可用）。
+- Key 采用「默认 + 个人覆盖」：`s2s_config` 的 `config_scope='default'` 行是团队默认，用户自己的 Key 写同表 `config_scope='user:<userId/哈希>'` 行；`getRow(userId)` 合并时个人非空优先，`clear*ApiKey` 只清个人覆盖并回落默认。所有 S2S 路由都要把 `req.userContext.userId` 传进去。
 
 ## Vidu 组件版数字人接入
 
