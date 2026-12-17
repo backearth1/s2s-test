@@ -311,11 +311,18 @@ export interface QwenToolDefinition {
   function: QwenToolFunctionDefinition;
 }
 
+export interface QwenVideoConfig {
+  input?: {
+    representationCompact?: 'none' | 'normal';
+  };
+}
+
 export interface QwenRealtimeConfig {
   model: string;
   voice: string;
   instructions: string;
   tools: QwenToolDefinition[];
+  video?: QwenVideoConfig;
   turnDetection: {
     type: 'server_vad';
     threshold: number;

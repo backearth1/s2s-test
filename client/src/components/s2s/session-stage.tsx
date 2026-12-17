@@ -12,7 +12,7 @@ import {
   Send,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 
@@ -46,6 +46,7 @@ export function SessionStage({
   const [actionInput, setActionInput] = useState('');
   const [needsPlay, setNeedsPlay] = useState(false);
   const [cameraBusy, setCameraBusy] = useState(false);
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
   const hasVideoSize =
@@ -71,6 +72,20 @@ export function SessionStage({
     }
     videoRef.current?.play().catch(() => setNeedsPlay(true));
   }, [view.videoReady, videoRef]);
+
+  useEffect(() => {
+    const element = cameraVideoRef.current;
+    if (!element) {
+      return;
+    }
+    element.srcObject = view.cameraStream;
+    if (view.cameraStream) {
+      element.play().catch(() => undefined);
+    }
+    return () => {
+      element.srcObject = null;
+    };
+  }, [view.cameraStream]);
 
   const handleCamera = async (): Promise<void> => {
     if (cameraBusy) {
@@ -173,6 +188,22 @@ export function SessionStage({
           </div>
         ) : null}
 
+        {view.cameraStream ? (
+          <div className="absolute right-3 top-3 z-10 aspect-video w-28 overflow-hidden rounded-md border border-border bg-background/85 shadow-lg sm:w-40">
+            <video
+              ref={cameraVideoRef}
+              autoPlay
+              muted
+              playsInline
+              aria-label="摄像头预览"
+              className="h-full w-full object-cover [transform:scaleX(-1)]"
+            />
+            <div className="absolute inset-x-0 bottom-0 bg-background/75 px-2 py-1 text-[9px] text-muted-foreground">
+              摄像头输入
+            </div>
+          </div>
+        ) : null}
+
         {needsPlay ? (
           <button
             type="button"
@@ -233,7 +264,13 @@ export function SessionStage({
             onClick={() => void handleCamera()}
             disabled={!isLive || cameraBusy}
             aria-pressed={view.cameraOn}
-            title={!isLive ? '开始会话后可开启摄像头' : undefined}
+            title={
+              !isLive
+                ? '开始会话后可开启摄像头'
+                : view.cameraOn
+                  ? '关闭摄像头并停止向 Omni 发送视频'
+                  : '开启摄像头并向 Omni 发送视频'
+            }
           >
             {cameraBusy ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />

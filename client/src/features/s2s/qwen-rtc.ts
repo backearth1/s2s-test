@@ -43,6 +43,8 @@ export class QwenRtcClient {
   private placeholderTrack: MediaStreamTrack | null = null;
   private config: QwenRealtimeConfig | null = null;
   private updateSent = false;
+  private sessionUpdated = false;
+  private sessionWaiters: Array<() => void> = [];
   private closed = false;
 
   constructor(private readonly handlers: QwenRtcHandlers) {}
@@ -108,6 +110,12 @@ export class QwenRtcClient {
     if (!this.cameraSender || this.closed) {
       return false;
     }
+    if (track) {
+      await this.waitForSessionUpdated();
+    }
+    if (!this.cameraSender || this.closed) {
+      return false;
+    }
     await this.cameraSender.replaceTrack(track);
     return true;
   }
@@ -123,6 +131,8 @@ export class QwenRtcClient {
 
   close(): void {
     this.closed = true;
+    const waiters = this.sessionWaiters.splice(0);
+    waiters.forEach((resolve) => resolve());
     this.placeholderTrack?.stop();
     this.placeholderTrack = null;
     this.cameraSender = null;
@@ -168,6 +178,9 @@ export class QwenRtcClient {
       if (channel === this.eventChannel) {
         this.sendSessionUpdate();
       }
+      if (parsed.type === 'session.updated') {
+        this.markSessionUpdated();
+      }
       this.handlers.onEvent(parsed as QwenEvent);
     };
   }
@@ -205,6 +218,30 @@ export class QwenRtcClient {
       return this.eventChannel;
     }
     return this.channels.find((item) => item.readyState === 'open') ?? null;
+  }
+
+  private markSessionUpdated(): void {
+    this.sessionUpdated = true;
+    const waiters = this.sessionWaiters.splice(0);
+    waiters.forEach((resolve) => resolve());
+  }
+
+  private waitForSessionUpdated(timeoutMs = 3000): Promise<void> {
+    if (this.sessionUpdated || this.closed) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        this.sessionUpdated = true;
+        this.sessionWaiters = this.sessionWaiters.filter((item) => item !== finish);
+        resolve();
+      }, timeoutMs);
+      const finish = (): void => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      this.sessionWaiters.push(finish);
+    });
   }
 
   private waitForChannel(timeoutMs: number): Promise<void> {
@@ -251,6 +288,16 @@ export class QwenRtcClient {
           model: config.inputAudioTranscription.model,
         },
         temperature: config.temperature,
+        ...(config.video?.input?.representationCompact
+          ? {
+              video: {
+                input: {
+                  representation_compact:
+                    config.video.input.representationCompact,
+                },
+              },
+            }
+          : {}),
         ...(config.tools.length > 0 ? { tools: config.tools } : {}),
       },
     };

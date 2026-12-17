@@ -109,12 +109,16 @@ export class QwenService {
 
     sections.push(persona);
     sections.push(ACTION_SPEECH_BAN);
+    const supportsVideoCompaction = row.qwenModel.startsWith('qwen3.8');
 
     return {
       model: row.qwenModel,
       voice: (overrides.voice ?? row.qwenVoice ?? '').trim() || 'Tina',
       instructions: sections.join('\n\n'),
       tools,
+      ...(supportsVideoCompaction
+        ? { video: { input: { representationCompact: 'normal' } } }
+        : {}),
       turnDetection: {
         type: 'server_vad',
         threshold: 0.5,

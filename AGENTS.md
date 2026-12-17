@@ -9,7 +9,7 @@
 - 平台不支持服务端 WebSocket/SSE，因此实时链路全部在浏览器侧完成，服务端不转发音频帧。
 - 引擎：Qwen-Omni Realtime（WebRTC，主），默认 `qwen3.5-omni-flash-realtime`。站点可选 QwenCloud 国际站（`{region}.maas.qwencloudapi.com`，仅需 API Key）或阿里云百炼（`{workspace}.{region}.maas.aliyuncs.com`，需要业务空间 ID）。Doubao 全双工 / GPT Live 需要常驻 WS 桥接，当前环境仅展示能力说明，不可选。
 - 舞台按 ARTC 实际视频宽高自适应横竖屏：以视口高度预算限制最大高度并居中，竖屏不裁切、不撑满；形象封面用 contain 完整显示。
-- 摄像头：默认关闭，不申请权限；会话中打开后通过已协商的 WebRTC 视频轨作为 Qwen 视频输入，关闭时替换为空轨，不重建会话。
+- 摄像头：默认关闭，不申请权限；会话中打开后通过已协商的 WebRTC 视频轨作为 Qwen 视频输入，关闭时替换为空轨，不重建会话；本地画面以镜像小窗显示在舞台右上角。视频输入没有单独的开启布尔参数，WebRTC 靠视频轨传输；qwen3.8 额外在 `session.update` 传 `video.input.representation_compact='normal'`，摄像头轨在 `session.updated` 后挂载。
 - 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。FC 优先；模型未调用 FC 但用户文本明确要求动作时，按用户意图兜底下发 `type=9`（不读取模型口播），显示「意图兜底」；模型只口播动作时仍提示「口播动作已拦截」。本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（与回复音频对应，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，避免在数字人开口前被丢掉。
 - 凭证采用「默认 + 个人覆盖」：`s2s_config` 的 `config_scope='default'` 行保存团队默认 Key；用户保存自己的 Key 时写入同表 `config_scope='user:<用户ID或哈希>` 行，读取时个人覆盖优先、否则回落默认。非 Key 配置仍写默认行，所有 S2S 接口按 `req.userContext.userId` 取生效配置。

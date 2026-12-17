@@ -228,7 +228,7 @@ export class S2SSessionEngine {
       }
       this.stopCameraStream();
       this.cameraOn = false;
-      this.patch({ cameraOn: false });
+      this.patch({ cameraOn: false, cameraStream: null });
       logger.info('摄像头已关闭');
       return false;
     }
@@ -256,7 +256,7 @@ export class S2SSessionEngine {
       }
       this.cameraStream = stream;
       this.cameraOn = true;
-      this.patch({ cameraOn: true });
+      this.patch({ cameraOn: true, cameraStream: stream });
       logger.info('摄像头已开启');
       return true;
     } catch (error) {
@@ -1055,7 +1055,12 @@ export class S2SSessionEngine {
     }
     this.video.pause();
     this.lastActivityAt = 0;
-    this.patch({ videoReady: false, micLevel: 0, cameraOn: false });
+    this.patch({
+      videoReady: false,
+      micLevel: 0,
+      cameraOn: false,
+      cameraStream: null,
+    });
   }
 
   private duration(): number {

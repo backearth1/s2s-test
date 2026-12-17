@@ -47,6 +47,7 @@ export interface S2SSessionView {
   metrics: S2SMetrics;
   micOn: boolean;
   cameraOn: boolean;
+  cameraStream: MediaStream | null;
   micLevel: number;
   speaking: boolean;
   userSpeaking: boolean;
@@ -92,6 +93,7 @@ export const createInitialView = (): S2SSessionView => ({
   },
   micOn: true,
   cameraOn: false,
+  cameraStream: null,
   micLevel: 0,
   speaking: false,
   userSpeaking: false,
