@@ -1,11 +1,22 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { PG_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  FileService,
+  PG_DATABASE,
+  type PostgresJsDatabase,
+} from '@lark-apaas/fullstack-nestjs-core';
 import { desc, eq } from 'drizzle-orm';
 
 import { s2sPersona } from '@server/database/schema';
 import type {
   CreateS2SPersonaRequest,
   DeleteS2SPersonaResponse,
+  S2SOfflineVideoConfig,
   S2SPersona,
   S2SPersonaListResponse,
   UpdateS2SPersonaRequest,
@@ -15,7 +26,12 @@ export type S2SPersonaRow = typeof s2sPersona.$inferSelect;
 
 @Injectable()
 export class S2sPersonaService {
-  constructor(@Inject(PG_DATABASE) private readonly db: PostgresJsDatabase) {}
+  private readonly logger = new Logger(S2sPersonaService.name);
+
+  constructor(
+    @Inject(PG_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly fileService: FileService,
+  ) {}
 
   private toView(row: S2SPersonaRow): S2SPersona {
     return {
@@ -25,9 +41,46 @@ export class S2sPersonaService {
       avatarLabel: row.avatarLabel,
       voice: row.voice,
       persona: row.persona,
+      triggerCondition: row.triggerCondition ?? '',
+      offlineVideoBucketId: row.offlineVideoBucketId ?? null,
+      offlineVideoFilePath: row.offlineVideoFilePath ?? null,
+      offlineVideoName: row.offlineVideoName ?? null,
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : '',
     };
+  }
+
+  async findRow(id: string): Promise<S2SPersonaRow | null> {
+    const rows = await this.db
+      .select()
+      .from(s2sPersona)
+      .where(eq(s2sPersona.id, id))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  async resolveOfflineVideo(
+    row: S2SPersonaRow,
+  ): Promise<S2SOfflineVideoConfig | null> {
+    const triggerCondition = (row.triggerCondition ?? '').trim();
+    const bucketId = row.offlineVideoBucketId?.trim() ?? '';
+    const filePath = row.offlineVideoFilePath?.trim() ?? '';
+    if (!triggerCondition || !bucketId || !filePath) {
+      return null;
+    }
+    try {
+      const videoUrl = await this.fileService
+        .from(bucketId)
+        .createSignedUrl(filePath, 21600);
+      if (!/^https?:\/\//iu.test(videoUrl)) {
+        throw new Error('签名 URL 不是 HTTP(S) 地址');
+      }
+      return { triggerCondition, videoUrl };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error('离线视频签名失败', message);
+      throw new BadGatewayException('离线视频读取失败，请在人设库重新上传视频');
+    }
   }
 
   async list(): Promise<S2SPersonaListResponse> {
@@ -50,6 +103,10 @@ export class S2sPersonaService {
         avatarLabel: dto.avatarLabel.trim(),
         voice: dto.voice.trim(),
         persona: dto.persona.trim(),
+        triggerCondition: dto.triggerCondition?.trim() ?? '',
+        offlineVideoBucketId: dto.offlineVideoBucketId?.trim() || null,
+        offlineVideoFilePath: dto.offlineVideoFilePath?.trim() || null,
+        offlineVideoName: dto.offlineVideoName?.trim() || null,
         ...(userId ? { createdBy: userId, updatedBy: userId } : {}),
       })
       .returning();
@@ -78,6 +135,24 @@ export class S2sPersonaService {
     }
     if (dto.persona !== undefined) {
       patch.persona = dto.persona.trim();
+    }
+    if (dto.triggerCondition !== undefined) {
+      patch.triggerCondition = dto.triggerCondition.trim();
+    }
+    if (dto.clearOfflineVideo) {
+      patch.offlineVideoBucketId = null;
+      patch.offlineVideoFilePath = null;
+      patch.offlineVideoName = null;
+    } else {
+      if (dto.offlineVideoBucketId !== undefined) {
+        patch.offlineVideoBucketId = dto.offlineVideoBucketId.trim() || null;
+      }
+      if (dto.offlineVideoFilePath !== undefined) {
+        patch.offlineVideoFilePath = dto.offlineVideoFilePath.trim() || null;
+      }
+      if (dto.offlineVideoName !== undefined) {
+        patch.offlineVideoName = dto.offlineVideoName.trim() || null;
+      }
     }
     if (userId) {
       patch.updatedBy = userId;

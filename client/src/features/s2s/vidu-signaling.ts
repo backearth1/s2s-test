@@ -9,6 +9,7 @@ const TYPE_ACTION = 9;
 const TYPE_OUTPUT_TEXT = 10;
 const TYPE_PROMPT_OPERATION = 11;
 const TYPE_PROMPT_OPERATION_ACK = 12;
+const TYPE_SWITCH_AVATAR = 16;
 const TYPE_ERROR = 103;
 const TYPE_INSTRUCTION_RESULT = 104;
 const PROMPT_OPERATION_TIMEOUT_MS = 30_000;
@@ -33,6 +34,18 @@ export interface ViduPromptOperation {
   images?: ViduPromptOperationImage[];
 }
 
+export interface ViduSwitchAvatarOperation {
+  avatarId?: string;
+  imageUri?: string;
+  switchVideos: string[];
+  switchOnReady?: boolean;
+}
+
+export type ViduSwitchAvatarEvent =
+  | { stage: 'progress'; status: 'preparing' | 'running' }
+  | { stage: 'finished' }
+  | { stage: 'failed'; message: string };
+
 interface PendingPromptOperation {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -42,6 +55,7 @@ interface PendingPromptOperation {
 export interface ViduSignalingHandlers {
   onClosed?: (detail: string) => void;
   onWarning?: (message: string) => void;
+  onSwitchAvatar?: (event: ViduSwitchAvatarEvent) => void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -166,6 +180,22 @@ export class ViduSignaling {
 
   sendInterrupt(): void {
     this.send(TYPE_INTERRUPT, {});
+  }
+
+  sendSwitchAvatar(operation: ViduSwitchAvatarOperation): number {
+    const payload: Record<string, unknown> = {
+      switch_videos: operation.switchVideos,
+    };
+    if (operation.avatarId) {
+      payload.avatar_id = operation.avatarId;
+    }
+    if (operation.imageUri) {
+      payload.image_uri = operation.imageUri;
+    }
+    if (operation.switchOnReady !== undefined) {
+      payload.switch_on_ready = operation.switchOnReady;
+    }
+    return this.send(TYPE_SWITCH_AVATAR, { switch_avatar: payload });
   }
 
   sendPromptOperation(operation: ViduPromptOperation): Promise<void> {
@@ -293,6 +323,27 @@ export class ViduSignaling {
       }
       const msg = isRecord(payload.msg) ? payload.msg : {};
       const source = typeof msg.source === 'string' ? msg.source : '';
+      if (source === 'switch_avatar') {
+        const status = typeof msg.status === 'string' ? msg.status : '';
+        if (status === 'preparing' || status === 'running') {
+          this.handlers.onSwitchAvatar?.({ stage: 'progress', status });
+          return;
+        }
+        if (status && status !== 'finished') {
+          return;
+        }
+        if (msg.success === true) {
+          this.handlers.onSwitchAvatar?.({ stage: 'finished' });
+        } else {
+          const code = typeof msg.code === 'string' ? msg.code : '';
+          const message = typeof msg.message === 'string' ? msg.message : '';
+          this.handlers.onSwitchAvatar?.({
+            stage: 'failed',
+            message: message || code || '离线视频播放失败',
+          });
+        }
+        return;
+      }
       if (source !== 'prompt_operation') {
         return;
       }
@@ -320,6 +371,11 @@ export class ViduSignaling {
       const error = isRecord(payload.error) ? payload.error : {};
       const message =
         typeof error.message === 'string' ? error.message : '未知错误';
+      const source = typeof error.source === 'string' ? error.source : '';
+      if (source === 'switch_avatar') {
+        this.handlers.onSwitchAvatar?.({ stage: 'failed', message });
+        return;
+      }
       this.handlers.onWarning?.(`Vidu 操作失败：${message}`);
     }
   }

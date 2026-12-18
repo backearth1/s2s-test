@@ -70,6 +70,7 @@ export interface S2SSessionView {
 
 export interface S2SStartInput {
   engine: 'qwen';
+  personaId?: string;
   avatarId: string;
   avatarLabel: string;
   voice: string;

@@ -183,6 +183,30 @@ export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @MinLength(1)
   @MaxLength(12000)
   persona!: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(1000)
+  triggerCondition?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(200)
+  offlineVideoBucketId?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(1000)
+  offlineVideoFilePath?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(255)
+  offlineVideoName?: string;
 }
 
 export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
@@ -219,6 +243,34 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
   @MinLength(1)
   @MaxLength(12000)
   persona?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(1000)
+  triggerCondition?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(200)
+  offlineVideoBucketId?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(1000)
+  offlineVideoFilePath?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(255)
+  offlineVideoName?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  clearOfflineVideo?: boolean;
 }
 
 export class S2STestDto implements S2STestRequest {
@@ -230,6 +282,12 @@ export class CreateS2SSessionDto implements CreateS2SSessionRequest {
   @Transform(trimOptionalString)
   @IsIn(S2S_AVAILABLE_ENGINES)
   engine!: 'qwen';
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(160)
+  personaId?: string;
 
   @IsOptional()
   @Transform(trimOptionalString)

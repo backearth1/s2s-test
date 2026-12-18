@@ -12,6 +12,7 @@ export const personaSchema = z.object({
     .trim()
     .min(1, '请输入人设文本')
     .max(12000, '最多 12000 个字符'),
+  triggerCondition: z.string().trim().max(1000, '最多 1000 个字符'),
 });
 
 export type PersonaFormValues = z.infer<typeof personaSchema>;
@@ -22,6 +23,7 @@ export const emptyPersonaForm: PersonaFormValues = {
   avatarLabel: '',
   voice: 'Tina',
   persona: '',
+  triggerCondition: '',
 };
 
 export function toPersonaFormValues(
@@ -36,5 +38,6 @@ export function toPersonaFormValues(
     avatarLabel: persona.avatarLabel,
     voice: persona.voice,
     persona: persona.persona,
+    triggerCondition: persona.triggerCondition,
   };
 }

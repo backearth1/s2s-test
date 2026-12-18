@@ -12,6 +12,7 @@ import {
   type CloneS2SVoiceResponse,
   type QwenRealtimeConfig,
   type QwenToolDefinition,
+  type S2SOfflineVideoConfig,
   type S2STestResult,
   type S2SVoice,
   type S2SVoiceListResponse,
@@ -30,6 +31,9 @@ const ACTION_SPEECH_BAN =
 
 const actionRule = (maxPerReply: number): string =>
   `【动作】你在镜头前有真实的半身形象。每次回复都要评估是否配合一个可见的上半身动作；只要回复内容适合问候、告别、感谢、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌、竖大拇指等，就必须调用 perform_action，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致（中文回复用中文，英文回复用英文）。不要只在用户明确要求动作时才调用，也不要使用与回复无关的随机动作。每轮最多 ${maxPerReply} 次；动作只能通过 perform_action 下发，严禁在文字或语音里用括号、星号描述动作。用户明确提出“脱衣服”“靠近”“亲我”“抱一下”“挥手”等动作请求时，禁止先口头答应或描述，本轮必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。`;
+
+const offlineVideoRule = (triggerCondition: string): string =>
+  `【离线视频】当用户的问题满足以下触发条件时，必须调用 play_offline_video：${triggerCondition}。调用后系统会把直播画面切换为离线视频播放；不要再用 perform_action 模拟同一个动作，也不要只靠语音描述动作。工具返回后，用一句简短口语回应用户即可。`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -77,7 +81,11 @@ export class QwenService {
 
   buildRealtimeConfig(
     row: S2SConfigRow,
-    overrides: { voice?: string; persona?: string } = {},
+    overrides: {
+      voice?: string;
+      persona?: string;
+      offlineVideo?: S2SOfflineVideoConfig | null;
+    } = {},
   ): QwenRealtimeConfig {
     const persona = (overrides.persona ?? row.persona ?? '').trim() || DEFAULT_PERSONA;
     const maxPerReply = row.actionMaxPerReply;
@@ -102,6 +110,23 @@ export class QwenService {
               },
             },
             required: ['description'],
+          },
+        },
+      });
+    }
+
+    if (overrides.offlineVideo) {
+      const { triggerCondition } = overrides.offlineVideo;
+      sections.push(offlineVideoRule(triggerCondition));
+      tools.push({
+        type: 'function',
+        function: {
+          name: 'play_offline_video',
+          description:
+            `当用户的问题满足以下触发条件时调用，立即将数字人直播画面切换为该人设配置的离线视频播放：${triggerCondition}。触发后不要再用 perform_action 描述同一个动作。`,
+          parameters: {
+            type: 'object',
+            properties: {},
           },
         },
       });

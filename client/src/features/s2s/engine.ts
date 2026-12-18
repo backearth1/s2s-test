@@ -1,6 +1,10 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
-import type { CreateS2SSessionResponse, QwenRealtimeConfig } from '@shared/api.interface';
+import type {
+  CreateS2SSessionResponse,
+  QwenRealtimeConfig,
+  S2SOfflineVideoConfig,
+} from '@shared/api.interface';
 
 import { s2sApi } from '@client/src/api/s2s';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
@@ -42,6 +46,8 @@ const IDLE_TIMEOUT_MS = 60_000;
 export class S2SSessionEngine {
   private view: S2SSessionView = createInitialView();
   private sessionId = '';
+  private avatarId = '';
+  private offlineVideo: S2SOfflineVideoConfig | null = null;
   private live = false;
   private starting = false;
   private failing = false;
@@ -75,6 +81,7 @@ export class S2SSessionEngine {
   private actsFired = 0;
   private actionMax = 2;
   private turnHasFunctionAction = false;
+  private turnHasOfflineVideo = false;
   private turnIntentFallbackSent = false;
   private pendingIntentAction: string | null = null;
   private spokenTagActions: string[] = [];
@@ -119,12 +126,14 @@ export class S2SSessionEngine {
 
       const response = await s2sApi.createSession({
         engine: input.engine,
+        personaId: input.personaId,
         avatarId: input.avatarId,
         avatarLabel: input.avatarLabel,
         voice: input.voice,
         persona: input.persona,
       });
       this.sessionId = response.sessionId;
+      this.offlineVideo = response.offlineVideo ?? null;
       this.patch({ sessionId: response.sessionId, liveId: response.liveId });
       this.setLink('vidu', 'ok', `live ${response.liveId.slice(0, 10)}…`);
 
@@ -139,6 +148,11 @@ export class S2SSessionEngine {
       this.startTimers();
       this.patch({ phase: 'live' });
       this.pushSystem('会话已开始，直接说话即可。');
+      if (this.offlineVideo) {
+        this.pushSystem(
+          `离线视频已启用 · 触发条件：${this.offlineVideo.triggerCondition}`,
+        );
+      }
       if (this.initialReferences.length > 0) {
         const initial = this.initialReferences;
         this.initialReferences = [];
@@ -309,6 +323,7 @@ export class S2SSessionEngine {
       return false;
     }
     this.turnHasFunctionAction = false;
+    this.turnHasOfflineVideo = false;
     this.turnIntentFallbackSent = false;
     this.pendingIntentAction = detectActionIntent(value);
     this.spokenTagActions = [];
@@ -328,6 +343,8 @@ export class S2SSessionEngine {
 
   private reset(input: S2SStartInput): void {
     this.view = createInitialView();
+    this.avatarId = input.avatarId;
+    this.offlineVideo = null;
     this.view.avatarLabel = input.avatarLabel;
     this.view.voice = input.voice;
     this.actionMax = Math.max(0, input.actionMaxPerReply);
@@ -339,6 +356,7 @@ export class S2SSessionEngine {
     this.upstreamSec = 0;
     this.actsFired = 0;
     this.turnHasFunctionAction = false;
+    this.turnHasOfflineVideo = false;
     this.turnIntentFallbackSent = false;
     this.pendingIntentAction = null;
     this.spokenTagActions = [];
@@ -426,6 +444,13 @@ export class S2SSessionEngine {
           }
         },
         onWarning: (message) => this.pushSystem(message),
+        onSwitchAvatar: (event) => {
+          if (event.stage === 'failed') {
+            this.pushSystem(`离线视频播放失败 · ${event.message}`);
+          } else if (event.stage === 'finished') {
+            this.pushSystem('离线视频播放完成');
+          }
+        },
       },
     );
     this.vidu = vidu;
@@ -579,6 +604,7 @@ export class S2SSessionEngine {
       this.outputBuffer = '';
       this.clearActionTimer();
       this.turnHasFunctionAction = false;
+      this.turnHasOfflineVideo = false;
       this.turnIntentFallbackSent = false;
       this.pendingIntentAction = null;
       this.spokenTagActions = [];
@@ -627,6 +653,7 @@ export class S2SSessionEngine {
       this.markActivity();
       this.actsFired = 0;
       this.audioSeen = false;
+      this.turnHasOfflineVideo = false;
       this.turnIntentFallbackSent = false;
       this.spokenTagActions = [];
       this.lastReplyText = '';
@@ -749,21 +776,53 @@ export class S2SSessionEngine {
     if (name === 'perform_action') {
       this.turnHasFunctionAction = true;
       this.pendingIntentAction = null;
-      const raw = rawArgs;
-      const description = readString(args, 'description').trim();
-      if (description.length >= 2 && description.length <= 40) {
-        if (this.actsFired < this.actionMax) {
-          this.actsFired += 1;
-          this.actions += 1;
-          this.pushAction(`来自 FC · ${description}`);
-          this.queueAction(description);
-          result = 'done';
-        } else {
-          result = '本轮动作已达上限，未执行';
-        }
+      if (this.turnHasOfflineVideo) {
+        result = '本轮已下发离线视频，跳过动作';
       } else {
-        this.pushSystem(`函数调用参数无效 · ${raw.slice(0, 80)}`);
-        result = '动作描述无效';
+        const raw = rawArgs;
+        const description = readString(args, 'description').trim();
+        if (description.length >= 2 && description.length <= 40) {
+          if (this.actsFired < this.actionMax) {
+            this.actsFired += 1;
+            this.actions += 1;
+            this.pushAction(`来自 FC · ${description}`);
+            this.queueAction(description);
+            result = 'done';
+          } else {
+            result = '本轮动作已达上限，未执行';
+          }
+        } else {
+          this.pushSystem(`函数调用参数无效 · ${raw.slice(0, 80)}`);
+          result = '动作描述无效';
+        }
+      }
+    } else if (name === 'play_offline_video') {
+      this.turnHasFunctionAction = true;
+      this.turnHasOfflineVideo = true;
+      this.pendingIntentAction = null;
+      this.pendingActions = [];
+      this.clearActionTimer();
+      if (!this.offlineVideo) {
+        result = '当前人设未配置离线视频';
+      } else if (!this.vidu) {
+        result = 'Vidu 信令未连接，无法下发离线视频';
+      } else {
+        try {
+          this.vidu.sendSwitchAvatar({
+            avatarId: this.avatarId,
+            switchVideos: [this.offlineVideo.videoUrl],
+          });
+          this.markActivity();
+          logger.info('离线视频下发 → Vidu type=16');
+          this.pushAction(
+            `离线视频已下发 · ${this.offlineVideo.triggerCondition}`,
+          );
+          result = 'done';
+        } catch (error) {
+          logger.warn('离线视频下发失败', error);
+          this.pushSystem('离线视频下发失败 · Vidu 信令异常');
+          result = '离线视频下发失败';
+        }
       }
     } else if (name) {
       this.pushSystem(`未知工具调用 · ${name}`);

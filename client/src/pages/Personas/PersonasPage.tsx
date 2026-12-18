@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   BookUser,
+  FileVideo,
   ImageOff,
   Pencil,
   Plus,
@@ -101,6 +102,24 @@ function PersonaCard({
         {persona.persona}
       </p>
 
+      {persona.offlineVideoName || persona.triggerCondition ? (
+        <div className="mt-2 space-y-1">
+          {persona.offlineVideoName ? (
+            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <FileVideo className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                离线视频 · {persona.offlineVideoName}
+              </span>
+            </div>
+          ) : null}
+          {persona.triggerCondition ? (
+            <p className="line-clamp-2 text-[11px] text-muted-foreground">
+              触发条件：{persona.triggerCondition}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="mt-3 flex items-center justify-end gap-1 border-t border-border/70 pt-3">
         <Button variant="ghost" size="sm" onClick={onEdit}>
           <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
@@ -199,7 +218,7 @@ const PersonasPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[720px] text-[13px] text-muted-foreground">
-            每条人设保存形象、人设文本和音色。体验台选择人设后，本场只覆盖这三项，模型、动作、温度等其余参数继续使用全局配置。
+            每条人设保存形象、人设文本、音色，以及可选的离线视频触发条件与视频。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
           </p>
         </div>
         <div className="flex items-center gap-2">

@@ -97,6 +97,7 @@ const ConsolePage = () => {
     try {
       await start({
         engine: 'qwen',
+        personaId: selectedPersona?.id,
         avatarId,
         avatarLabel:
           selectedPersona?.avatarLabel || config.avatarLabel || avatarId,

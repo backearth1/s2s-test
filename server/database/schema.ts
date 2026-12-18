@@ -168,6 +168,10 @@ export const s2sPersona = pgTable("s2s_persona", {
   avatarLabel: varchar("avatar_label", { length: 120 }).notNull(),
   voice: varchar("voice", { length: 64 }).notNull().default('Tina'),
   persona: text("persona").notNull(),
+  triggerCondition: text("trigger_condition").notNull(),
+  offlineVideoBucketId: varchar("offline_video_bucket_id", { length: 200 }),
+  offlineVideoFilePath: text("offline_video_file_path"),
+  offlineVideoName: varchar("offline_video_name", { length: 255 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

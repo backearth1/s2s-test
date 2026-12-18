@@ -23,6 +23,7 @@ import type {
   QwenSdpResponse,
   S2SAvatarListResponse,
   S2SConfigView,
+  S2SOfflineVideoConfig,
   S2SPersona,
   S2SPersonaListResponse,
   S2SSessionDetail,
@@ -173,9 +174,19 @@ export class S2sController {
       (avatarId === row.avatarId ? (row.avatarLabel ?? '') : '') ||
       avatarId;
 
+    let offlineVideo: S2SOfflineVideoConfig | null = null;
+    const personaId = dto.personaId?.trim();
+    if (personaId) {
+      const persona = await this.personaService.findRow(personaId);
+      if (persona) {
+        offlineVideo = await this.personaService.resolveOfflineVideo(persona);
+      }
+    }
+
     const qwen = this.qwenService.buildRealtimeConfig(row, {
       voice,
       persona: dto.persona,
+      offlineVideo,
     });
 
     const vidu = await this.viduService.createComponent(row, avatarId);
@@ -194,6 +205,7 @@ export class S2sController {
       liveId: vidu.liveId,
       vidu,
       qwen,
+      offlineVideo,
     };
   }
 
