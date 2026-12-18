@@ -1,4 +1,3 @@
-import dayjs from 'dayjs';
 import {
   AlertCircle,
   Loader2,
@@ -19,7 +18,6 @@ import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
-import { formatDuration } from '@client/src/features/s2s/format';
 
 const ConsolePage = () => {
   const navigate = useNavigate();
@@ -214,18 +212,8 @@ const ConsolePage = () => {
             view={view}
             config={config}
             avatarId={config.avatarId}
-            avatarsError={false}
           />
         </aside>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-        <span className="tnum">
-          {view.phase === 'ended' && view.metrics.durationSec > 0
-            ? `上次会话 ${formatDuration(view.metrics.durationSec)} · ${dayjs().format('HH:mm')}`
-            : ''}
-        </span>
-        <span>实时链路：浏览器 ↔ Qwen ↔ Vidu ↔ ARTC</span>
       </div>
     </div>
   );

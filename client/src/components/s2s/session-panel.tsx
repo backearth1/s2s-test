@@ -21,7 +21,6 @@ interface SessionPanelProps {
   view: S2SSessionView;
   config: S2SConfigView;
   avatarId: string;
-  avatarsError: boolean;
 }
 
 function linkTone(link: S2SLink): {
@@ -52,36 +51,16 @@ export function SessionPanel({
   view,
   config,
   avatarId,
-  avatarsError,
 }: SessionPanelProps) {
   const [tab, setTab] = useState<'transcript' | 'links'>('transcript');
   const ready = config.ready.vidu && config.ready.qwen && Boolean(avatarId);
 
   if (view.phase === 'idle') {
     const items = [
-      {
-        label: 'Vidu API Key',
-        hint: '创建数字人会话并获取 ARTC 拉流凭证',
-        ok: config.ready.vidu,
-      },
-      {
-        label: 'Qwen-Omni 凭证',
-        hint:
-          config.qwenSite === 'qwencloud'
-            ? 'QwenCloud API Key，无需业务空间'
-            : 'DashScope API Key 与业务空间 ID',
-        ok: config.ready.qwen,
-      },
-      {
-        label: '数字人形象',
-        hint: avatarsError ? '形象库读取失败，请检查 Vidu 凭证' : '在人设库为人设选择形象',
-        ok: Boolean(avatarId),
-      },
-      {
-        label: '麦克风',
-        hint: '开始会话时浏览器会请求授权',
-        ok: view.links.mic.status === 'ok',
-      },
+      { label: 'Vidu API Key', ok: config.ready.vidu },
+      { label: 'Qwen-Omni 凭证', ok: config.ready.qwen },
+      { label: '数字人形象', ok: Boolean(avatarId) },
+      { label: '麦克风', ok: view.links.mic.status === 'ok' },
     ];
     return (
       <>
@@ -114,12 +93,7 @@ export function SessionPanel({
                   aria-hidden="true"
                 />
               )}
-              <div className="min-w-0">
-                <div className="text-[13px]">{item.label}</div>
-                <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                  {item.hint}
-                </div>
-              </div>
+              <div className="min-w-0 text-[13px]">{item.label}</div>
             </li>
           ))}
         </ul>
@@ -130,9 +104,6 @@ export function SessionPanel({
               配置凭证与音色
             </Link>
           </Button>
-          <p className="text-center text-[11px] text-muted-foreground">
-            密钥只保存在服务端，不会下发到浏览器
-          </p>
         </div>
       </>
     );
@@ -169,10 +140,7 @@ export function SessionPanel({
       </div>
 
       {tab === 'transcript' ? (
-        <TranscriptList
-          messages={view.messages}
-          emptyHint="会话已接通。对着麦克风说话，字幕会实时出现在这里。"
-        />
+        <TranscriptList messages={view.messages} emptyHint="" />
       ) : (
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div className="space-y-1">

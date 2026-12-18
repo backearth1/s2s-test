@@ -49,6 +49,14 @@ export function SessionStage({
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
+  const stageLabel =
+    view.phase === 'starting'
+      ? '正在接通实时链路'
+      : isLive
+        ? '数字人画面接入中'
+        : view.phase === 'error'
+          ? '本次会话启动失败'
+          : '';
   const hasVideoSize =
     view.metrics.videoWidth > 0 && view.metrics.videoHeight > 0;
   const ratio = hasVideoSize
@@ -147,25 +155,18 @@ export function SessionStage({
                 <AudioLines className="h-7 w-7 text-primary" aria-hidden="true" />
               )}
             </div>
-            <div>
-              <div className="text-[15px] font-medium">
-                {view.phase === 'starting'
-                  ? '正在接通实时链路'
-                  : isLive
-                    ? '数字人画面接入中'
-                    : view.phase === 'error'
-                      ? '本次会话启动失败'
-                      : view.phase === 'ended'
-                        ? '会话已结束'
-                        : '会话未开始'}
+            {stageLabel || (view.phase === 'error' && view.error) ? (
+              <div>
+                {stageLabel ? (
+                  <div className="text-[15px] font-medium">{stageLabel}</div>
+                ) : null}
+                {view.phase === 'error' && view.error ? (
+                  <p className="mt-1 max-w-[420px] text-[12px] leading-relaxed text-muted-foreground">
+                    {view.error}
+                  </p>
+                ) : null}
               </div>
-              <p className="mt-1 max-w-[420px] text-[12px] leading-relaxed text-muted-foreground">
-                {view.error ||
-                  (view.phase === 'idle'
-                    ? '配置凭证与数字人形象后，点击开始会话即可听到她说话并看到口型同步的画面。'
-                    : '正在等待 Vidu 渲染画面，通常需要几秒。')}
-              </p>
-            </div>
+            ) : null}
             {view.phase === 'error' ? (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button variant="outline" size="sm" asChild>
@@ -198,9 +199,6 @@ export function SessionStage({
               aria-label="摄像头预览"
               className="h-full w-full object-cover [transform:scaleX(-1)]"
             />
-            <div className="absolute inset-x-0 bottom-0 bg-background/75 px-2 py-1 text-[9px] text-muted-foreground">
-              摄像头输入
-            </div>
           </div>
         ) : null}
 
@@ -236,12 +234,9 @@ export function SessionStage({
             {view.micOn ? '闭麦' : '开麦'}
           </Button>
           <div
-            className="flex items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-2.5 py-1.5"
+            className="flex items-center rounded-full border border-border/60 bg-muted/30 px-2 py-1.5"
             aria-label={view.micOn ? '麦克风输入电平' : '麦克风已关闭'}
           >
-            <span className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-              输入电平
-            </span>
             <div className="flex h-5 items-end gap-[3px]" aria-hidden="true">
               {Array.from({ length: 14 }).map((_, index) => {
                 const active = view.micOn && view.micLevel * 14 > index + 1;
@@ -264,13 +259,6 @@ export function SessionStage({
             onClick={() => void handleCamera()}
             disabled={!isLive || cameraBusy}
             aria-pressed={view.cameraOn}
-            title={
-              !isLive
-                ? '开始会话后可开启摄像头'
-                : view.cameraOn
-                  ? '关闭摄像头并停止向 Omni 发送视频'
-                  : '开启摄像头并向 Omni 发送视频'
-            }
           >
             {cameraBusy ? (
               <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -290,10 +278,6 @@ export function SessionStage({
             <Hand className="mr-1.5 h-4 w-4" aria-hidden="true" />
             打断
           </Button>
-          <span className="hidden text-[10px] text-muted-foreground md:inline">
-            建议戴耳机，避免回声
-          </span>
-
           <div className="flex min-w-[190px] flex-1 items-center gap-2">
             <Input
               value={askInput}
@@ -303,7 +287,7 @@ export function SessionStage({
                   handleAsk();
                 }
               }}
-              placeholder="文字提问（备用）"
+              placeholder="文字提问"
               aria-label="文字提问"
               disabled={!isLive}
               className="h-9 bg-muted/40"
@@ -331,10 +315,6 @@ export function SessionStage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
-          <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.12em] text-status-warn">
-            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-            动作测试
-          </span>
           <div className="flex min-w-[190px] flex-1 items-center gap-2">
             <Input
               value={actionInput}
@@ -344,7 +324,7 @@ export function SessionStage({
                   handleActionTest();
                 }
               }}
-              placeholder="直接发 type=9，例如：朝镜头挥挥手"
+              placeholder="动作描述"
               aria-label="动作测试"
               disabled={!isLive}
               className="h-9 bg-muted/40"
@@ -359,9 +339,6 @@ export function SessionStage({
               下发 type9
             </Button>
           </div>
-          <span className="hidden text-[10px] text-muted-foreground md:inline">
-            跳过模型，直接验证 Vidu 动作
-          </span>
         </div>
       </div>
     </section>
