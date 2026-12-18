@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   AudioLines,
+  ChevronDown,
   ImagePlus,
   Loader2,
   Pause,
@@ -19,20 +20,20 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@client/src/components/ui/select';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
+import {
+  AvatarPicker,
+  AvatarThumb,
+} from '@client/src/components/s2s/avatar-picker';
 import { cn } from '@client/src/lib/utils';
 import type {
   ActionTestLogEntry,
   ActionTestView,
 } from '@client/src/features/s2s/action-test-engine';
 import type { S2SAvatar } from '@shared/api.interface';
-
-const EMPTY_AVATAR = '__empty__';
 
 interface ActionTestConsoleProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -100,8 +101,11 @@ export function ActionTestConsole({
   onOpenReferences,
 }: ActionTestConsoleProps) {
   const [needsPlay, setNeedsPlay] = useState(false);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
+  const selectedAvatar =
+    avatars.find((avatar) => avatar.id === selectedAvatarId) ?? null;
   const hasVideoSize = view.videoWidth > 0 && view.videoHeight > 0;
   const ratio = hasVideoSize ? view.videoWidth / view.videoHeight : 16 / 9;
   const stageStyle = {
@@ -134,6 +138,12 @@ export function ActionTestConsole({
     }
     videoRef.current?.play().catch(() => setNeedsPlay(true));
   }, [videoRef, view.videoReady]);
+
+  useEffect(() => {
+    if (isLive || isBusy) {
+      setAvatarPickerOpen(false);
+    }
+  }, [isLive, isBusy]);
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
@@ -200,37 +210,66 @@ export function ActionTestConsole({
           <div className="flex min-w-0 items-center gap-2">
             <User className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="shrink-0 text-[11px] text-muted-foreground">形象</span>
-            <Select
-              value={selectedAvatarId || EMPTY_AVATAR}
-              onValueChange={(next) => {
-                if (next !== EMPTY_AVATAR) {
-                  onSelectAvatar(next);
-                }
-              }}
-              disabled={isLive || isBusy || avatarsLoading}
-            >
-              <SelectTrigger
-                className="h-9 w-[210px] bg-muted/40"
-                aria-label="选择形象 ID"
-                title={selectedAvatarId || '选择形象'}
-              >
-                <SelectValue
-                  placeholder={avatarsLoading ? '读取形象库…' : '选择形象'}
+            <Popover open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-[230px] justify-between gap-2 bg-muted/40 font-normal"
+                  aria-label="选择角色形象"
+                  title={
+                    selectedAvatar
+                      ? `${selectedAvatar.name} · ${selectedAvatar.id}`
+                      : '选择角色形象'
+                  }
+                  disabled={isLive || isBusy || avatarsLoading}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    {selectedAvatar ? (
+                      <span className="h-6 w-6 shrink-0 overflow-hidden rounded border border-border bg-muted">
+                        <AvatarThumb
+                          key={selectedAvatar.id}
+                          avatar={selectedAvatar}
+                        />
+                      </span>
+                    ) : (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-dashed border-border bg-muted/40 text-muted-foreground">
+                        <User className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    )}
+                    <span
+                      className={cn(
+                        'truncate text-[12px]',
+                        !selectedAvatar && 'text-muted-foreground',
+                      )}
+                    >
+                      {avatarsLoading
+                        ? '读取形象库…'
+                        : selectedAvatar?.name ?? '选择角色形象'}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className="h-3.5 w-3.5 shrink-0 opacity-50"
+                    aria-hidden="true"
+                  />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-[340px] p-3">
+                <AvatarPicker
+                  avatars={avatars}
+                  selectedId={selectedAvatarId}
+                  loading={avatarsLoading}
+                  error={avatarsError}
+                  disabled={isLive || isBusy}
+                  onSelect={(avatar) => {
+                    onSelectAvatar(avatar.id);
+                    setAvatarPickerOpen(false);
+                  }}
+                  onRefresh={onRefreshAvatars}
+                  label="角色形象"
+                  hint="点击缩略图切换，开启后生效。"
                 />
-              </SelectTrigger>
-              <SelectContent>
-                {selectedAvatarId ? null : (
-                  <SelectItem value={EMPTY_AVATAR} disabled>
-                    选择形象
-                  </SelectItem>
-                )}
-                {avatars.map((avatar) => (
-                  <SelectItem key={avatar.id} value={avatar.id}>
-                    {avatar.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              </PopoverContent>
+            </Popover>
             <Button
               variant="ghost"
               size="icon"

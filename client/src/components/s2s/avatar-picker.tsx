@@ -18,7 +18,7 @@ interface AvatarPickerProps {
   hint?: string;
 }
 
-function AvatarThumb({ avatar }: { avatar: S2SAvatar }) {
+export function AvatarThumb({ avatar }: { avatar: S2SAvatar }) {
   const [failed, setFailed] = useState(false);
 
   return (
