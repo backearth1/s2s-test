@@ -2,17 +2,21 @@ import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
-import type {
-  CreateAvatarLiveRequest,
-  CreateS2SActionLibraryRequest,
-  CreateS2SActionRequest,
-  ImportS2SActionsRequest,
-  UpdateS2SActionRequest,
+import {
+  S2S_ACTION_EVALUATIONS,
+  type CreateAvatarLiveRequest,
+  type CreateS2SActionLibraryRequest,
+  type CreateS2SActionRequest,
+  type ImportS2SActionsRequest,
+  type UpdateS2SActionEvaluationRequest,
+  type UpdateS2SActionRequest,
 } from '@shared/api.interface';
 
 const trimString = ({ value }: { value: unknown }): unknown =>
@@ -49,6 +53,14 @@ export class UpdateS2SActionDto implements UpdateS2SActionRequest {
   @MinLength(1)
   @MaxLength(1000)
   content!: string;
+}
+
+export class UpdateS2SActionEvaluationDto
+  implements UpdateS2SActionEvaluationRequest
+{
+  @ValidateIf((_object: unknown, value: unknown) => value !== null)
+  @IsIn(S2S_ACTION_EVALUATIONS)
+  evaluation!: 'good' | 'bad' | null;
 }
 
 export class ImportS2SActionsDto implements ImportS2SActionsRequest {

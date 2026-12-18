@@ -33,10 +33,13 @@ import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { useActionTestSession } from '@client/src/hooks/use-action-test-session';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
-import type {
-  S2SAction,
-  S2SActionLibrary,
-  S2SAvatar,
+import {
+  S2S_ACTION_EVALUATION_LABELS,
+  type S2SAction,
+  type S2SActionEvaluation,
+  type S2SActionLibrary,
+  type S2SActionListResponse,
+  type S2SAvatar,
 } from '@shared/api.interface';
 
 const EMPTY_LIBRARIES: S2SActionLibrary[] = [];
@@ -55,6 +58,12 @@ interface SaveActionVariables {
 interface ImportActionsVariables {
   libraryId: string;
   items: string[];
+}
+
+interface EvaluateActionVariables {
+  libraryId: string;
+  actionId: string;
+  evaluation: S2SActionEvaluation | null;
 }
 
 const ActionTestPage = () => {
@@ -293,6 +302,53 @@ const ActionTestPage = () => {
     },
   });
 
+  const evaluateActionMutation = useMutation({
+    mutationFn: (variables: EvaluateActionVariables) =>
+      s2sApi.updateActionEvaluation(
+        variables.libraryId,
+        variables.actionId,
+        { evaluation: variables.evaluation },
+      ),
+    retry: false,
+    onSuccess: (updated, variables) => {
+      queryClient.setQueryData<S2SActionListResponse>(
+        ['s2s', 'action-libraries', variables.libraryId, 'actions'],
+        (current) => {
+          if (!current) {
+            return current;
+          }
+          return {
+            items: current.items.map((item) =>
+              item.id === updated.id ? updated : item,
+            ),
+          };
+        },
+      );
+      toast.success(
+        updated.evaluation
+          ? `已标记为「${S2S_ACTION_EVALUATION_LABELS[updated.evaluation]}」`
+          : '已取消动作标签',
+      );
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, '保存动作标签失败'));
+    },
+  });
+
+  const handleEvaluateAction = (
+    action: S2SAction,
+    evaluation: S2SActionEvaluation | null,
+  ): void => {
+    if (!selectedLibraryId) {
+      return;
+    }
+    evaluateActionMutation.mutate({
+      libraryId: selectedLibraryId,
+      actionId: action.id,
+      evaluation,
+    });
+  };
+
   const openCreateAction = (): void => {
     setEditingAction(null);
     setActionEditorOpen(true);
@@ -502,6 +558,11 @@ const ActionTestPage = () => {
           actionsError={actionsQuery.isError}
           activeActionId={view.currentActionId}
           pinActiveAction={isLive}
+          evaluatingActionId={
+            evaluateActionMutation.isPending
+              ? (evaluateActionMutation.variables?.actionId ?? '')
+              : ''
+          }
           onSelectLibrary={setSelectedLibraryId}
           onRefreshLibraries={() => void librariesQuery.refetch()}
           onCreateLibrary={() => setLibraryDialogOpen(true)}
@@ -519,6 +580,7 @@ const ActionTestPage = () => {
               action,
             })
           }
+          onEvaluateAction={handleEvaluateAction}
         />
 
         <ActionTestConsole

@@ -121,6 +121,8 @@ export const s2sAction = pgTable("s2s_action", {
   id: uuid("id").primaryKey().defaultRandom(),
   libraryId: uuid("library_id").notNull(),
   content: text("content").notNull(),
+  evaluation: varchar("evaluation", { length: 16 }),
+  evaluatedAt: customTimestamptz("evaluated_at", { precision: 3 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

@@ -303,10 +303,26 @@ export interface DeleteS2SActionLibraryResponse {
   id: string;
 }
 
+export const S2S_ACTION_EVALUATIONS = ['good', 'bad'] as const;
+export type S2SActionEvaluation = (typeof S2S_ACTION_EVALUATIONS)[number];
+export const isS2SActionEvaluation = (
+  value: string,
+): value is S2SActionEvaluation =>
+  (S2S_ACTION_EVALUATIONS as readonly string[]).includes(value);
+export const S2S_ACTION_EVALUATION_LABELS: Record<
+  S2SActionEvaluation,
+  string
+> = {
+  good: '好',
+  bad: '不好',
+};
+
 export interface S2SAction {
   id: string;
   libraryId: string;
   content: string;
+  evaluation: S2SActionEvaluation | null;
+  evaluatedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -321,6 +337,10 @@ export interface CreateS2SActionRequest {
 
 export interface UpdateS2SActionRequest {
   content: string;
+}
+
+export interface UpdateS2SActionEvaluationRequest {
+  evaluation: S2SActionEvaluation | null;
 }
 
 export interface DeleteS2SActionResponse {

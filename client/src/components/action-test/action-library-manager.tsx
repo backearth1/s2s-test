@@ -4,6 +4,8 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -13,7 +15,12 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { cn } from '@client/src/lib/utils';
-import type { S2SAction, S2SActionLibrary } from '@shared/api.interface';
+import {
+  S2S_ACTION_EVALUATION_LABELS,
+  type S2SAction,
+  type S2SActionEvaluation,
+  type S2SActionLibrary,
+} from '@shared/api.interface';
 
 interface ActionLibraryManagerProps {
   libraries: S2SActionLibrary[];
@@ -25,6 +32,7 @@ interface ActionLibraryManagerProps {
   actionsError: boolean;
   activeActionId: string;
   pinActiveAction: boolean;
+  evaluatingActionId: string;
   onSelectLibrary: (id: string) => void;
   onRefreshLibraries: () => void;
   onCreateLibrary: () => void;
@@ -34,6 +42,10 @@ interface ActionLibraryManagerProps {
   onImportActions: () => void;
   onEditAction: (action: S2SAction) => void;
   onDeleteAction: (action: S2SAction) => void;
+  onEvaluateAction: (
+    action: S2SAction,
+    evaluation: S2SActionEvaluation | null,
+  ) => void;
 }
 
 export function ActionLibraryManager({
@@ -46,6 +58,7 @@ export function ActionLibraryManager({
   actionsError,
   activeActionId,
   pinActiveAction,
+  evaluatingActionId,
   onSelectLibrary,
   onRefreshLibraries,
   onCreateLibrary,
@@ -55,6 +68,7 @@ export function ActionLibraryManager({
   onImportActions,
   onEditAction,
   onDeleteAction,
+  onEvaluateAction,
 }: ActionLibraryManagerProps) {
   const selectedLibrary =
     libraries.find((item) => item.id === selectedLibraryId) ?? null;
@@ -249,6 +263,7 @@ export function ActionLibraryManager({
               <div className="space-y-1.5">
                 {orderedActions.map(({ action, ordinal }) => {
                   const active = action.id === activeActionId;
+                  const evaluating = action.id === evaluatingActionId;
                   return (
                     <div
                       key={action.id}
@@ -262,8 +277,88 @@ export function ActionLibraryManager({
                       <span className="tnum mt-0.5 w-5 shrink-0 text-right text-[10px] text-muted-foreground">
                         {ordinal}
                       </span>
-                      <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed">
-                        {action.content}
+                      <div className="min-w-0 flex-1">
+                        <div className="whitespace-pre-wrap break-words text-[12px] leading-relaxed">
+                          {action.content}
+                        </div>
+                        {pinActiveAction && active ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] text-muted-foreground">
+                              动作完成
+                            </span>
+                            <Button
+                              variant={
+                                action.evaluation === 'good'
+                                  ? 'default'
+                                  : 'outline'
+                              }
+                              size="sm"
+                              className="h-6 gap-1 px-2 text-[10px]"
+                              aria-pressed={action.evaluation === 'good'}
+                              aria-label="标记动作完成得好"
+                              title={
+                                action.evaluation === 'good'
+                                  ? '已是「好」，再次点击取消'
+                                  : '标记为「好」'
+                              }
+                              disabled={evaluating}
+                              onClick={() =>
+                                onEvaluateAction(
+                                  action,
+                                  action.evaluation === 'good' ? null : 'good',
+                                )
+                              }
+                            >
+                              <ThumbsUp
+                                className="size-3"
+                                aria-hidden="true"
+                              />
+                              好
+                            </Button>
+                            <Button
+                              variant={
+                                action.evaluation === 'bad'
+                                  ? 'destructive'
+                                  : 'outline'
+                              }
+                              size="sm"
+                              className="h-6 gap-1 px-2 text-[10px]"
+                              aria-pressed={action.evaluation === 'bad'}
+                              aria-label="标记动作完成得不好"
+                              title={
+                                action.evaluation === 'bad'
+                                  ? '已是「不好」，再次点击取消'
+                                  : '标记为「不好」'
+                              }
+                              disabled={evaluating}
+                              onClick={() =>
+                                onEvaluateAction(
+                                  action,
+                                  action.evaluation === 'bad' ? null : 'bad',
+                                )
+                              }
+                            >
+                              <ThumbsDown
+                                className="size-3"
+                                aria-hidden="true"
+                              />
+                              不好
+                            </Button>
+                          </div>
+                        ) : action.evaluation ? (
+                          <div className="mt-1.5">
+                            <Badge
+                              variant={
+                                action.evaluation === 'good'
+                                  ? 'default'
+                                  : 'destructive'
+                              }
+                              className="text-[10px]"
+                            >
+                              {S2S_ACTION_EVALUATION_LABELS[action.evaluation]}
+                            </Badge>
+                          </div>
+                        ) : null}
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5">
                         <Button

@@ -11,18 +11,21 @@ import {
 import { and, asc, count, desc, eq } from 'drizzle-orm';
 
 import { s2sAction, s2sActionLibrary } from '@server/database/schema';
-import type {
-  CreateS2SActionLibraryRequest,
-  CreateS2SActionRequest,
-  DeleteS2SActionLibraryResponse,
-  DeleteS2SActionResponse,
-  ImportS2SActionsRequest,
-  ImportS2SActionsResponse,
-  S2SAction,
-  S2SActionLibrary,
-  S2SActionLibraryListResponse,
-  S2SActionListResponse,
-  UpdateS2SActionRequest,
+import {
+  isS2SActionEvaluation,
+  type CreateS2SActionLibraryRequest,
+  type CreateS2SActionRequest,
+  type DeleteS2SActionLibraryResponse,
+  type DeleteS2SActionResponse,
+  type ImportS2SActionsRequest,
+  type ImportS2SActionsResponse,
+  type S2SAction,
+  type S2SActionEvaluation,
+  type S2SActionLibrary,
+  type S2SActionLibraryListResponse,
+  type S2SActionListResponse,
+  type UpdateS2SActionEvaluationRequest,
+  type UpdateS2SActionRequest,
 } from '@shared/api.interface';
 
 type S2SActionLibraryRow = typeof s2sActionLibrary.$inferSelect;
@@ -58,10 +61,17 @@ export class S2sActionService {
   }
 
   private toActionView(row: S2SActionRow): S2SAction {
+    const evaluation: S2SActionEvaluation | null =
+      row.evaluation && isS2SActionEvaluation(row.evaluation)
+        ? row.evaluation
+        : null;
     return {
       id: row.id,
       libraryId: row.libraryId,
       content: row.content,
+      evaluation,
+      evaluatedAt:
+        row.evaluatedAt instanceof Date ? row.evaluatedAt.toISOString() : null,
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : '',
     };
@@ -168,6 +178,31 @@ export class S2sActionService {
       .update(s2sAction)
       .set({
         content: dto.content.trim(),
+        updatedAt: new Date(),
+        ...(userId ? { updatedBy: userId } : {}),
+      })
+      .where(
+        and(eq(s2sAction.id, actionId), eq(s2sAction.libraryId, libraryId)),
+      )
+      .returning();
+    if (rows.length === 0) {
+      throw new NotFoundException('动作不存在或已被删除');
+    }
+    return this.toActionView(rows[0]);
+  }
+
+  async updateActionEvaluation(
+    libraryId: string,
+    actionId: string,
+    dto: UpdateS2SActionEvaluationRequest,
+    userId?: string,
+  ): Promise<S2SAction> {
+    await this.ensureLibrary(libraryId);
+    const rows = await this.db
+      .update(s2sAction)
+      .set({
+        evaluation: dto.evaluation,
+        evaluatedAt: dto.evaluation ? new Date() : null,
         updatedAt: new Date(),
         ...(userId ? { updatedBy: userId } : {}),
       })
