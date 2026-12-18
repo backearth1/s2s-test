@@ -25,6 +25,7 @@ export interface ViduPromptOperationImage {
   image_uri?: string;
   image_id: string;
   kind?: S2SReferenceKind;
+  user_text?: string;
 }
 
 export interface ViduPromptOperation {

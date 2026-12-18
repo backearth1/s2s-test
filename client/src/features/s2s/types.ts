@@ -19,6 +19,7 @@ export interface S2SReferenceImage {
   imageUri: string;
   fileName: string;
   sizeBytes: number;
+  userText: string;
 }
 
 export interface S2SLink {

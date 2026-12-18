@@ -20,7 +20,11 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 import { Image } from '@client/src/components/ui/image';
-import { S2S_REFERENCE_KIND_LABELS } from '@client/src/features/s2s/reference-images';
+import { Textarea } from '@client/src/components/ui/textarea';
+import {
+  S2S_REFERENCE_DEFAULT_USER_TEXT,
+  S2S_REFERENCE_KIND_LABELS,
+} from '@client/src/features/s2s/reference-images';
 import type {
   S2SReferenceImage,
   S2SReferenceKind,
@@ -80,7 +84,10 @@ export function ReferenceImagesDialog({
     }
     const next: Partial<Record<S2SReferenceKind, S2SReferenceImage>> = {};
     for (const item of value) {
-      next[item.kind] = item;
+      next[item.kind] = {
+        ...item,
+        userText: item.userText ?? S2S_REFERENCE_DEFAULT_USER_TEXT[item.kind],
+      };
     }
     setDraft(next);
     setBusy(false);
@@ -144,6 +151,7 @@ export function ReferenceImagesDialog({
           imageUri,
           fileName: file.name,
           sizeBytes: file.size,
+          userText: S2S_REFERENCE_DEFAULT_USER_TEXT[kind],
         },
       }));
     } catch (error) {
@@ -158,6 +166,16 @@ export function ReferenceImagesDialog({
       const next = { ...prev };
       delete next[kind];
       return next;
+    });
+  };
+
+  const updateUserText = (kind: S2SReferenceKind, userText: string): void => {
+    setDraft((prev) => {
+      const item = prev[kind];
+      if (!item) {
+        return prev;
+      }
+      return { ...prev, [kind]: { ...item, userText } };
     });
   };
 
@@ -185,11 +203,11 @@ export function ReferenceImagesDialog({
         }
       }}
     >
-      <DialogContent className="sm:max-w-[560px]">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>参考图</DialogTitle>
           <DialogDescription className="sr-only">
-            衣服、手持物品和背景参考图
+            衣服、手持物品和背景参考图及跟随指令
           </DialogDescription>
         </DialogHeader>
 
@@ -252,6 +270,44 @@ export function ReferenceImagesDialog({
             );
           })}
         </div>
+
+        {images.length > 0 ? (
+          <div className="space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="text-[12px] font-medium">跟随指令</div>
+              <div className="text-[11px] text-muted-foreground">
+                随参考图一起下发，可修改
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              {SLOTS.map((slot) => {
+                const item = draft[slot.kind];
+                if (!item) {
+                  return null;
+                }
+                const label = S2S_REFERENCE_KIND_LABELS[slot.kind];
+                return (
+                  <label key={slot.kind} className="block space-y-1.5">
+                    <span className="text-[12px] text-muted-foreground">
+                      {label}指令
+                    </span>
+                    <Textarea
+                      value={item.userText}
+                      onChange={(event) =>
+                        updateUserText(slot.kind, event.target.value)
+                      }
+                      disabled={busy || reading}
+                      rows={2}
+                      placeholder={S2S_REFERENCE_DEFAULT_USER_TEXT[slot.kind]}
+                      className="min-h-[52px] resize-none text-[12px] leading-relaxed"
+                      aria-label={`${label}跟随指令`}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         <DialogFooter>
           {images.length > 0 ? (
