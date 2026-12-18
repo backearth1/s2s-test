@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  ImagePlus,
   Loader2,
   PhoneOff,
   Play,
@@ -12,12 +13,14 @@ import { toast } from 'sonner';
 
 import { s2sApi } from '@client/src/api/s2s';
 import { PersonaSelect } from '@client/src/components/s2s/persona-select';
+import { ReferenceImagesDialog } from '@client/src/components/s2s/reference-images-dialog';
 import { SessionPanel } from '@client/src/components/s2s/session-panel';
 import { SessionStage } from '@client/src/components/s2s/session-stage';
 import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
+import type { S2SReferenceImage } from '@client/src/features/s2s/types';
 
 const ConsolePage = () => {
   const navigate = useNavigate();
@@ -31,9 +34,12 @@ const ConsolePage = () => {
     interrupt,
     askText,
     sendActionTest,
+    applyReferenceImages,
   } = useS2SSession();
 
   const [personaId, setPersonaId] = useState('');
+  const [references, setReferences] = useState<S2SReferenceImage[]>([]);
+  const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
   const configQuery = useQuery({
     queryKey: ['s2s', 'config'],
     queryFn: s2sApi.getConfig,
@@ -98,6 +104,7 @@ const ConsolePage = () => {
         persona: selectedPersona?.persona || config.persona.trim() || undefined,
         jitterMs: config.jitterMs,
         actionMaxPerReply: config.actionMaxPerReply,
+        references,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '会话启动失败');
@@ -135,6 +142,24 @@ const ConsolePage = () => {
       toast.error('动作测试未发送：实时会话尚未就绪');
     }
     return sent;
+  };
+
+  const handleApplyReferences = async (
+    images: S2SReferenceImage[],
+  ): Promise<boolean> => {
+    if (isLive) {
+      const ok = await applyReferenceImages(images);
+      if (!ok) {
+        toast.error('参考图未生效');
+        return false;
+      }
+      setReferences(images);
+      toast.success(images.length > 0 ? '参考图已应用' : '参考图已清空');
+      return true;
+    }
+    setReferences(images);
+    toast.success(images.length > 0 ? '参考图已保存' : '参考图已清空');
+    return true;
   };
 
   if (configQuery.isLoading) {
@@ -179,6 +204,19 @@ const ConsolePage = () => {
             onChange={setPersonaId}
           />
         </div>
+        <Button
+          variant="outline"
+          disabled={isBusy}
+          onClick={() => setReferenceDialogOpen(true)}
+        >
+          <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+          参考图
+          {references.length > 0 ? (
+            <span className="tnum ml-1 text-muted-foreground">
+              {references.length}
+            </span>
+          ) : null}
+        </Button>
         {isLive ? (
           <Button variant="destructive" onClick={() => void handleStop()}>
             <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -215,6 +253,13 @@ const ConsolePage = () => {
           />
         </aside>
       </div>
+
+      <ReferenceImagesDialog
+        open={referenceDialogOpen}
+        value={references}
+        onOpenChange={setReferenceDialogOpen}
+        onApply={handleApplyReferences}
+      />
     </div>
   );
 };

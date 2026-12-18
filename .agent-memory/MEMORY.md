@@ -10,6 +10,7 @@
 
 - `POST /live/s_avatar/component`：body 需 `avatar_id` + `managed_rtc:{provider:'artc'}` + `moderation:'disabled'`；响应取 `live.id`、`client_secret`、`rtc`（或 `managed_rtc`），`render_uid` 用于 ARTC 订阅画面。
 - 浏览器 WS：`wss://{host}/live/v1/external-lives/{live_id}/stream?conn_id=&client_secret=`；`conn_init` 为 type1，音频 s16le/24k 按 48B/ms 喂，type7 打断、type9 动作、type5 挂断。
+- S3 参考图：仅 `vidu-s3` 支持，`conn_init` 成功后才可发 `type=11` `prompt_operation`（`op_type=switch`，1~3 张；`images[]` 带 `image_uri` data URI + `image_id` + `kind=garment|object|background`；清空用 `op_type=remove` + `image_id`）。回执 `type=12` ack，最终结果 `type=104`（`payload.msg.source=prompt_operation`，`success`）；体验台限制三类各一张、合计 16MB。
 - ARTC 用 npm `aliyun-rtc-sdk` 动态 import；`interactive_live` + `live` 角色，`setRemoteViewConfig` 绑定 `render_uid`。
 
 ## Qwen-Omni Realtime WebRTC
@@ -21,7 +22,7 @@
 - 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（对应回复音频，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，别在开口前发。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
-- 体验台顶部只保留人设选择与开始/挂断，全局配置/人设库/会话记录走左侧栏；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
+- 体验台顶部只保留人设选择、参考图与开始/挂断，全局配置/人设库/会话记录走左侧栏；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
 - 舞台上不要放 `.stage-frame::after` 这类内描边叠框，视频画面只保留外层容器边框。
 - 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona；体验台选择后只覆盖这三项，模型、温度、动作、喂流继续读 `s2s_config`，不选走旧全局默认兜底。全局设置只保留凭证、音色、动作与缓冲；默认人设/默认形象仅在人设库维护。

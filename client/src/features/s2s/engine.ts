@@ -12,11 +12,16 @@ import { joinArtc, type ArtcSession } from './artc';
 import { PcmFeeder } from './audio-feeder';
 import { QwenRtcClient, type QwenEvent } from './qwen-rtc';
 import {
+  buildReferenceOperation,
+  referenceKindSummary,
+} from './reference-images';
+import {
   createInitialView,
   type S2SChatRole,
   type S2SLinkKey,
   type S2SLinkStatus,
   type S2SMetrics,
+  type S2SReferenceImage,
   type S2SSessionView,
   type S2SStartInput,
 } from './types';
@@ -43,6 +48,9 @@ export class S2SSessionEngine {
 
   private micStream: MediaStream | null = null;
   private cameraStream: MediaStream | null = null;
+  private initialReferences: S2SReferenceImage[] = [];
+  private activeReferences: S2SReferenceImage[] = [];
+  private referenceQueue: Promise<void> = Promise.resolve();
   private micContext: AudioContext | null = null;
   private micAnalyser: AnalyserNode | null = null;
   private meterTimer: number | null = null;
@@ -131,6 +139,11 @@ export class S2SSessionEngine {
       this.startTimers();
       this.patch({ phase: 'live' });
       this.pushSystem('会话已开始，直接说话即可。');
+      if (this.initialReferences.length > 0) {
+        const initial = this.initialReferences;
+        this.initialReferences = [];
+        void this.applyReferenceImages(initial);
+      }
     } catch (error) {
       this.starting = false;
       const message = this.describeError(error);
@@ -202,6 +215,18 @@ export class S2SSessionEngine {
       this.pushSystem(`手动动作下发失败 · ${text}`);
       return false;
     }
+  }
+
+  applyReferenceImages(images: S2SReferenceImage[]): Promise<boolean> {
+    const next = [...images];
+    const task = this.referenceQueue.then(() =>
+      this.performReferenceOperation(next),
+    );
+    this.referenceQueue = task.then(
+      () => undefined,
+      () => undefined,
+    );
+    return task;
   }
 
   toggleMic(): boolean {
@@ -333,6 +358,9 @@ export class S2SSessionEngine {
     this.seenCalls.clear();
     this.micOn = true;
     this.cameraOn = false;
+    this.initialReferences = input.references ? [...input.references] : [];
+    this.activeReferences = [];
+    this.referenceQueue = Promise.resolve();
     this.stopCameraStream();
   }
 
@@ -912,6 +940,36 @@ export class S2SSessionEngine {
       logger.info(`type=10 → Vidu：${text.slice(0, 40)}`);
     } catch (error) {
       logger.warn('输出文本下发失败', error);
+    }
+  }
+
+  private async performReferenceOperation(
+    images: S2SReferenceImage[],
+  ): Promise<boolean> {
+    if (!this.live || !this.vidu) {
+      return false;
+    }
+    const operation = buildReferenceOperation(images, this.activeReferences);
+    if (!operation) {
+      return true;
+    }
+    try {
+      await this.vidu.sendPromptOperation(operation);
+      this.activeReferences = [...images];
+      this.markActivity();
+      if (images.length === 0) {
+        this.pushSystem('参考图已清空');
+      } else {
+        this.pushSystem(`参考图已生效 · ${referenceKindSummary(images)}`);
+      }
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn('参考图操作失败', error);
+      if (this.live) {
+        this.pushSystem(`参考图下发失败 · ${message}`);
+      }
+      return false;
     }
   }
 

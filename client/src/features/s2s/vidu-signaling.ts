@@ -1,3 +1,5 @@
+import type { S2SReferenceKind } from './types';
+
 const TYPE_CONN_INIT = 1;
 const TYPE_CONN_INIT_ACK = 2;
 const TYPE_HANGUP = 5;
@@ -5,7 +7,11 @@ const TYPE_FORCE_HANGUP = 6;
 const TYPE_INTERRUPT = 7;
 const TYPE_ACTION = 9;
 const TYPE_OUTPUT_TEXT = 10;
+const TYPE_PROMPT_OPERATION = 11;
+const TYPE_PROMPT_OPERATION_ACK = 12;
 const TYPE_ERROR = 103;
+const TYPE_INSTRUCTION_RESULT = 104;
+const PROMPT_OPERATION_TIMEOUT_MS = 30_000;
 
 interface ViduEnvelope {
   type: number;
@@ -13,6 +19,23 @@ interface ViduEnvelope {
   conn_id: string;
   seq_id: number;
   payload: Record<string, unknown>;
+}
+
+export interface ViduPromptOperationImage {
+  image_uri?: string;
+  image_id: string;
+  kind?: S2SReferenceKind;
+}
+
+export interface ViduPromptOperation {
+  op_type: 'switch' | 'remove';
+  images?: ViduPromptOperationImage[];
+}
+
+interface PendingPromptOperation {
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timer: number;
 }
 
 export interface ViduSignalingHandlers {
@@ -30,6 +53,10 @@ export class ViduSignaling {
   private readonly connId: string;
   private ackWaiter: ((ack: { success: boolean; code: string }) => void) | null =
     null;
+  private readonly pendingPromptOperations = new Map<
+    number,
+    PendingPromptOperation
+  >();
   private closed = false;
 
   constructor(
@@ -67,6 +94,7 @@ export class ViduSignaling {
 
     ws.onmessage = (event) => this.handleMessage(event.data);
     ws.onclose = (event) => {
+      this.failPendingPromptOperations('Vidu 信令已断开');
       if (!this.closed) {
         this.handlers.onClosed?.(
           `Vidu 信令已断开（code ${event.code}）`,
@@ -139,6 +167,24 @@ export class ViduSignaling {
     this.send(TYPE_INTERRUPT, {});
   }
 
+  sendPromptOperation(operation: ViduPromptOperation): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let seqId: number;
+      try {
+        seqId = this.send(TYPE_PROMPT_OPERATION, {
+          prompt_operation: operation,
+        });
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        this.settlePromptOperation(seqId, new Error('参考图处理超时'));
+      }, PROMPT_OPERATION_TIMEOUT_MS);
+      this.pendingPromptOperations.set(seqId, { resolve, reject, timer });
+    });
+  }
+
   hangup(reason = 'client_hangup'): void {
     try {
       this.send(TYPE_HANGUP, { hangup: { hangup_reason: reason } });
@@ -149,6 +195,7 @@ export class ViduSignaling {
 
   close(): void {
     this.closed = true;
+    this.failPendingPromptOperations('Vidu 信令已断开');
     if (this.ws) {
       try {
         this.ws.close();
@@ -159,7 +206,7 @@ export class ViduSignaling {
     }
   }
 
-  private send(type: number, payload: Record<string, unknown>): void {
+  private send(type: number, payload: Record<string, unknown>): number {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       throw new Error('Vidu 信令未连接');
@@ -173,6 +220,27 @@ export class ViduSignaling {
       payload,
     };
     ws.send(JSON.stringify(envelope));
+    return this.seq;
+  }
+
+  private settlePromptOperation(seqId: number, error?: Error): void {
+    const pending = this.pendingPromptOperations.get(seqId);
+    if (!pending) {
+      return;
+    }
+    window.clearTimeout(pending.timer);
+    this.pendingPromptOperations.delete(seqId);
+    if (error) {
+      pending.reject(error);
+    } else {
+      pending.resolve();
+    }
+  }
+
+  private failPendingPromptOperations(message: string): void {
+    for (const seqId of [...this.pendingPromptOperations.keys()]) {
+      this.settlePromptOperation(seqId, new Error(message));
+    }
   }
 
   private handleMessage(raw: unknown): void {
@@ -190,6 +258,8 @@ export class ViduSignaling {
     }
     const type = Number(parsed.type);
     const payload = isRecord(parsed.payload) ? parsed.payload : {};
+    const seqId = Number(parsed.seq_id);
+    const hasSeq = Number.isFinite(seqId) && seqId > 0;
 
     if (type === TYPE_CONN_INIT_ACK) {
       const ack = isRecord(payload.conn_init_ack) ? payload.conn_init_ack : {};
@@ -197,6 +267,48 @@ export class ViduSignaling {
         success: Boolean(ack.success),
         code: typeof ack.error_code === 'string' ? ack.error_code : '',
       });
+      return;
+    }
+    if (type === TYPE_PROMPT_OPERATION_ACK) {
+      if (!hasSeq) {
+        return;
+      }
+      const ack = isRecord(payload.prompt_operation_ack)
+        ? payload.prompt_operation_ack
+        : {};
+      if (!ack.success) {
+        const code = typeof ack.error_code === 'string' ? ack.error_code : '';
+        const message = typeof ack.error_msg === 'string' ? ack.error_msg : '';
+        this.settlePromptOperation(
+          seqId,
+          new Error(message || code || '参考图操作失败'),
+        );
+      }
+      return;
+    }
+    if (type === TYPE_INSTRUCTION_RESULT) {
+      if (!hasSeq) {
+        return;
+      }
+      const msg = isRecord(payload.msg) ? payload.msg : {};
+      const source = typeof msg.source === 'string' ? msg.source : '';
+      if (source !== 'prompt_operation') {
+        return;
+      }
+      const status = typeof msg.status === 'string' ? msg.status : '';
+      if (status && status !== 'finished') {
+        return;
+      }
+      if (msg.success === true) {
+        this.settlePromptOperation(seqId);
+      } else {
+        const code = typeof msg.code === 'string' ? msg.code : '';
+        const message = typeof msg.message === 'string' ? msg.message : '';
+        this.settlePromptOperation(
+          seqId,
+          new Error(message || code || '参考图操作失败'),
+        );
+      }
       return;
     }
     if (type === TYPE_FORCE_HANGUP) {

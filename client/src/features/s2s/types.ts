@@ -10,6 +10,17 @@ export type S2SLinkKey = 'vidu' | 'feed' | 'artc' | 'qwen' | 'mic';
 
 export type S2SLinkStatus = 'pending' | 'connecting' | 'ok' | 'error';
 
+export const S2S_REFERENCE_KINDS = ['garment', 'object', 'background'] as const;
+export type S2SReferenceKind = (typeof S2S_REFERENCE_KINDS)[number];
+
+export interface S2SReferenceImage {
+  kind: S2SReferenceKind;
+  imageId: string;
+  imageUri: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
 export interface S2SLink {
   status: S2SLinkStatus;
   detail: string;
@@ -64,6 +75,7 @@ export interface S2SStartInput {
   persona?: string;
   jitterMs: number;
   actionMaxPerReply: number;
+  references?: S2SReferenceImage[];
 }
 
 const emptyLink = (): S2SLink => ({ status: 'pending', detail: '' });
