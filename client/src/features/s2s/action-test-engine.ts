@@ -240,9 +240,37 @@ export class ActionTestEngine {
       return false;
     }
     const action = this.queue[this.cursor % this.queue.length];
+    const nextCursor = (this.cursor + 1) % this.queue.length;
+    return this.sendAction(action, trigger, nextCursor);
+  }
+
+  dispatchAction(
+    actionId: string,
+    trigger: ActionTestTrigger = 'manual',
+  ): boolean {
+    if (!this.live || !this.vidu || this.referenceBusy) {
+      return false;
+    }
+    const index = this.queue.findIndex((action) => action.id === actionId);
+    if (index < 0) {
+      return false;
+    }
+    const nextCursor = (index + 1) % this.queue.length;
+    return this.sendAction(this.queue[index], trigger, nextCursor);
+  }
+
+  private sendAction(
+    action: S2SAction,
+    trigger: ActionTestTrigger,
+    nextCursor: number,
+  ): boolean {
+    const vidu = this.vidu;
+    if (!vidu) {
+      return false;
+    }
     try {
-      this.vidu.sendAction(action.content);
-      this.cursor = (this.cursor + 1) % this.queue.length;
+      vidu.sendAction(action.content);
+      this.cursor = nextCursor;
       this.dispatchedCount += 1;
       const entry: ActionTestLogEntry = {
         id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

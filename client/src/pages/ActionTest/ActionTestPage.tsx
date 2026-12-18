@@ -78,6 +78,7 @@ const ActionTestPage = () => {
     setIntervalMs,
     setAutoDispatch,
     dispatchNext,
+    dispatchAction,
     applyReferenceImages,
   } = useActionTestSession();
 
@@ -431,6 +432,17 @@ const ActionTestPage = () => {
     }
   };
 
+  const handleDispatchAction = (action: S2SAction): void => {
+    if (view.referenceBusy) {
+      toast.error('参考图处理中，请稍后再下发动作');
+      return;
+    }
+    const sent = dispatchAction(action.id, 'manual');
+    if (!sent) {
+      toast.error('动作未下发：Avatar Live 尚未就绪或该动作已不存在');
+    }
+  };
+
   const handleApplyReferences = async (
     images: S2SReferenceImage[],
   ): Promise<boolean> => {
@@ -508,7 +520,7 @@ const ActionTestPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[760px] text-[13px] text-muted-foreground">
-            管理动作库，并在 Avatar Live 中按间隔自动下发 type9、直播中切换参考图，观察数字人的实际表现。
+            管理动作库，并在 Avatar Live 中按间隔自动下发或点击任意动作手动下发 type9、直播中切换参考图，观察数字人的实际表现。
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -558,6 +570,8 @@ const ActionTestPage = () => {
           actionsError={actionsQuery.isError}
           activeActionId={view.currentActionId}
           pinActiveAction={isLive}
+          canDispatch={isLive && !view.referenceBusy}
+          onDispatchAction={handleDispatchAction}
           evaluatingActionId={
             evaluateActionMutation.isPending
               ? (evaluateActionMutation.variables?.actionId ?? '')

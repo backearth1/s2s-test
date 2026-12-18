@@ -20,6 +20,7 @@ export interface UseActionTestSessionResult {
   setIntervalMs: (ms: number) => void;
   setAutoDispatch: (enabled: boolean) => void;
   dispatchNext: (trigger?: ActionTestTrigger) => boolean;
+  dispatchAction: (actionId: string, trigger?: ActionTestTrigger) => boolean;
   applyReferenceImages: (images: S2SReferenceImage[]) => Promise<boolean>;
 }
 
@@ -58,6 +59,13 @@ export function useActionTestSession(): UseActionTestSessionResult {
     return engineRef.current?.dispatchNext(trigger) ?? false;
   }, []);
 
+  const dispatchAction = useCallback(
+    (actionId: string, trigger: ActionTestTrigger = 'manual') => {
+      return engineRef.current?.dispatchAction(actionId, trigger) ?? false;
+    },
+    [],
+  );
+
   const applyReferenceImages = useCallback(
     async (images: S2SReferenceImage[]) => {
       return engineRef.current?.applyReferenceImages(images) ?? false;
@@ -86,6 +94,7 @@ export function useActionTestSession(): UseActionTestSessionResult {
     setIntervalMs,
     setAutoDispatch,
     dispatchNext,
+    dispatchAction,
     applyReferenceImages,
   };
 }

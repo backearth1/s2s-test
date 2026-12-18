@@ -8,6 +8,7 @@ import {
   ThumbsUp,
   Trash2,
   Upload,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
@@ -32,6 +33,7 @@ interface ActionLibraryManagerProps {
   actionsError: boolean;
   activeActionId: string;
   pinActiveAction: boolean;
+  canDispatch: boolean;
   evaluatingActionId: string;
   onSelectLibrary: (id: string) => void;
   onRefreshLibraries: () => void;
@@ -42,6 +44,7 @@ interface ActionLibraryManagerProps {
   onImportActions: () => void;
   onEditAction: (action: S2SAction) => void;
   onDeleteAction: (action: S2SAction) => void;
+  onDispatchAction: (action: S2SAction) => void;
   onEvaluateAction: (
     action: S2SAction,
     evaluation: S2SActionEvaluation | null,
@@ -58,6 +61,7 @@ export function ActionLibraryManager({
   actionsError,
   activeActionId,
   pinActiveAction,
+  canDispatch,
   evaluatingActionId,
   onSelectLibrary,
   onRefreshLibraries,
@@ -68,6 +72,7 @@ export function ActionLibraryManager({
   onImportActions,
   onEditAction,
   onDeleteAction,
+  onDispatchAction,
   onEvaluateAction,
 }: ActionLibraryManagerProps) {
   const selectedLibrary =
@@ -361,6 +366,22 @@ export function ActionLibraryManager({
                         ) : null}
                       </div>
                       <div className="flex shrink-0 items-center gap-0.5">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="h-7 gap-1 px-2 text-[10px]"
+                          aria-label={`立即下发第 ${ordinal} 条动作`}
+                          title={
+                            canDispatch
+                              ? '立即下发这条动作'
+                              : '开启 Avatar Live 后可手动下发'
+                          }
+                          onClick={() => onDispatchAction(action)}
+                          disabled={!canDispatch}
+                        >
+                          <Zap className="h-3 w-3" aria-hidden="true" />
+                          下发
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
