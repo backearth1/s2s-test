@@ -13,6 +13,12 @@
 - S3 参考图：仅 `vidu-s3` 支持，`conn_init` 成功后才可发 `type=11` `prompt_operation`（`op_type=switch`，1~3 张；`images[]` 带 `image_uri` data URI + `image_id` + `kind=garment|object|background`；清空用 `op_type=remove` + `image_id`）。回执 `type=12` ack，最终结果 `type=104`（`payload.msg.source=prompt_operation`，`success`）；体验台限制三类各一张、合计 16MB。
 - ARTC 用 npm `aliyun-rtc-sdk` 动态 import；`interactive_live` + `live` 角色，`setRemoteViewConfig` 绑定 `render_uid`。
 
+## 动作库测试
+
+- 表 `s2s_action_library` / `s2s_action`（library_id 外键级联删除）；接口 `/api/s2s/action-libraries*`、`/api/s2s/avatar-live`（仅创建 Vidu 会话，不要求 Qwen）。
+- `ActionTestEngine` 不接麦克风、音频、Qwen 与 type10，只连 Vidu WS + ARTC，并按可调间隔（默认 5s）循环发送 `type=9`；支持暂停/继续、手动下一条；页面卸载/挂断必须发 type5 并释放 ARTC。
+- 删除动作库后仍 GET 已删库 actions 404：`invalidateQueries` 默认前缀匹配会连带刷新子查询，且列表 refetch 期间自动选中 effect 会用旧数据把 selectedId 选回已删库。修复：列表 invalidate 加 `exact:true`；actionsQuery 的 enabled 要求 `!librariesQuery.isFetching` 且列表包含 selectedId；自动选中 effect 跳过 `isFetching/isError`。
+
 ## Qwen-Omni Realtime WebRTC
 
 - 站点二选一：QwenCloud 国际站 `https://{region}.maas.qwencloudapi.com/api/v1/webrtc/realtime?model=`（仅需 API Key，无需业务空间）；阿里云百炼 `https://{workspace}.{region}.maas.aliyuncs.com/...`（需要 workspace ID）。服务端 Bearer 代理，浏览器只拿 answer SDP。

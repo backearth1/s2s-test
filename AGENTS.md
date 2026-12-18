@@ -11,6 +11,7 @@
 - 舞台按 ARTC 实际视频宽高自适应横竖屏：以视口高度预算限制最大高度并居中，竖屏不裁切、不撑满；形象封面用 contain 完整显示。
 - 摄像头：默认关闭，不申请权限；会话中打开后通过已协商的 WebRTC 视频轨作为 Qwen 视频输入，关闭时替换为空轨，不重建会话；本地画面以镜像小窗显示在舞台右上角。视频输入没有单独的开启布尔参数，WebRTC 靠视频轨传输；qwen3.8 额外在 `session.update` 传 `video.input.representation_compact='normal'`，摄像头轨在 `session.updated` 后挂载。
 - 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。FC 优先；模型未调用 FC 但用户文本明确要求动作时，按用户意图兜底下发 `type=9`（不读取模型口播），显示「意图兜底」；模型只口播动作时仍提示「口播动作已拦截」。本地待机随机动作已移除。
+- 动作库测试：独立页 `/action-test`，左侧管理 `s2s_action_library` / `s2s_action`（新建/删除动作库，添加/编辑/删除动作，按行批量导入并跳过重复）；右侧选择形象 ID 后调用 `POST /api/s2s/avatar-live` 创建纯 Vidu 会话，不接 Qwen、麦克风与音频，仅通过 `ActionTestEngine` 按可调间隔（默认 5 秒）循环下发 `type=9`，支持暂停/继续与手动下发；页面卸载或挂断时必须发 `type=5` 并释放 ARTC。
 - S3 参考图：体验台顶部「参考图」弹窗支持衣服 / 手持物品 / 背景各一张（PNG/JPG/WebP，合计 ≤16MB）。图片以 data URI 通过 Vidu 信令 `type=11` 的 `prompt_operation` 下发（`op_type=switch`，`kind=garment|object|background`；清空用 `op_type=remove` + `image_id`）；仅在 `conn_init` 成功后发送，等待 `type=12` ack 与 `type=104`（`source=prompt_operation`）最终结果。空闲时选好的参考图在会话 live 后自动下发；新会话继续复用。
 - Vidu 组件版 `type=10` 是回复文本（与回复音频对应，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，避免在数字人开口前被丢掉。
 - 凭证采用「默认 + 个人覆盖」：`s2s_config` 的 `config_scope='default'` 行保存团队默认 Key；用户保存自己的 Key 时写入同表 `config_scope='user:<用户ID或哈希>` 行，读取时个人覆盖优先、否则回落默认。非 Key 配置仍写默认行，所有 S2S 接口按 `req.userContext.userId` 取生效配置。
@@ -25,9 +26,10 @@
 
 ## 目录
 
-- `server/modules/s2s/`：配置、人设库、Vidu 客户端、Qwen SDP、会话记录、自检接口。
-- `client/src/features/s2s/`：Vidu 信令 WS、ARTC、Qwen RTC、音频喂流、动作与字幕。
-- `client/src/pages/Console|Sessions|Settings/`：体验台 / 会话记录 / 配置。
+- `server/modules/s2s/`：配置、人设库、动作库、Vidu 客户端、Qwen SDP、会话记录、自检接口。
+- `client/src/features/s2s/`：Vidu 信令 WS、ARTC、Qwen RTC、音频喂流、动作与字幕、动作库测试引擎。
+- `client/src/pages/Console|ActionTest|Personas|Sessions|Settings/`：体验台 / 动作库测试 / 人设库 / 会话记录 / 配置。
+- `client/src/components/action-test/`：动作库管理面板、动作编辑/导入/新建动作库弹窗、Avatar Live 测试控制台。
 - `shared/api.interface.ts`：前后端契约。
 
 ## 关键约束
@@ -35,7 +37,7 @@
 - 密钥只在服务端读取，接口只返回是否配置及来源（默认 / 自己的），永不回传明文。默认 Key 对所有登录用户生效；用户保存自己的 Key 只覆盖当前账号，清除后恢复默认。
 - 所有 `/api/s2s/*` 接口需要登录（`@NeedLogin()`）。
 - Vidu 会话按场计费：开始前必须确认，挂断时必须向 Vidu 发 type5 并释放 ARTC。
-- 数据库表：`s2s_config`（单行配置）、`s2s_persona`（人设库）、`s2s_session`（会话、转录、指标）。
+- 数据库表：`s2s_config`（单行配置）、`s2s_persona`（人设库）、`s2s_session`（会话、转录、指标）、`s2s_action_library`（动作库）、`s2s_action`（动作，随动作库级联删除）。
 
 ## 设计规范
 
@@ -46,7 +48,7 @@
 - 使用者与场合：售前 / 技术支持，在笔记本或投屏上做演示与排障，长时间盯字幕与状态灯。
 - 视觉主角：数字人画面与链路状态；页面其余部分围绕这两者服务。
 - 信息密度：高；一屏内同时看到画面、字幕、链路指标与关键操作。
-- 页面结构：全局左侧栏（体验台 / 人设库 / 会话记录 / 全局配置）；四个模块需要频繁切换，且演示时需快速跳配置。
+- 页面结构：全局左侧栏（体验台 / 动作库测试 / 人设库 / 会话记录 / 全局配置）；五个模块需要频繁切换，且演示时需快速跳配置。
 - 工作面板：右侧「字幕 / 链路」面板；顶部只保留人设选择、参考图与开始/挂断按钮，全局配置与会话记录从左侧栏进入，不放标题、状态和只读配置摘要，把高度留给舞台与字幕。
 - 用户风格原话：无。
 - 应用身份：不展示平台品牌；界面只出现产品名「S2S测试」。理由：单一内部测试工具，产品名即任务名。

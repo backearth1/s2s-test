@@ -1,0 +1,321 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
+
+import type { S2SAction } from '@shared/api.interface';
+import { s2sApi } from '@client/src/api/s2s';
+
+import { joinArtc, type ArtcSession } from './artc';
+import { ViduSignaling } from './vidu-signaling';
+
+export type ActionTestPhase =
+  | 'idle'
+  | 'starting'
+  | 'live'
+  | 'ending'
+  | 'ended'
+  | 'error';
+
+export type ActionTestTrigger = 'initial' | 'auto' | 'manual';
+
+export interface ActionTestLogEntry {
+  id: string;
+  actionId: string;
+  content: string;
+  at: string;
+  trigger: ActionTestTrigger;
+}
+
+export interface ActionTestView {
+  phase: ActionTestPhase;
+  liveId: string;
+  error: string;
+  notice: string;
+  videoReady: boolean;
+  videoWidth: number;
+  videoHeight: number;
+  autoDispatch: boolean;
+  intervalMs: number;
+  currentActionId: string;
+  currentActionContent: string;
+  dispatchedCount: number;
+  log: ActionTestLogEntry[];
+}
+
+export interface ActionTestStartInput {
+  avatarId: string;
+  queue: S2SAction[];
+  intervalMs: number;
+  autoDispatch: boolean;
+}
+
+const MIN_INTERVAL_MS = 1000;
+const MAX_INTERVAL_MS = 120000;
+const MAX_LOG_ENTRIES = 100;
+
+function clampInterval(ms: number): number {
+  if (!Number.isFinite(ms)) {
+    return 5000;
+  }
+  return Math.min(MAX_INTERVAL_MS, Math.max(MIN_INTERVAL_MS, Math.round(ms)));
+}
+
+export const createInitialActionTestView = (): ActionTestView => ({
+  phase: 'idle',
+  liveId: '',
+  error: '',
+  notice: '',
+  videoReady: false,
+  videoWidth: 0,
+  videoHeight: 0,
+  autoDispatch: true,
+  intervalMs: 5000,
+  currentActionId: '',
+  currentActionContent: '',
+  dispatchedCount: 0,
+  log: [],
+});
+
+export class ActionTestEngine {
+  private view: ActionTestView = createInitialActionTestView();
+  private live = false;
+  private starting = false;
+  private vidu: ViduSignaling | null = null;
+  private artc: ArtcSession | null = null;
+  private queue: S2SAction[] = [];
+  private cursor = 0;
+  private autoDispatch = true;
+  private intervalMs = 5000;
+  private timer: number | null = null;
+  private dispatchedCount = 0;
+
+  constructor(
+    private readonly video: HTMLVideoElement,
+    private readonly onUpdate: (view: ActionTestView) => void,
+  ) {}
+
+  getView(): ActionTestView {
+    return this.view;
+  }
+
+  async start(input: ActionTestStartInput): Promise<void> {
+    if (this.starting || this.live) {
+      return;
+    }
+    this.starting = true;
+    this.reset(input);
+    this.patch({ phase: 'starting' });
+    try {
+      const response = await s2sApi.createAvatarLive({
+        avatarId: input.avatarId,
+      });
+      this.patch({ liveId: response.liveId });
+
+      const vidu = new ViduSignaling(
+        response.vidu.wsUrl,
+        response.vidu.clientSecret,
+        response.vidu.liveId,
+        {
+          onClosed: (detail) => {
+            if (this.live) {
+              this.teardown('remote_closed');
+              this.patch({
+                phase: 'ended',
+                error: detail,
+                notice: detail,
+                videoReady: false,
+              });
+            }
+          },
+          onWarning: (message) => {
+            this.patch({ notice: message });
+          },
+        },
+      );
+      this.vidu = vidu;
+      await vidu.connectAndInit();
+
+      this.artc = await joinArtc(response.vidu.rtc, this.video, {
+        onVideoReady: (width, height) => {
+          this.patch({
+            videoReady: true,
+            videoWidth: width,
+            videoHeight: height,
+          });
+        },
+        onError: (message) => {
+          this.patch({ notice: message });
+        },
+      });
+
+      this.live = true;
+      this.starting = false;
+      this.patch({ phase: 'live', error: '', notice: '' });
+      if (this.autoDispatch && this.queue.length > 0) {
+        this.dispatchNext('initial');
+        this.scheduleNext();
+      }
+    } catch (error) {
+      this.starting = false;
+      const message =
+        error instanceof Error ? error.message : 'Avatar Live 启动失败';
+      this.teardown('start_error');
+      this.patch({
+        phase: 'error',
+        error: message,
+        videoReady: false,
+      });
+      throw new Error(message);
+    }
+  }
+
+  async stop(): Promise<void> {
+    if (this.view.phase === 'ending' || this.view.phase === 'ended') {
+      return;
+    }
+    this.patch({ phase: 'ending' });
+    this.teardown('user_end');
+    this.patch({ phase: 'ended', videoReady: false });
+  }
+
+  setQueue(actions: S2SAction[]): void {
+    this.queue = [...actions];
+    if (this.cursor >= this.queue.length) {
+      this.cursor = 0;
+    }
+    if (!this.live) {
+      return;
+    }
+    if (this.queue.length === 0) {
+      this.clearTimer();
+      return;
+    }
+    if (this.autoDispatch && this.timer === null) {
+      this.scheduleNext();
+    }
+  }
+
+  setIntervalMs(ms: number): void {
+    this.intervalMs = clampInterval(ms);
+    this.patch({ intervalMs: this.intervalMs });
+    if (this.live && this.autoDispatch) {
+      this.scheduleNext();
+    }
+  }
+
+  setAutoDispatch(enabled: boolean): void {
+    this.autoDispatch = enabled;
+    this.patch({ autoDispatch: enabled });
+    if (!this.live) {
+      return;
+    }
+    if (enabled) {
+      if (this.queue.length > 0) {
+        this.scheduleNext();
+      }
+    } else {
+      this.clearTimer();
+    }
+  }
+
+  dispatchNext(trigger: ActionTestTrigger = 'manual'): boolean {
+    if (!this.live || !this.vidu || this.queue.length === 0) {
+      return false;
+    }
+    const action = this.queue[this.cursor % this.queue.length];
+    try {
+      this.vidu.sendAction(action.content);
+      this.cursor = (this.cursor + 1) % this.queue.length;
+      this.dispatchedCount += 1;
+      const entry: ActionTestLogEntry = {
+        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actionId: action.id,
+        content: action.content,
+        at: new Date().toISOString(),
+        trigger,
+      };
+      this.patch({
+        currentActionId: action.id,
+        currentActionContent: action.content,
+        dispatchedCount: this.dispatchedCount,
+        log: [entry, ...this.view.log].slice(0, MAX_LOG_ENTRIES),
+      });
+      if (trigger !== 'auto') {
+        this.scheduleNext();
+      }
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn('type9 下发失败', error);
+      this.patch({ notice: `type9 下发失败：${message}` });
+      return false;
+    }
+  }
+
+  dispose(): void {
+    if (this.live || this.starting || this.view.phase === 'starting') {
+      this.teardown('page_unload');
+    }
+  }
+
+  private reset(input: ActionTestStartInput): void {
+    this.intervalMs = clampInterval(input.intervalMs);
+    this.autoDispatch = input.autoDispatch;
+    this.queue = [...input.queue];
+    this.cursor = 0;
+    this.dispatchedCount = 0;
+    this.timer = null;
+    this.vidu = null;
+    this.artc = null;
+    this.view = {
+      ...createInitialActionTestView(),
+      intervalMs: this.intervalMs,
+      autoDispatch: input.autoDispatch,
+    };
+  }
+
+  private scheduleNext(): void {
+    this.clearTimer();
+    if (!this.live || !this.autoDispatch || this.queue.length === 0) {
+      return;
+    }
+    this.timer = window.setTimeout(() => {
+      this.timer = null;
+      if (!this.live || !this.autoDispatch) {
+        return;
+      }
+      this.dispatchNext('auto');
+      if (this.live && this.autoDispatch) {
+        this.scheduleNext();
+      }
+    }, this.intervalMs);
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== null) {
+      window.clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
+  private teardown(reason: string): void {
+    this.live = false;
+    this.clearTimer();
+    try {
+      this.vidu?.hangup(reason);
+    } catch {
+      // ignore
+    }
+    this.vidu?.close();
+    this.vidu = null;
+    this.artc?.leave();
+    this.artc = null;
+    this.video.pause();
+  }
+
+  private patch(partial: Partial<ActionTestView>): void {
+    this.view = { ...this.view, ...partial };
+    this.onUpdate({
+      ...this.view,
+      log: [...this.view.log],
+    });
+  }
+}

@@ -283,6 +283,69 @@ export interface DeleteS2SPersonaResponse {
   id: string;
 }
 
+export interface S2SActionLibrary {
+  id: string;
+  name: string;
+  actionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface S2SActionLibraryListResponse {
+  items: S2SActionLibrary[];
+}
+
+export interface CreateS2SActionLibraryRequest {
+  name: string;
+}
+
+export interface DeleteS2SActionLibraryResponse {
+  id: string;
+}
+
+export interface S2SAction {
+  id: string;
+  libraryId: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface S2SActionListResponse {
+  items: S2SAction[];
+}
+
+export interface CreateS2SActionRequest {
+  content: string;
+}
+
+export interface UpdateS2SActionRequest {
+  content: string;
+}
+
+export interface DeleteS2SActionResponse {
+  id: string;
+}
+
+export interface ImportS2SActionsRequest {
+  items: string[];
+}
+
+export interface ImportS2SActionsResponse {
+  imported: number;
+  skipped: number;
+  items: S2SAction[];
+}
+
+export interface CreateAvatarLiveRequest {
+  avatarId: string;
+}
+
+export interface CreateAvatarLiveResponse {
+  liveId: string;
+  vidu: ViduSessionCredentials;
+}
+
 export interface ViduSessionRtc {
   provider: string;
   appId: string;

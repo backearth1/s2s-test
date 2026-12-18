@@ -7,6 +7,7 @@ import Layout from './components/Layout';
 import ConsolePage from './pages/Console/ConsolePage';
 import NotFound from './pages/NotFound/NotFound';
 
+const ActionTestPage = lazy(() => import('@client/src/pages/ActionTest/ActionTestPage'));
 const PersonasPage = lazy(() => import('@client/src/pages/Personas/PersonasPage'));
 const SessionsPage = lazy(() => import('@client/src/pages/Sessions/SessionsPage'));
 const SettingsPage = lazy(() => import('@client/src/pages/Settings/SettingsPage'));
@@ -31,6 +32,7 @@ const RoutesComponent = () => {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<ConsolePage />} />
+        <Route path="action-test" element={page(<ActionTestPage />)} />
         <Route path="personas" element={page(<PersonasPage />)} />
         <Route path="sessions" element={page(<SessionsPage />)} />
         <Route path="settings" element={page(<SettingsPage />)} />

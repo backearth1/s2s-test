@@ -1,7 +1,7 @@
 /* eslint-disable */
 /** auto generated, do not edit */
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, varchar, customType } from "drizzle-orm/pg-core"
+import { boolean, foreignKey, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, varchar, customType } from "drizzle-orm/pg-core"
 
 export const customTimestamptz = customType<{
   data: Date;
@@ -117,6 +117,48 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const s2sAction = pgTable("s2s_action", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  libraryId: uuid("library_id").notNull(),
+  content: text("content").notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("s2s_action_library_idx").on(table.libraryId),
+  index("s2s_action_library_created_idx").on(table.libraryId, table.createdAt),
+  foreignKey({
+    columns: [table.libraryId],
+    foreignColumns: [s2sActionLibrary.id],
+    name: "s2s_action_library_id_fkey",
+  }).onDelete("cascade"),
+]);
+
+export const s2sActionLibrary = pgTable("s2s_action_library", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 100 }).notNull().unique(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("s2s_action_library_name_key").on(table.name),
+  index("s2s_action_library_updated_idx").on(table.updatedAt),
+]);
+
 export const s2sPersona = pgTable("s2s_persona", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: varchar("name", { length: 80 }).notNull(),
@@ -212,6 +254,8 @@ export const s2sConfig = pgTable("s2s_config", {
 ]);
 
 // table aliases
+export const s2sActionTable = s2sAction;
+export const s2sActionLibraryTable = s2sActionLibrary;
 export const s2sConfigTable = s2sConfig;
 export const s2sPersonaTable = s2sPersona;
 export const s2sSessionTable = s2sSession;

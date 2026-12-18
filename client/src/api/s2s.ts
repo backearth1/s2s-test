@@ -3,11 +3,23 @@ import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBac
 import type {
   CloneS2SVoiceRequest,
   CloneS2SVoiceResponse,
+  CreateAvatarLiveRequest,
+  CreateAvatarLiveResponse,
+  CreateS2SActionLibraryRequest,
+  CreateS2SActionRequest,
   CreateS2SPersonaRequest,
   CreateS2SSessionRequest,
   CreateS2SSessionResponse,
+  DeleteS2SActionLibraryResponse,
+  DeleteS2SActionResponse,
   DeleteS2SPersonaResponse,
+  ImportS2SActionsRequest,
+  ImportS2SActionsResponse,
   QwenSdpResponse,
+  S2SAction,
+  S2SActionLibrary,
+  S2SActionLibraryListResponse,
+  S2SActionListResponse,
   S2SAvatarListResponse,
   S2SConfigView,
   S2SPersona,
@@ -17,6 +29,7 @@ import type {
   S2STestRequest,
   S2STestResult,
   S2SVoiceListResponse,
+  UpdateS2SActionRequest,
   UpdateS2SConfigRequest,
   UpdateS2SPersonaRequest,
   UpdateS2SSessionRequest,
@@ -108,4 +121,61 @@ export const s2sApi = {
 
   getSession: (sessionId: string): Promise<S2SSessionDetail> =>
     request('GET', `/api/s2s/sessions/${sessionId}`),
+
+  listActionLibraries: (): Promise<S2SActionLibraryListResponse> =>
+    request('GET', '/api/s2s/action-libraries'),
+
+  createActionLibrary: (
+    payload: CreateS2SActionLibraryRequest,
+  ): Promise<S2SActionLibrary> =>
+    request('POST', '/api/s2s/action-libraries', payload),
+
+  deleteActionLibrary: (
+    libraryId: string,
+  ): Promise<DeleteS2SActionLibraryResponse> =>
+    request('DELETE', `/api/s2s/action-libraries/${libraryId}`),
+
+  listActions: (libraryId: string): Promise<S2SActionListResponse> =>
+    request('GET', `/api/s2s/action-libraries/${libraryId}/actions`),
+
+  createAction: (
+    libraryId: string,
+    payload: CreateS2SActionRequest,
+  ): Promise<S2SAction> =>
+    request('POST', `/api/s2s/action-libraries/${libraryId}/actions`, payload),
+
+  updateAction: (
+    libraryId: string,
+    actionId: string,
+    payload: UpdateS2SActionRequest,
+  ): Promise<S2SAction> =>
+    request(
+      'PATCH',
+      `/api/s2s/action-libraries/${libraryId}/actions/${actionId}`,
+      payload,
+    ),
+
+  deleteAction: (
+    libraryId: string,
+    actionId: string,
+  ): Promise<DeleteS2SActionResponse> =>
+    request(
+      'DELETE',
+      `/api/s2s/action-libraries/${libraryId}/actions/${actionId}`,
+    ),
+
+  importActions: (
+    libraryId: string,
+    payload: ImportS2SActionsRequest,
+  ): Promise<ImportS2SActionsResponse> =>
+    request(
+      'POST',
+      `/api/s2s/action-libraries/${libraryId}/actions/import`,
+      payload,
+    ),
+
+  createAvatarLive: (
+    payload: CreateAvatarLiveRequest,
+  ): Promise<CreateAvatarLiveResponse> =>
+    request('POST', '/api/s2s/avatar-live', payload),
 };
