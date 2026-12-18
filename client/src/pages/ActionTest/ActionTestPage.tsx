@@ -501,6 +501,7 @@ const ActionTestPage = () => {
           actionsLoading={actionsQuery.isLoading && Boolean(selectedLibraryId)}
           actionsError={actionsQuery.isError}
           activeActionId={view.currentActionId}
+          pinActiveAction={isLive}
           onSelectLibrary={setSelectedLibraryId}
           onRefreshLibraries={() => void librariesQuery.refetch()}
           onCreateLibrary={() => setLibraryDialogOpen(true)}

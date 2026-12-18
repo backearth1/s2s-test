@@ -7,6 +7,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -23,6 +24,7 @@ interface ActionLibraryManagerProps {
   actionsLoading: boolean;
   actionsError: boolean;
   activeActionId: string;
+  pinActiveAction: boolean;
   onSelectLibrary: (id: string) => void;
   onRefreshLibraries: () => void;
   onCreateLibrary: () => void;
@@ -43,6 +45,7 @@ export function ActionLibraryManager({
   actionsLoading,
   actionsError,
   activeActionId,
+  pinActiveAction,
   onSelectLibrary,
   onRefreshLibraries,
   onCreateLibrary,
@@ -55,6 +58,38 @@ export function ActionLibraryManager({
 }: ActionLibraryManagerProps) {
   const selectedLibrary =
     libraries.find((item) => item.id === selectedLibraryId) ?? null;
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  const orderedActions = useMemo(() => {
+    const entries = actions.map((action, index) => ({
+      action,
+      ordinal: index + 1,
+    }));
+    if (!pinActiveAction || !activeActionId) {
+      return entries;
+    }
+    const activeIndex = entries.findIndex(
+      (entry) => entry.action.id === activeActionId,
+    );
+    if (activeIndex <= 0) {
+      return entries;
+    }
+    const [active] = entries.splice(activeIndex, 1);
+    return [active, ...entries];
+  }, [actions, activeActionId, pinActiveAction]);
+
+  useEffect(() => {
+    if (!pinActiveAction || !activeActionId) {
+      return;
+    }
+    if (!actions.some((action) => action.id === activeActionId)) {
+      return;
+    }
+    const list = listRef.current;
+    if (list) {
+      list.scrollTop = 0;
+    }
+  }, [actions, activeActionId, pinActiveAction]);
 
   return (
     <aside className="panel flex h-[640px] min-w-0 flex-col overflow-hidden rounded-lg">
@@ -176,7 +211,7 @@ export function ActionLibraryManager({
             </Button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-2">
             {actionsLoading ? (
               <div className="space-y-2">
                 {Array.from({ length: 5 }).map((_, index) => (
@@ -212,7 +247,7 @@ export function ActionLibraryManager({
               </div>
             ) : (
               <div className="space-y-1.5">
-                {actions.map((action, index) => {
+                {orderedActions.map(({ action, ordinal }) => {
                   const active = action.id === activeActionId;
                   return (
                     <div
@@ -225,7 +260,7 @@ export function ActionLibraryManager({
                       )}
                     >
                       <span className="tnum mt-0.5 w-5 shrink-0 text-right text-[10px] text-muted-foreground">
-                        {index + 1}
+                        {ordinal}
                       </span>
                       <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed">
                         {action.content}
@@ -235,7 +270,7 @@ export function ActionLibraryManager({
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7"
-                          aria-label={`编辑第 ${index + 1} 条动作`}
+                          aria-label={`编辑第 ${ordinal} 条动作`}
                           onClick={() => onEditAction(action)}
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -244,7 +279,7 @@ export function ActionLibraryManager({
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-muted-foreground hover:text-status-live"
-                          aria-label={`删除第 ${index + 1} 条动作`}
+                          aria-label={`删除第 ${ordinal} 条动作`}
                           onClick={() => onDeleteAction(action)}
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

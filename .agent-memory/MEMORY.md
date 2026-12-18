@@ -18,6 +18,7 @@
 - 表 `s2s_action_library` / `s2s_action`（library_id 外键级联删除）；接口 `/api/s2s/action-libraries*`、`/api/s2s/avatar-live`（仅创建 Vidu 会话，不要求 Qwen）。
 - `ActionTestEngine` 不接麦克风、音频、Qwen 与 type10，只连 Vidu WS + ARTC，并按可调间隔（默认 5s）循环发送 `type=9`；支持暂停/继续、手动下一条；页面卸载/挂断必须发 type5 并释放 ARTC。
 - 动作测试复用 `ReferenceImagesDialog` 下发 S3 参考图（type11）：直播中应用等待 type12/type104；`referenceBusy` 期间自动计时与手动下发都会跳过/拦截，完成后写「图片」日志，下一次动作在图片生效后执行；开启前选的图在会话建立后先下发再开始动作。
+- 动作测试直播中（`isLive`）动作库列表会把 `currentActionId` 对应的高亮动作排到首位并滚回顶部，列表编号仍保持原顺序；停止后恢复原顺序。
 - 删除动作库后仍 GET 已删库 actions 404：`invalidateQueries` 默认前缀匹配会连带刷新子查询，且列表 refetch 期间自动选中 effect 会用旧数据把 selectedId 选回已删库。修复：列表 invalidate 加 `exact:true`；actionsQuery 的 enabled 要求 `!librariesQuery.isFetching` 且列表包含 selectedId；自动选中 effect 跳过 `isFetching/isError`。
 
 ## Qwen-Omni Realtime WebRTC
