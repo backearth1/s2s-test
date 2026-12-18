@@ -87,43 +87,45 @@ export function AvatarPicker({
         </div>
       ) : null}
 
-      <div
-        className="grid grid-cols-4 gap-1.5"
-        role="radiogroup"
-        aria-label={label}
-      >
-        {avatars.map((avatar) => {
-          const selected = avatar.id === selectedId;
-          return (
-            <button
-              key={avatar.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onSelect(avatar)}
-              disabled={disabled}
-              title={`${avatar.name} · ${avatar.id}`}
-              className={cn(
-                'group overflow-hidden rounded-md border text-left transition-colors duration-200',
-                selected
-                  ? 'border-primary bg-primary/10'
-                  : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-accent/60',
-              )}
-            >
-              <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                <AvatarThumb avatar={avatar} />
-                {selected ? (
-                  <span className="absolute right-1 top-1 rounded-full bg-primary px-1 py-0.5 text-[8px] font-medium leading-none text-primary-foreground">
-                    当前
-                  </span>
-                ) : null}
-              </div>
-              <div className="px-1.5 py-1">
-                <div className="truncate text-[10px]">{avatar.name}</div>
-              </div>
-            </button>
-          );
-        })}
+      <div className="max-h-[min(48vh,420px)] overflow-y-auto overscroll-contain pr-1">
+        <div
+          className="grid grid-cols-4 gap-1.5"
+          role="radiogroup"
+          aria-label={label}
+        >
+          {avatars.map((avatar) => {
+            const selected = avatar.id === selectedId;
+            return (
+              <button
+                key={avatar.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onSelect(avatar)}
+                disabled={disabled}
+                title={`${avatar.name} · ${avatar.id}`}
+                className={cn(
+                  'group overflow-hidden rounded-md border text-left transition-colors duration-200',
+                  selected
+                    ? 'border-primary bg-primary/10'
+                    : 'border-border bg-muted/30 hover:border-primary/50 hover:bg-accent/60',
+                )}
+              >
+                <div className="relative aspect-square w-full overflow-hidden bg-muted">
+                  <AvatarThumb avatar={avatar} />
+                  {selected ? (
+                    <span className="absolute right-1 top-1 rounded-full bg-primary px-1 py-0.5 text-[8px] font-medium leading-none text-primary-foreground">
+                      当前
+                    </span>
+                  ) : null}
+                </div>
+                <div className="px-1.5 py-1">
+                  <div className="truncate text-[10px]">{avatar.name}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

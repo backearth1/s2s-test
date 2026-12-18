@@ -253,7 +253,10 @@ export function ActionTestConsole({
                   />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-[340px] p-3">
+              <PopoverContent
+                align="start"
+                className="max-h-[var(--radix-popover-content-available-height)] w-[340px] overflow-y-auto p-3"
+              >
                 <AvatarPicker
                   avatars={avatars}
                   selectedId={selectedAvatarId}
