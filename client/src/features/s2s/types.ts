@@ -1,3 +1,5 @@
+import type { S2SViduModel } from '@shared/api.interface';
+
 export type S2SPhase =
   | 'idle'
   | 'starting'
@@ -75,6 +77,7 @@ export interface S2SStartInput {
   avatarLabel: string;
   voice: string;
   persona?: string;
+  viduModel: S2SViduModel;
   jitterMs: number;
   actionMaxPerReply: number;
   references?: S2SReferenceImage[];

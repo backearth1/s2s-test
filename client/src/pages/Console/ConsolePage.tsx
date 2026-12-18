@@ -16,11 +16,16 @@ import { PersonaSelect } from '@client/src/components/s2s/persona-select';
 import { ReferenceImagesDialog } from '@client/src/components/s2s/reference-images-dialog';
 import { SessionPanel } from '@client/src/components/s2s/session-panel';
 import { SessionStage } from '@client/src/components/s2s/session-stage';
+import { ViduModelSwitch } from '@client/src/components/s2s/vidu-model-switch';
 import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
 import type { S2SReferenceImage } from '@client/src/features/s2s/types';
+import {
+  resolveS2SViduModel,
+  type S2SViduModel,
+} from '@shared/api.interface';
 
 const ConsolePage = () => {
   const navigate = useNavigate();
@@ -38,6 +43,8 @@ const ConsolePage = () => {
   } = useS2SSession();
 
   const [personaId, setPersonaId] = useState('');
+  const [viduModelOverride, setViduModelOverride] =
+    useState<S2SViduModel | null>(null);
   const [references, setReferences] = useState<S2SReferenceImage[]>([]);
   const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
   const configQuery = useQuery({
@@ -46,6 +53,8 @@ const ConsolePage = () => {
     retry: false,
   });
   const config = configQuery.data;
+  const viduModel =
+    viduModelOverride ?? resolveS2SViduModel(config?.viduModel);
   const personasQuery = useQuery({
     queryKey: ['s2s', 'personas'],
     queryFn: s2sApi.listPersonas,
@@ -103,6 +112,7 @@ const ConsolePage = () => {
           selectedPersona?.avatarLabel || config.avatarLabel || avatarId,
         voice: selectedPersona?.voice || config.qwenVoice || 'Tina',
         persona: selectedPersona?.persona || config.persona.trim() || undefined,
+        viduModel,
         jitterMs: config.jitterMs,
         actionMaxPerReply: config.actionMaxPerReply,
         references,
@@ -205,6 +215,11 @@ const ConsolePage = () => {
             onChange={setPersonaId}
           />
         </div>
+        <ViduModelSwitch
+          value={viduModel}
+          onChange={setViduModelOverride}
+          disabled={isLive || isBusy}
+        />
         <Button
           variant="outline"
           disabled={isBusy}

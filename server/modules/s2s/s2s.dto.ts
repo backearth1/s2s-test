@@ -24,6 +24,7 @@ import {
   S2S_SESSION_STATUSES,
   S2S_TEST_TARGETS,
   S2S_TRANSCRIPT_ROLES,
+  S2S_VIDU_MODELS,
 } from '@shared/api.interface';
 import type {
   CloneS2SVoiceRequest,
@@ -300,6 +301,12 @@ export class CreateS2SSessionDto implements CreateS2SSessionRequest {
   @IsString()
   @MaxLength(12000)
   persona?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @IsIn(S2S_VIDU_MODELS)
+  viduModel?: 'vidu-s2' | 'vidu-s3';
 }
 
 export class QwenSdpDto implements QwenSdpRequest {

@@ -189,7 +189,11 @@ export class S2sController {
       offlineVideos,
     });
 
-    const vidu = await this.viduService.createComponent(row, avatarId);
+    const vidu = await this.viduService.createComponent(
+      row,
+      avatarId,
+      dto.viduModel,
+    );
     const sessionId = await this.sessionService.create({
       engine: dto.engine,
       liveId: vidu.liveId,

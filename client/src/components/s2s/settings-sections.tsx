@@ -18,7 +18,11 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { Switch } from '@client/src/components/ui/switch';
-import { QWEN_MODELS } from '@shared/api.interface';
+import {
+  QWEN_MODELS,
+  S2S_VIDU_MODELS,
+  S2S_VIDU_MODEL_LABELS,
+} from '@shared/api.interface';
 import type { SettingsFormValues } from '@client/src/features/s2s/settings-schema';
 
 interface SectionProps {
@@ -111,10 +115,24 @@ export function ViduSettingsSection({
           name="viduModel"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>数字人模型</FormLabel>
-              <FormControl>
-                <Input placeholder="vidu-s3" {...field} />
-              </FormControl>
+              <FormLabel>默认数字人模型</FormLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <FormControl>
+                  <SelectTrigger onBlur={field.onBlur} ref={field.ref}>
+                    <SelectValue placeholder="选择模型" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {S2S_VIDU_MODELS.map((model) => (
+                    <SelectItem key={model} value={model}>
+                      {S2S_VIDU_MODEL_LABELS[model]} · {model}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                动作测试与体验台默认使用该模型，开始前可在页面顶部临时切换。
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

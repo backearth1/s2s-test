@@ -76,9 +76,15 @@ export class ViduService {
     return payload;
   }
 
-  async createComponent(row: S2SConfigRow, avatarId: string): Promise<ViduSessionCredentials> {
+  async createComponent(
+    row: S2SConfigRow,
+    avatarId: string,
+    modelOverride?: string,
+  ): Promise<ViduSessionCredentials> {
+    const model =
+      modelOverride?.trim() || row.viduModel?.trim() || 'vidu-s3';
     const body: Record<string, unknown> = {
-      model: row.viduModel || 'vidu-s3',
+      model,
       avatar_id: avatarId,
       moderation: 'disabled',
       managed_rtc: { provider: 'artc' },

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
-import type { S2SConfigView, UpdateS2SConfigRequest } from '@shared/api.interface';
+import {
+  S2S_VIDU_MODELS,
+  resolveS2SViduModel,
+  type S2SConfigView,
+  type UpdateS2SConfigRequest,
+} from '@shared/api.interface';
 
 const boundedNumber = (min: number, max: number, hint: string) =>
   z.string().refine((text) => {
@@ -11,7 +16,7 @@ const boundedNumber = (min: number, max: number, hint: string) =>
 export const settingsSchema = z.object({
   viduApiKey: z.string().max(400),
   viduHost: z.string().min(1, '请填写 API 域名'),
-  viduModel: z.string().min(1, '请填写模型'),
+  viduModel: z.enum(S2S_VIDU_MODELS),
   qwenApiKey: z.string().max(400),
   qwenSite: z.enum(['qwencloud', 'aliyun']),
   qwenWorkspace: z.string(),
@@ -30,7 +35,7 @@ export function toFormValues(config: S2SConfigView): SettingsFormValues {
   return {
     viduApiKey: '',
     viduHost: config.viduHost,
-    viduModel: config.viduModel,
+    viduModel: resolveS2SViduModel(config.viduModel),
     qwenApiKey: '',
     qwenSite: config.qwenSite === 'aliyun' ? 'aliyun' : 'qwencloud',
     qwenWorkspace: config.qwenWorkspace,

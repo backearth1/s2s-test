@@ -131,6 +131,7 @@ export class S2SSessionEngine {
         avatarLabel: input.avatarLabel,
         voice: input.voice,
         persona: input.persona,
+        viduModel: input.viduModel,
       });
       this.sessionId = response.sessionId;
       this.offlineVideos = response.offlineVideos ?? [];

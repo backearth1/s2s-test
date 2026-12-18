@@ -3,6 +3,19 @@
 export const S2S_AVAILABLE_ENGINES = ['qwen'] as const;
 export type S2SAvailableEngine = (typeof S2S_AVAILABLE_ENGINES)[number];
 
+export const S2S_VIDU_MODELS = ['vidu-s2', 'vidu-s3'] as const;
+export type S2SViduModel = (typeof S2S_VIDU_MODELS)[number];
+export const isS2SViduModel = (value: string): value is S2SViduModel =>
+  (S2S_VIDU_MODELS as readonly string[]).includes(value);
+export const S2S_VIDU_MODEL_LABELS: Record<S2SViduModel, string> = {
+  'vidu-s2': 'S2',
+  'vidu-s3': 'S3',
+};
+export function resolveS2SViduModel(value?: string): S2SViduModel {
+  const trimmed = (value ?? '').trim();
+  return isS2SViduModel(trimmed) ? trimmed : 'vidu-s3';
+}
+
 export const S2S_ENGINE_CATALOG = [
   {
     id: 'qwen',
@@ -369,6 +382,7 @@ export interface ImportS2SActionsResponse {
 
 export interface CreateAvatarLiveRequest {
   avatarId: string;
+  viduModel?: S2SViduModel;
 }
 
 export interface CreateAvatarLiveResponse {
@@ -439,6 +453,7 @@ export interface CreateS2SSessionRequest {
   avatarLabel?: string;
   voice?: string;
   persona?: string;
+  viduModel?: S2SViduModel;
 }
 
 export interface CreateS2SSessionResponse {

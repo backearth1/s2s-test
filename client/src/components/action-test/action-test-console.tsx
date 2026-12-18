@@ -28,12 +28,13 @@ import {
   AvatarPicker,
   AvatarThumb,
 } from '@client/src/components/s2s/avatar-picker';
+import { ViduModelSwitch } from '@client/src/components/s2s/vidu-model-switch';
 import { cn } from '@client/src/lib/utils';
 import type {
   ActionTestLogEntry,
   ActionTestView,
 } from '@client/src/features/s2s/action-test-engine';
-import type { S2SAvatar } from '@shared/api.interface';
+import type { S2SAvatar, S2SViduModel } from '@shared/api.interface';
 
 interface ActionTestConsoleProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -48,6 +49,8 @@ interface ActionTestConsoleProps {
   actionCount: number;
   referenceCount: number;
   referenceSummary: string;
+  viduModel: S2SViduModel;
+  onViduModelChange: (model: S2SViduModel) => void;
   onSelectAvatar: (avatarId: string) => void;
   onRefreshAvatars: () => void;
   onIntervalChange: (value: string) => void;
@@ -90,6 +93,8 @@ export function ActionTestConsole({
   actionCount,
   referenceCount,
   referenceSummary,
+  viduModel,
+  onViduModelChange,
   onSelectAvatar,
   onRefreshAvatars,
   onIntervalChange,
@@ -214,7 +219,7 @@ export function ActionTestConsole({
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
-                  className="w-[230px] justify-between gap-2 bg-muted/40 font-normal"
+                  className="w-[200px] justify-between gap-2 bg-muted/40 font-normal"
                   aria-label="选择角色形象"
                   title={
                     selectedAvatar
@@ -287,6 +292,12 @@ export function ActionTestConsole({
               />
             </Button>
           </div>
+
+          <ViduModelSwitch
+            value={viduModel}
+            onChange={onViduModelChange}
+            disabled={isLive || isBusy}
+          />
 
           <div className="flex items-center gap-1.5">
             <span className="shrink-0 text-[11px] text-muted-foreground">间隔</span>

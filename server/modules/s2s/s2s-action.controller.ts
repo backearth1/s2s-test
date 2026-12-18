@@ -137,7 +137,11 @@ export class S2sActionController {
     if (!row.viduApiKey) {
       throw new BadRequestException('未配置 Vidu API Key，请先在配置页填写');
     }
-    const vidu = await this.viduService.createComponent(row, dto.avatarId.trim());
+    const vidu = await this.viduService.createComponent(
+      row,
+      dto.avatarId.trim(),
+      dto.viduModel,
+    );
     return { liveId: vidu.liveId, vidu };
   }
 }

@@ -35,11 +35,13 @@ import { useActionTestSession } from '@client/src/hooks/use-action-test-session'
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import {
   S2S_ACTION_EVALUATION_LABELS,
+  resolveS2SViduModel,
   type S2SAction,
   type S2SActionEvaluation,
   type S2SActionLibrary,
   type S2SActionListResponse,
   type S2SAvatar,
+  type S2SViduModel,
 } from '@shared/api.interface';
 
 const EMPTY_LIBRARIES: S2SActionLibrary[] = [];
@@ -84,6 +86,8 @@ const ActionTestPage = () => {
 
   const [selectedLibraryId, setSelectedLibraryId] = useState('');
   const [selectedAvatarId, setSelectedAvatarId] = useState('');
+  const [viduModelOverride, setViduModelOverride] =
+    useState<S2SViduModel | null>(null);
   const [intervalInput, setIntervalInput] = useState('5');
   const [references, setReferences] = useState<S2SReferenceImage[]>([]);
   const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
@@ -121,6 +125,8 @@ const ActionTestPage = () => {
   });
 
   const config = configQuery.data;
+  const viduModel =
+    viduModelOverride ?? resolveS2SViduModel(config?.viduModel);
   const libraries = librariesQuery.data?.items ?? EMPTY_LIBRARIES;
   const selectedLibrary =
     libraries.find((item) => item.id === selectedLibraryId) ?? null;
@@ -384,6 +390,7 @@ const ActionTestPage = () => {
     try {
       await start({
         avatarId: selectedAvatarId,
+        viduModel,
         queue: actions,
         intervalMs: intervalSec * 1000,
         autoDispatch: true,
@@ -619,6 +626,8 @@ const ActionTestPage = () => {
           onToggleAuto={() => setAutoDispatch(!view.autoDispatch)}
           onManualDispatch={handleManualDispatch}
           onOpenReferences={() => setReferenceDialogOpen(true)}
+          viduModel={viduModel}
+          onViduModelChange={setViduModelOverride}
         />
       </div>
 

@@ -1,6 +1,6 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
-import type { S2SAction } from '@shared/api.interface';
+import type { S2SAction, S2SViduModel } from '@shared/api.interface';
 import { s2sApi } from '@client/src/api/s2s';
 
 import { joinArtc, type ArtcSession } from './artc';
@@ -50,6 +50,7 @@ export interface ActionTestView {
 
 export interface ActionTestStartInput {
   avatarId: string;
+  viduModel: S2SViduModel;
   queue: S2SAction[];
   intervalMs: number;
   autoDispatch: boolean;
@@ -118,6 +119,7 @@ export class ActionTestEngine {
     try {
       const response = await s2sApi.createAvatarLive({
         avatarId: input.avatarId,
+        viduModel: input.viduModel,
       });
       this.patch({ liveId: response.liveId });
 

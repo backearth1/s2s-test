@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsIn,
+  IsOptional,
   IsString,
   MaxLength,
   MinLength,
@@ -11,6 +12,7 @@ import {
 
 import {
   S2S_ACTION_EVALUATIONS,
+  S2S_VIDU_MODELS,
   type CreateAvatarLiveRequest,
   type CreateS2SActionLibraryRequest,
   type CreateS2SActionRequest,
@@ -78,4 +80,10 @@ export class CreateAvatarLiveDto implements CreateAvatarLiveRequest {
   @MinLength(1)
   @MaxLength(160)
   avatarId!: string;
+
+  @IsOptional()
+  @Transform(trimString)
+  @IsString()
+  @IsIn(S2S_VIDU_MODELS)
+  viduModel?: 'vidu-s2' | 'vidu-s3';
 }
