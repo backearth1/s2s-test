@@ -1,6 +1,21 @@
 import { z } from 'zod';
 
-import type { S2SPersona } from '@shared/api.interface';
+import type { S2SPersona, S2SPersonaOfflineVideo } from '@shared/api.interface';
+
+export const personaOfflineVideoSchema = z.object({
+  localId: z.string(),
+  triggerCondition: z
+    .string()
+    .trim()
+    .min(1, '请输入触发条件')
+    .max(1000, '最多 1000 个字符'),
+  bucketId: z.string().max(200),
+  filePath: z.string().max(1000),
+  fileName: z
+    .string()
+    .min(1, '请上传离线视频')
+    .max(255, '文件名最多 255 个字符'),
+});
 
 export const personaSchema = z.object({
   name: z.string().trim().min(1, '请输入人设名称').max(80, '最多 80 个字符'),
@@ -12,10 +27,31 @@ export const personaSchema = z.object({
     .trim()
     .min(1, '请输入人设文本')
     .max(12000, '最多 12000 个字符'),
-  triggerCondition: z.string().trim().max(1000, '最多 1000 个字符'),
+  offlineVideos: z.array(personaOfflineVideoSchema),
 });
 
+export type PersonaOfflineVideoFormValues = z.infer<
+  typeof personaOfflineVideoSchema
+>;
 export type PersonaFormValues = z.infer<typeof personaSchema>;
+
+export function createVideoLocalId(): string {
+  return `video-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+function toOfflineVideoFormValue(
+  video: S2SPersonaOfflineVideo,
+): PersonaOfflineVideoFormValues {
+  return {
+    localId: createVideoLocalId(),
+    triggerCondition: video.triggerCondition,
+    bucketId: video.bucketId,
+    filePath: video.filePath,
+    fileName: video.fileName,
+  };
+}
 
 export const emptyPersonaForm: PersonaFormValues = {
   name: '',
@@ -23,14 +59,14 @@ export const emptyPersonaForm: PersonaFormValues = {
   avatarLabel: '',
   voice: 'Tina',
   persona: '',
-  triggerCondition: '',
+  offlineVideos: [],
 };
 
 export function toPersonaFormValues(
   persona: S2SPersona | null,
 ): PersonaFormValues {
   if (!persona) {
-    return { ...emptyPersonaForm };
+    return { ...emptyPersonaForm, offlineVideos: [] };
   }
   return {
     name: persona.name,
@@ -38,6 +74,6 @@ export function toPersonaFormValues(
     avatarLabel: persona.avatarLabel,
     voice: persona.voice,
     persona: persona.persona,
-    triggerCondition: persona.triggerCondition,
+    offlineVideos: persona.offlineVideos.map(toOfflineVideoFormValue),
   };
 }

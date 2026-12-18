@@ -172,6 +172,10 @@ export const s2sPersona = pgTable("s2s_persona", {
   offlineVideoBucketId: varchar("offline_video_bucket_id", { length: 200 }),
   offlineVideoFilePath: text("offline_video_file_path"),
   offlineVideoName: varchar("offline_video_name", { length: 255 }),
+  /**
+   * @type { triggerCondition: string; bucketId: string; filePath: string; fileName: string }[]
+   */
+  offlineVideos: jsonb("offline_videos").notNull().default('[]'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

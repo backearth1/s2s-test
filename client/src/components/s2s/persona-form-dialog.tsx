@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { FileVideo, Loader2, Save, Upload, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Loader2, Save } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -11,6 +11,7 @@ import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 
 import { s2sApi } from '@client/src/api/s2s';
 import { AvatarPicker } from '@client/src/components/s2s/avatar-picker';
+import { OfflineVideoRuleList } from '@client/src/components/s2s/offline-video-rule-list';
 import { Button } from '@client/src/components/ui/button';
 import {
   Dialog,
@@ -23,7 +24,6 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -50,6 +50,7 @@ import type {
   CreateS2SPersonaRequest,
   S2SAvatar,
   S2SPersona,
+  S2SPersonaOfflineVideo,
   S2SVoice,
 } from '@shared/api.interface';
 
@@ -100,10 +101,8 @@ export function PersonaFormDialog({
   onOpenChange,
 }: PersonaFormDialogProps) {
   const queryClient = useQueryClient();
-  const videoInputRef = useRef<HTMLInputElement | null>(null);
-  const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [videoName, setVideoName] = useState('');
-  const [videoError, setVideoError] = useState('');
+  const [pendingFiles, setPendingFiles] = useState<Record<string, File>>({});
+  const [videoErrors, setVideoErrors] = useState<Record<string, string>>({});
   const form = useForm<PersonaFormValues>({
     resolver: zodResolver(personaSchema),
     defaultValues: toPersonaFormValues(null),
@@ -112,16 +111,32 @@ export function PersonaFormDialog({
   useEffect(() => {
     if (open) {
       form.reset(toPersonaFormValues(persona));
-      setVideoFile(null);
-      setVideoName(persona?.offlineVideoName ?? '');
-      setVideoError('');
-      if (videoInputRef.current) {
-        videoInputRef.current.value = '';
-      }
+      setPendingFiles({});
+      setVideoErrors({});
     }
   }, [form, open, persona]);
 
-  const handleVideoChange = (
+  const clearVideoMeta = (localId: string): void => {
+    setPendingFiles((prev) => {
+      if (!(localId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[localId];
+      return next;
+    });
+    setVideoErrors((prev) => {
+      if (!(localId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[localId];
+      return next;
+    });
+  };
+
+  const handleSelectFile = (
+    localId: string,
     event: React.ChangeEvent<HTMLInputElement>,
   ): void => {
     const file = event.target.files?.[0];
@@ -131,87 +146,122 @@ export function PersonaFormDialog({
     }
     const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
     if (!VIDEO_EXTENSIONS.has(extension)) {
-      setVideoError('仅支持 MP4、MOV、WebM 格式');
+      setVideoErrors((prev) => ({
+        ...prev,
+        [localId]: '仅支持 MP4、MOV、WebM 格式',
+      }));
       return;
     }
     if (file.size > MAX_VIDEO_BYTES) {
-      setVideoError('视频文件不能超过 100 MB');
+      setVideoErrors((prev) => ({
+        ...prev,
+        [localId]: '视频文件不能超过 100 MB',
+      }));
       return;
     }
     if (file.name.length > 255) {
-      setVideoError('视频文件名不能超过 255 个字符');
+      setVideoErrors((prev) => ({
+        ...prev,
+        [localId]: '视频文件名不能超过 255 个字符',
+      }));
       return;
     }
-    setVideoError('');
-    setVideoFile(file);
-    setVideoName(file.name);
+    setVideoErrors((prev) => {
+      if (!(localId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[localId];
+      return next;
+    });
+    setPendingFiles((prev) => ({ ...prev, [localId]: file }));
+    const index = form
+      .getValues('offlineVideos')
+      .findIndex((item) => item.localId === localId);
+    if (index >= 0) {
+      form.setValue(`offlineVideos.${index}.fileName`, file.name, {
+        shouldValidate: true,
+      });
+    }
   };
 
-  const handleRemoveVideo = (): void => {
-    setVideoFile(null);
-    setVideoName('');
-    setVideoError('');
-    if (videoInputRef.current) {
-      videoInputRef.current.value = '';
+  const handleRemoveVideo = (localId: string): void => {
+    clearVideoMeta(localId);
+    const index = form
+      .getValues('offlineVideos')
+      .findIndex((item) => item.localId === localId);
+    if (index < 0) {
+      return;
     }
+    form.setValue(`offlineVideos.${index}.fileName`, '', {
+      shouldValidate: true,
+    });
+    form.setValue(`offlineVideos.${index}.bucketId`, '');
+    form.setValue(`offlineVideos.${index}.filePath`, '');
+  };
+
+  const handleRemoveRow = (localId: string): void => {
+    clearVideoMeta(localId);
   };
 
   const saveMutation = useMutation({
     mutationFn: async (values: PersonaFormValues) => {
-      let offlineVideoBucketId = '';
-      let offlineVideoFilePath = '';
-      let offlineVideoName = '';
-      if (videoFile) {
-        const dataloom = await getDataloom();
-        const bucketId =
-          persona?.offlineVideoBucketId || getDefaultBucketId();
-        const bucket = dataloom.storage.from(bucketId);
-        const { data, error } = persona?.offlineVideoFilePath
-          ? await bucket.uploadFile(videoFile, {
-              filePath: persona.offlineVideoFilePath,
-              upsert: true,
-            })
-          : await bucket.uploadFile(videoFile);
-        if (error || !data) {
-          if (error) {
-            logger.error('离线视频上传失败', error);
+      const offlineVideos: S2SPersonaOfflineVideo[] = [];
+      let dataloom: Awaited<ReturnType<typeof getDataloom>> | null = null;
+      let uploadedCount = 0;
+      for (const item of values.offlineVideos) {
+        const pendingFile = pendingFiles[item.localId];
+        if (pendingFile) {
+          if (uploadedCount > 0) {
+            await new Promise<void>((resolve) => {
+              window.setTimeout(resolve, 200);
+            });
           }
-          throw new Error(getUploadErrorMessage(error));
+          dataloom = dataloom ?? (await getDataloom());
+          const bucketId = item.bucketId || getDefaultBucketId();
+          const bucket = dataloom.storage.from(bucketId);
+          const { data, error } = item.filePath
+            ? await bucket.uploadFile(pendingFile, {
+                filePath: item.filePath,
+                upsert: true,
+              })
+            : await bucket.uploadFile(pendingFile);
+          if (error || !data) {
+            if (error) {
+              logger.error('离线视频上传失败', error);
+            }
+            throw new Error(getUploadErrorMessage(error));
+          }
+          uploadedCount += 1;
+          offlineVideos.push({
+            triggerCondition: item.triggerCondition,
+            bucketId: data.bucket_id,
+            filePath: data.file_path,
+            fileName: pendingFile.name,
+          });
+          continue;
         }
-        offlineVideoBucketId = data.bucket_id;
-        offlineVideoFilePath = data.file_path;
-        offlineVideoName = videoFile.name;
-      } else if (
-        videoName &&
-        persona?.offlineVideoBucketId &&
-        persona?.offlineVideoFilePath
-      ) {
-        offlineVideoBucketId = persona.offlineVideoBucketId;
-        offlineVideoFilePath = persona.offlineVideoFilePath;
-        offlineVideoName = videoName;
+        if (!item.bucketId || !item.filePath || !item.fileName) {
+          throw new Error('请为每个触发条件上传离线视频');
+        }
+        offlineVideos.push({
+          triggerCondition: item.triggerCondition,
+          bucketId: item.bucketId,
+          filePath: item.filePath,
+          fileName: item.fileName,
+        });
       }
+
       const payload: CreateS2SPersonaRequest = {
         name: values.name,
         avatarId: values.avatarId,
         avatarLabel: values.avatarLabel,
         voice: values.voice,
         persona: values.persona,
-        triggerCondition: values.triggerCondition,
-        ...(offlineVideoFilePath
-          ? {
-              offlineVideoBucketId,
-              offlineVideoFilePath,
-              offlineVideoName,
-            }
-          : {}),
+        offlineVideos,
       };
       if (persona) {
-        return s2sApi.updatePersona(persona.id, {
-          ...payload,
-          ...(!offlineVideoFilePath && persona.offlineVideoFilePath
-            ? { clearOfflineVideo: true }
-            : {}),
-        });
+        return s2sApi.updatePersona(persona.id, payload);
       }
       return s2sApi.createPersona(payload);
     },
@@ -227,21 +277,6 @@ export function PersonaFormDialog({
   });
 
   const onSubmit: SubmitHandler<PersonaFormValues> = (values) => {
-    const hasVideo = Boolean(
-      videoFile ||
-        (videoName && persona?.offlineVideoBucketId && persona?.offlineVideoFilePath),
-    );
-    if (hasVideo && !values.triggerCondition) {
-      form.setError('triggerCondition', {
-        message: '上传视频后请填写触发条件',
-      });
-      return;
-    }
-    if (!hasVideo && values.triggerCondition) {
-      setVideoError('填写触发条件后请上传离线视频，或清空触发条件');
-      return;
-    }
-    setVideoError('');
     saveMutation.mutate(values);
   };
 
@@ -256,7 +291,7 @@ export function PersonaFormDialog({
         <DialogHeader>
           <DialogTitle>{persona ? '编辑人设' : '新建人设'}</DialogTitle>
           <DialogDescription>
-            形象、人设文本、音色与离线视频跟随这条人设；模型、动作、温度等其余参数继续使用全局配置。
+            形象、人设文本、音色与离线视频规则跟随这条人设；模型、动作、温度等其余参数继续使用全局配置。
           </DialogDescription>
         </DialogHeader>
 
@@ -414,100 +449,15 @@ export function PersonaFormDialog({
               )}
             />
 
-            <div className="space-y-3 rounded-md border border-border/70 bg-muted/20 p-3.5">
-              <div>
-                <div className="text-[12px] font-medium">离线视频播放</div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                  用户问题命中触发条件时，Qwen 会调用 play_offline_video，Vidu 直播画面切换为该离线视频播放。
-                </p>
-              </div>
-
-              <FormField
-                control={form.control}
-                name="triggerCondition"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>触发条件</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        {...field}
-                        rows={3}
-                        maxLength={1000}
-                        placeholder="例如：当用户说“跳个舞”“来段舞蹈”或明确要求你跳舞时"
-                        className="min-h-[84px] resize-y"
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      用自然语言描述触发场景，Qwen 根据用户问题判断是否命中。
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div>
-                <div className="text-[12px] font-medium">离线视频</div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <input
-                    ref={videoInputRef}
-                    type="file"
-                    accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
-                    className="hidden"
-                    onChange={handleVideoChange}
-                    aria-label="选择离线视频"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => videoInputRef.current?.click()}
-                    disabled={saveMutation.isPending}
-                  >
-                    <Upload
-                      className="mr-1.5 h-3.5 w-3.5"
-                      aria-hidden="true"
-                    />
-                    {videoName ? '更换视频' : '上传视频'}
-                  </Button>
-                  {videoName ? (
-                    <>
-                      <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <FileVideo
-                          className="h-3.5 w-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{videoName}</span>
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 shrink-0"
-                        aria-label="移除离线视频"
-                        onClick={handleRemoveVideo}
-                        disabled={saveMutation.isPending}
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                    </>
-                  ) : (
-                    <span className="text-[11px] text-muted-foreground">
-                      MP4 / MOV / WebM，≤100 MB
-                    </span>
-                  )}
-                </div>
-                {videoFile ? (
-                  <div className="mt-1 text-[10px] text-muted-foreground">
-                    待保存上传 · {(videoFile.size / 1024 / 1024).toFixed(1)} MB
-                  </div>
-                ) : null}
-                {videoError ? (
-                  <div className="mt-1 text-[11px] text-status-live">
-                    {videoError}
-                  </div>
-                ) : null}
-              </div>
-            </div>
+            <OfflineVideoRuleList
+              form={form}
+              pendingFiles={pendingFiles}
+              videoErrors={videoErrors}
+              disabled={saveMutation.isPending}
+              onSelectFile={handleSelectFile}
+              onRemoveVideo={handleRemoveVideo}
+              onRemoveRow={handleRemoveRow}
+            />
 
             <DialogFooter>
               <Button

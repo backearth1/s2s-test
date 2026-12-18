@@ -34,7 +34,7 @@
 - 体验台顶部只保留人设选择、参考图与开始/挂断，全局配置/人设库/会话记录走左侧栏；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
 - 舞台上不要放 `.stage-frame::after` 这类内描边叠框，视频画面只保留外层容器边框。
-- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona；体验台选择后只覆盖这三项，模型、温度、动作、喂流继续读 `s2s_config`，不选走旧全局默认兜底。全局设置只保留凭证、音色、动作与缓冲；默认人设/默认形象仅在人设库维护。
+- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona 及多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）；Qwen 注册 `play_offline_video(video_index)` FC，命中后 Vidu 发 `type=16 switch_avatar` 播放对应离线视频。体验台选择后覆盖这些配置，模型、温度、动作、喂流继续读 `s2s_config`，不选走旧全局默认兜底。全局设置只保留凭证、音色、动作与缓冲；默认人设/默认形象仅在人设库维护。
 
 ## Qwen 只把动作说进语音、不调用 perform_action
 

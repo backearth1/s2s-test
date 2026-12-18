@@ -30,6 +30,7 @@ import type {
   CreateS2SPersonaRequest,
   CreateS2SSessionRequest,
   QwenSdpRequest,
+  S2SPersonaOfflineVideo,
   S2STestRequest,
   S2STranscriptItem,
   UpdateS2SConfigRequest,
@@ -154,6 +155,32 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   jitterMs?: number;
 }
 
+export class S2SPersonaOfflineVideoDto implements S2SPersonaOfflineVideo {
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  triggerCondition!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  bucketId!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  filePath!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  fileName!: string;
+}
+
 export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @Transform(trimOptionalString)
   @IsString()
@@ -185,28 +212,11 @@ export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   persona!: string;
 
   @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(1000)
-  triggerCondition?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(200)
-  offlineVideoBucketId?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(1000)
-  offlineVideoFilePath?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(255)
-  offlineVideoName?: string;
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => S2SPersonaOfflineVideoDto)
+  offlineVideos?: S2SPersonaOfflineVideoDto[];
 }
 
 export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
@@ -245,32 +255,11 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
   persona?: string;
 
   @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(1000)
-  triggerCondition?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(200)
-  offlineVideoBucketId?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(1000)
-  offlineVideoFilePath?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(255)
-  offlineVideoName?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  clearOfflineVideo?: boolean;
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => S2SPersonaOfflineVideoDto)
+  offlineVideos?: S2SPersonaOfflineVideoDto[];
 }
 
 export class S2STestDto implements S2STestRequest {

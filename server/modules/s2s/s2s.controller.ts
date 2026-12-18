@@ -174,19 +174,19 @@ export class S2sController {
       (avatarId === row.avatarId ? (row.avatarLabel ?? '') : '') ||
       avatarId;
 
-    let offlineVideo: S2SOfflineVideoConfig | null = null;
+    let offlineVideos: S2SOfflineVideoConfig[] = [];
     const personaId = dto.personaId?.trim();
     if (personaId) {
       const persona = await this.personaService.findRow(personaId);
       if (persona) {
-        offlineVideo = await this.personaService.resolveOfflineVideo(persona);
+        offlineVideos = await this.personaService.resolveOfflineVideos(persona);
       }
     }
 
     const qwen = this.qwenService.buildRealtimeConfig(row, {
       voice,
       persona: dto.persona,
-      offlineVideo,
+      offlineVideos,
     });
 
     const vidu = await this.viduService.createComponent(row, avatarId);
@@ -205,7 +205,7 @@ export class S2sController {
       liveId: vidu.liveId,
       vidu,
       qwen,
-      offlineVideo,
+      offlineVideos,
     };
   }
 

@@ -102,19 +102,24 @@ function PersonaCard({
         {persona.persona}
       </p>
 
-      {persona.offlineVideoName || persona.triggerCondition ? (
-        <div className="mt-2 space-y-1">
-          {persona.offlineVideoName ? (
-            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <FileVideo className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                离线视频 · {persona.offlineVideoName}
-              </span>
+      {persona.offlineVideos.length > 0 ? (
+        <div className="mt-2 space-y-1.5">
+          {persona.offlineVideos.slice(0, 2).map((video, index) => (
+            <div key={`${video.filePath}-${index}`} className="space-y-0.5">
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <FileVideo className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  触发视频 {index + 1} · {video.fileName}
+                </span>
+              </div>
+              <p className="line-clamp-2 text-[11px] text-muted-foreground">
+                触发条件：{video.triggerCondition}
+              </p>
             </div>
-          ) : null}
-          {persona.triggerCondition ? (
-            <p className="line-clamp-2 text-[11px] text-muted-foreground">
-              触发条件：{persona.triggerCondition}
+          ))}
+          {persona.offlineVideos.length > 2 ? (
+            <p className="text-[10px] text-muted-foreground">
+              另有 {persona.offlineVideos.length - 2} 条触发规则
             </p>
           ) : null}
         </div>
@@ -218,7 +223,7 @@ const PersonasPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[720px] text-[13px] text-muted-foreground">
-            每条人设保存形象、人设文本、音色，以及可选的离线视频触发条件与视频。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
+            每条人设保存形象、人设文本、音色，以及可选的多个离线视频触发条件与对应视频。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
           </p>
         </div>
         <div className="flex items-center gap-2">

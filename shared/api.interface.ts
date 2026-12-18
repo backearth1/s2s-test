@@ -248,6 +248,13 @@ export interface S2SAvatarListResponse {
   items: S2SAvatar[];
 }
 
+export interface S2SPersonaOfflineVideo {
+  triggerCondition: string;
+  bucketId: string;
+  filePath: string;
+  fileName: string;
+}
+
 export interface S2SPersona {
   id: string;
   name: string;
@@ -255,10 +262,7 @@ export interface S2SPersona {
   avatarLabel: string;
   voice: string;
   persona: string;
-  triggerCondition: string;
-  offlineVideoBucketId: string | null;
-  offlineVideoFilePath: string | null;
-  offlineVideoName: string | null;
+  offlineVideos: S2SPersonaOfflineVideo[];
   createdAt: string;
   updatedAt: string;
 }
@@ -273,10 +277,7 @@ export interface CreateS2SPersonaRequest {
   avatarLabel: string;
   voice: string;
   persona: string;
-  triggerCondition?: string;
-  offlineVideoBucketId?: string;
-  offlineVideoFilePath?: string;
-  offlineVideoName?: string;
+  offlineVideos?: S2SPersonaOfflineVideo[];
 }
 
 export interface UpdateS2SPersonaRequest {
@@ -285,11 +286,7 @@ export interface UpdateS2SPersonaRequest {
   avatarLabel?: string;
   voice?: string;
   persona?: string;
-  triggerCondition?: string;
-  offlineVideoBucketId?: string;
-  offlineVideoFilePath?: string;
-  offlineVideoName?: string;
-  clearOfflineVideo?: boolean;
+  offlineVideos?: S2SPersonaOfflineVideo[];
 }
 
 export interface DeleteS2SPersonaResponse {
@@ -449,7 +446,7 @@ export interface CreateS2SSessionResponse {
   liveId: string;
   vidu: ViduSessionCredentials;
   qwen: QwenRealtimeConfig;
-  offlineVideo: S2SOfflineVideoConfig | null;
+  offlineVideos: S2SOfflineVideoConfig[];
 }
 
 export interface QwenSdpRequest {

@@ -19,10 +19,59 @@ import type {
   S2SOfflineVideoConfig,
   S2SPersona,
   S2SPersonaListResponse,
+  S2SPersonaOfflineVideo,
   UpdateS2SPersonaRequest,
 } from '@shared/api.interface';
 
 export type S2SPersonaRow = typeof s2sPersona.$inferSelect;
+
+function normalizeOfflineVideos(
+  items: S2SPersonaOfflineVideo[] | undefined,
+): S2SPersonaOfflineVideo[] {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+  const result: S2SPersonaOfflineVideo[] = [];
+  for (const item of items) {
+    const triggerCondition = item.triggerCondition.trim();
+    const bucketId = item.bucketId.trim();
+    const filePath = item.filePath.trim();
+    const fileName = item.fileName.trim();
+    if (!triggerCondition || !bucketId || !filePath || !fileName) {
+      continue;
+    }
+    result.push({ triggerCondition, bucketId, filePath, fileName });
+  }
+  return result;
+}
+
+function parseStoredOfflineVideos(value: unknown): S2SPersonaOfflineVideo[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const result: S2SPersonaOfflineVideo[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const triggerCondition =
+      typeof record.triggerCondition === 'string'
+        ? record.triggerCondition.trim()
+        : '';
+    const bucketId =
+      typeof record.bucketId === 'string' ? record.bucketId.trim() : '';
+    const filePath =
+      typeof record.filePath === 'string' ? record.filePath.trim() : '';
+    const fileName =
+      typeof record.fileName === 'string' ? record.fileName.trim() : '';
+    if (!triggerCondition || !bucketId || !filePath || !fileName) {
+      continue;
+    }
+    result.push({ triggerCondition, bucketId, filePath, fileName });
+  }
+  return result;
+}
 
 @Injectable()
 export class S2sPersonaService {
@@ -41,10 +90,7 @@ export class S2sPersonaService {
       avatarLabel: row.avatarLabel,
       voice: row.voice,
       persona: row.persona,
-      triggerCondition: row.triggerCondition ?? '',
-      offlineVideoBucketId: row.offlineVideoBucketId ?? null,
-      offlineVideoFilePath: row.offlineVideoFilePath ?? null,
-      offlineVideoName: row.offlineVideoName ?? null,
+      offlineVideos: parseStoredOfflineVideos(row.offlineVideos),
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : '',
     };
@@ -59,23 +105,25 @@ export class S2sPersonaService {
     return rows[0] ?? null;
   }
 
-  async resolveOfflineVideo(
+  async resolveOfflineVideos(
     row: S2SPersonaRow,
-  ): Promise<S2SOfflineVideoConfig | null> {
-    const triggerCondition = (row.triggerCondition ?? '').trim();
-    const bucketId = row.offlineVideoBucketId?.trim() ?? '';
-    const filePath = row.offlineVideoFilePath?.trim() ?? '';
-    if (!triggerCondition || !bucketId || !filePath) {
-      return null;
+  ): Promise<S2SOfflineVideoConfig[]> {
+    const items = parseStoredOfflineVideos(row.offlineVideos);
+    if (items.length === 0) {
+      return [];
     }
     try {
-      const videoUrl = await this.fileService
-        .from(bucketId)
-        .createSignedUrl(filePath, 21600);
-      if (!/^https?:\/\//iu.test(videoUrl)) {
-        throw new Error('签名 URL 不是 HTTP(S) 地址');
-      }
-      return { triggerCondition, videoUrl };
+      return await Promise.all(
+        items.map(async (item) => {
+          const videoUrl = await this.fileService
+            .from(item.bucketId)
+            .createSignedUrl(item.filePath, 21600);
+          if (!/^https?:\/\//iu.test(videoUrl)) {
+            throw new Error('签名 URL 不是 HTTP(S) 地址');
+          }
+          return { triggerCondition: item.triggerCondition, videoUrl };
+        }),
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error('离线视频签名失败', message);
@@ -103,10 +151,8 @@ export class S2sPersonaService {
         avatarLabel: dto.avatarLabel.trim(),
         voice: dto.voice.trim(),
         persona: dto.persona.trim(),
-        triggerCondition: dto.triggerCondition?.trim() ?? '',
-        offlineVideoBucketId: dto.offlineVideoBucketId?.trim() || null,
-        offlineVideoFilePath: dto.offlineVideoFilePath?.trim() || null,
-        offlineVideoName: dto.offlineVideoName?.trim() || null,
+        triggerCondition: '',
+        offlineVideos: normalizeOfflineVideos(dto.offlineVideos),
         ...(userId ? { createdBy: userId, updatedBy: userId } : {}),
       })
       .returning();
@@ -136,23 +182,8 @@ export class S2sPersonaService {
     if (dto.persona !== undefined) {
       patch.persona = dto.persona.trim();
     }
-    if (dto.triggerCondition !== undefined) {
-      patch.triggerCondition = dto.triggerCondition.trim();
-    }
-    if (dto.clearOfflineVideo) {
-      patch.offlineVideoBucketId = null;
-      patch.offlineVideoFilePath = null;
-      patch.offlineVideoName = null;
-    } else {
-      if (dto.offlineVideoBucketId !== undefined) {
-        patch.offlineVideoBucketId = dto.offlineVideoBucketId.trim() || null;
-      }
-      if (dto.offlineVideoFilePath !== undefined) {
-        patch.offlineVideoFilePath = dto.offlineVideoFilePath.trim() || null;
-      }
-      if (dto.offlineVideoName !== undefined) {
-        patch.offlineVideoName = dto.offlineVideoName.trim() || null;
-      }
+    if (dto.offlineVideos !== undefined) {
+      patch.offlineVideos = normalizeOfflineVideos(dto.offlineVideos);
     }
     if (userId) {
       patch.updatedBy = userId;
