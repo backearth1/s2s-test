@@ -8,6 +8,7 @@ import {
   type ActionTestTrigger,
   type ActionTestView,
 } from '@client/src/features/s2s/action-test-engine';
+import type { S2SReferenceImage } from '@client/src/features/s2s/types';
 import type { S2SAction } from '@shared/api.interface';
 
 export interface UseActionTestSessionResult {
@@ -19,6 +20,7 @@ export interface UseActionTestSessionResult {
   setIntervalMs: (ms: number) => void;
   setAutoDispatch: (enabled: boolean) => void;
   dispatchNext: (trigger?: ActionTestTrigger) => boolean;
+  applyReferenceImages: (images: S2SReferenceImage[]) => Promise<boolean>;
 }
 
 export function useActionTestSession(): UseActionTestSessionResult {
@@ -56,6 +58,13 @@ export function useActionTestSession(): UseActionTestSessionResult {
     return engineRef.current?.dispatchNext(trigger) ?? false;
   }, []);
 
+  const applyReferenceImages = useCallback(
+    async (images: S2SReferenceImage[]) => {
+      return engineRef.current?.applyReferenceImages(images) ?? false;
+    },
+    [],
+  );
+
   useEffect(() => {
     const handleUnload = (): void => {
       engineRef.current?.dispose();
@@ -77,5 +86,6 @@ export function useActionTestSession(): UseActionTestSessionResult {
     setIntervalMs,
     setAutoDispatch,
     dispatchNext,
+    applyReferenceImages,
   };
 }

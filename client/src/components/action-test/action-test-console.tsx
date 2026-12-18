@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   AudioLines,
+  ImagePlus,
   Loader2,
   Pause,
   Play,
@@ -44,6 +45,8 @@ interface ActionTestConsoleProps {
   intervalInput: string;
   libraryName: string;
   actionCount: number;
+  referenceCount: number;
+  referenceSummary: string;
   onSelectAvatar: (avatarId: string) => void;
   onRefreshAvatars: () => void;
   onIntervalChange: (value: string) => void;
@@ -52,6 +55,7 @@ interface ActionTestConsoleProps {
   onStop: () => void;
   onToggleAuto: () => void;
   onManualDispatch: () => void;
+  onOpenReferences: () => void;
 }
 
 function formatLogTime(iso: string): string {
@@ -83,6 +87,8 @@ export function ActionTestConsole({
   intervalInput,
   libraryName,
   actionCount,
+  referenceCount,
+  referenceSummary,
   onSelectAvatar,
   onRefreshAvatars,
   onIntervalChange,
@@ -91,6 +97,7 @@ export function ActionTestConsole({
   onStop,
   onToggleAuto,
   onManualDispatch,
+  onOpenReferences,
 }: ActionTestConsoleProps) {
   const [needsPlay, setNeedsPlay] = useState(false);
   const isLive = view.phase === 'live';
@@ -297,6 +304,21 @@ export function ActionTestConsole({
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
           <Button
+            variant="outline"
+            size="sm"
+            onClick={onOpenReferences}
+            disabled={isBusy || view.referenceBusy}
+            title={isLive ? '直播中下发参考图' : '选择参考图，开启后自动生效'}
+          >
+            <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            参考图
+            {referenceCount > 0 ? (
+              <span className="tnum ml-1 text-muted-foreground">
+                {referenceCount}
+              </span>
+            ) : null}
+          </Button>
+          <Button
             variant={view.autoDispatch ? 'secondary' : 'outline'}
             size="sm"
             onClick={onToggleAuto}
@@ -314,7 +336,7 @@ export function ActionTestConsole({
             variant="secondary"
             size="sm"
             onClick={onManualDispatch}
-            disabled={!isLive || actionCount === 0}
+            disabled={!isLive || actionCount === 0 || view.referenceBusy}
           >
             <Zap className="mr-1.5 h-4 w-4" aria-hidden="true" />
             下发下一条
@@ -342,6 +364,17 @@ export function ActionTestConsole({
             </span>
           ) : null}
         </div>
+
+        {view.referenceBusy ? (
+          <div className="flex items-center gap-1.5 text-[11px] text-status-warn">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            参考图下发处理中，动作将在完成后继续
+          </div>
+        ) : referenceCount > 0 ? (
+          <div className="truncate text-[11px] text-muted-foreground">
+            当前参考图：{referenceSummary}
+          </div>
+        ) : null}
 
         {view.notice ? (
           <div className="flex items-start gap-1.5 text-[11px] leading-relaxed text-status-warn">
@@ -376,10 +409,17 @@ export function ActionTestConsole({
                   {formatLogTime(entry.at)}
                 </span>
                 <Badge
-                  variant={entry.trigger === 'manual' ? 'secondary' : 'outline'}
-                  className="mt-0.5 shrink-0 text-[9px]"
+                  variant={
+                    entry.kind === 'action' && entry.trigger === 'manual'
+                      ? 'secondary'
+                      : 'outline'
+                  }
+                  className={cn(
+                    'mt-0.5 shrink-0 text-[9px]',
+                    entry.kind === 'reference' && 'border-primary/40 text-primary',
+                  )}
                 >
-                  {triggerLabel(entry)}
+                  {entry.kind === 'reference' ? '图片' : triggerLabel(entry)}
                 </Badge>
                 <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed">
                   {entry.content}

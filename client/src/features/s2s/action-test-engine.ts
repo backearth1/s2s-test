@@ -4,6 +4,11 @@ import type { S2SAction } from '@shared/api.interface';
 import { s2sApi } from '@client/src/api/s2s';
 
 import { joinArtc, type ArtcSession } from './artc';
+import {
+  buildReferenceOperation,
+  referenceKindSummary,
+} from './reference-images';
+import type { S2SReferenceImage } from './types';
 import { ViduSignaling } from './vidu-signaling';
 
 export type ActionTestPhase =
@@ -15,13 +20,15 @@ export type ActionTestPhase =
   | 'error';
 
 export type ActionTestTrigger = 'initial' | 'auto' | 'manual';
+export type ActionTestLogKind = 'action' | 'reference';
 
 export interface ActionTestLogEntry {
   id: string;
+  kind: ActionTestLogKind;
   actionId: string;
   content: string;
   at: string;
-  trigger: ActionTestTrigger;
+  trigger?: ActionTestTrigger;
 }
 
 export interface ActionTestView {
@@ -37,6 +44,7 @@ export interface ActionTestView {
   currentActionId: string;
   currentActionContent: string;
   dispatchedCount: number;
+  referenceBusy: boolean;
   log: ActionTestLogEntry[];
 }
 
@@ -45,6 +53,7 @@ export interface ActionTestStartInput {
   queue: S2SAction[];
   intervalMs: number;
   autoDispatch: boolean;
+  references?: S2SReferenceImage[];
 }
 
 const MIN_INTERVAL_MS = 1000;
@@ -71,6 +80,7 @@ export const createInitialActionTestView = (): ActionTestView => ({
   currentActionId: '',
   currentActionContent: '',
   dispatchedCount: 0,
+  referenceBusy: false,
   log: [],
 });
 
@@ -86,6 +96,8 @@ export class ActionTestEngine {
   private intervalMs = 5000;
   private timer: number | null = null;
   private dispatchedCount = 0;
+  private activeReferences: S2SReferenceImage[] = [];
+  private referenceBusy = false;
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -149,7 +161,10 @@ export class ActionTestEngine {
       this.live = true;
       this.starting = false;
       this.patch({ phase: 'live', error: '', notice: '' });
-      if (this.autoDispatch && this.queue.length > 0) {
+      if (input.references && input.references.length > 0) {
+        await this.performReferenceOperation(input.references);
+      }
+      if (this.live && this.autoDispatch && this.queue.length > 0) {
         this.dispatchNext('initial');
         this.scheduleNext();
       }
@@ -216,8 +231,12 @@ export class ActionTestEngine {
     }
   }
 
+  async applyReferenceImages(images: S2SReferenceImage[]): Promise<boolean> {
+    return this.performReferenceOperation(images);
+  }
+
   dispatchNext(trigger: ActionTestTrigger = 'manual'): boolean {
-    if (!this.live || !this.vidu || this.queue.length === 0) {
+    if (!this.live || !this.vidu || this.referenceBusy || this.queue.length === 0) {
       return false;
     }
     const action = this.queue[this.cursor % this.queue.length];
@@ -227,6 +246,7 @@ export class ActionTestEngine {
       this.dispatchedCount += 1;
       const entry: ActionTestLogEntry = {
         id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        kind: 'action',
         actionId: action.id,
         content: action.content,
         at: new Date().toISOString(),
@@ -265,6 +285,8 @@ export class ActionTestEngine {
     this.timer = null;
     this.vidu = null;
     this.artc = null;
+    this.activeReferences = [];
+    this.referenceBusy = false;
     this.view = {
       ...createInitialActionTestView(),
       intervalMs: this.intervalMs,
@@ -282,11 +304,66 @@ export class ActionTestEngine {
       if (!this.live || !this.autoDispatch) {
         return;
       }
+      if (this.referenceBusy) {
+        this.scheduleNext();
+        return;
+      }
       this.dispatchNext('auto');
       if (this.live && this.autoDispatch) {
         this.scheduleNext();
       }
     }, this.intervalMs);
+  }
+
+  private async performReferenceOperation(
+    images: S2SReferenceImage[],
+  ): Promise<boolean> {
+    if (!this.live || !this.vidu || this.referenceBusy) {
+      return false;
+    }
+    const operation = buildReferenceOperation(images, this.activeReferences);
+    if (!operation) {
+      return true;
+    }
+    this.referenceBusy = true;
+    this.patch({ referenceBusy: true, notice: '' });
+    try {
+      await this.vidu.sendPromptOperation(operation);
+      this.activeReferences = [...images];
+      const content =
+        images.length === 0
+          ? '参考图已清空'
+          : `参考图已生效 · ${referenceKindSummary(images)}`;
+      this.pushReferenceLog(content);
+      this.referenceBusy = false;
+      this.patch({ referenceBusy: false });
+      return true;
+    } catch (error) {
+      this.referenceBusy = false;
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn('参考图下发失败', error);
+      this.pushReferenceLog(`参考图下发失败 · ${message}`);
+      if (this.live) {
+        this.patch({
+          referenceBusy: false,
+          notice: `参考图下发失败：${message}`,
+        });
+      } else {
+        this.patch({ referenceBusy: false });
+      }
+      return false;
+    }
+  }
+
+  private pushReferenceLog(content: string): void {
+    const entry: ActionTestLogEntry = {
+      id: `ref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'reference',
+      actionId: '',
+      content,
+      at: new Date().toISOString(),
+    };
+    this.patch({ log: [entry, ...this.view.log].slice(0, MAX_LOG_ENTRIES) });
   }
 
   private clearTimer(): void {

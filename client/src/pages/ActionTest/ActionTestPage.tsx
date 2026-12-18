@@ -15,6 +15,9 @@ import { ActionImportDialog } from '@client/src/components/action-test/action-im
 import { ActionLibraryManager } from '@client/src/components/action-test/action-library-manager';
 import { ActionTestConsole } from '@client/src/components/action-test/action-test-console';
 import { LibraryCreateDialog } from '@client/src/components/action-test/library-create-dialog';
+import { ReferenceImagesDialog } from '@client/src/components/s2s/reference-images-dialog';
+import { referenceKindSummary } from '@client/src/features/s2s/reference-images';
+import type { S2SReferenceImage } from '@client/src/features/s2s/types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,11 +69,14 @@ const ActionTestPage = () => {
     setIntervalMs,
     setAutoDispatch,
     dispatchNext,
+    applyReferenceImages,
   } = useActionTestSession();
 
   const [selectedLibraryId, setSelectedLibraryId] = useState('');
   const [selectedAvatarId, setSelectedAvatarId] = useState('');
   const [intervalInput, setIntervalInput] = useState('5');
+  const [references, setReferences] = useState<S2SReferenceImage[]>([]);
+  const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
   const [libraryDialogOpen, setLibraryDialogOpen] = useState(false);
   const [actionEditorOpen, setActionEditorOpen] = useState(false);
   const [editingAction, setEditingAction] = useState<S2SAction | null>(null);
@@ -324,6 +330,7 @@ const ActionTestPage = () => {
         queue: actions,
         intervalMs: intervalSec * 1000,
         autoDispatch: true,
+        references,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Avatar Live 启动失败');
@@ -358,10 +365,32 @@ const ActionTestPage = () => {
   };
 
   const handleManualDispatch = (): void => {
+    if (view.referenceBusy) {
+      toast.error('参考图处理中，请稍后再下发动作');
+      return;
+    }
     const sent = dispatchNext('manual');
     if (!sent) {
       toast.error('动作未下发：Avatar Live 尚未就绪或动作库为空');
     }
+  };
+
+  const handleApplyReferences = async (
+    images: S2SReferenceImage[],
+  ): Promise<boolean> => {
+    if (isLive) {
+      const ok = await applyReferenceImages(images);
+      if (!ok) {
+        toast.error('参考图未生效');
+        return false;
+      }
+      setReferences(images);
+      toast.success(images.length > 0 ? '参考图已应用' : '参考图已清空');
+      return true;
+    }
+    setReferences(images);
+    toast.success(images.length > 0 ? '参考图已保存' : '参考图已清空');
+    return true;
   };
 
   const handleConfirmDelete = (): void => {
@@ -423,7 +452,7 @@ const ActionTestPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[760px] text-[13px] text-muted-foreground">
-            管理动作库，并在 Avatar Live 中按间隔自动下发 type9，观察数字人的实际表现。
+            管理动作库，并在 Avatar Live 中按间隔自动下发 type9、直播中切换参考图，观察数字人的实际表现。
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -502,6 +531,8 @@ const ActionTestPage = () => {
           intervalInput={intervalInput}
           libraryName={selectedLibrary?.name ?? ''}
           actionCount={actions.length}
+          referenceCount={references.length}
+          referenceSummary={referenceKindSummary(references)}
           onSelectAvatar={setSelectedAvatarId}
           onRefreshAvatars={() => void avatarsQuery.refetch()}
           onIntervalChange={handleIntervalChange}
@@ -510,8 +541,16 @@ const ActionTestPage = () => {
           onStop={() => void handleStop()}
           onToggleAuto={() => setAutoDispatch(!view.autoDispatch)}
           onManualDispatch={handleManualDispatch}
+          onOpenReferences={() => setReferenceDialogOpen(true)}
         />
       </div>
+
+      <ReferenceImagesDialog
+        open={referenceDialogOpen}
+        value={references}
+        onOpenChange={setReferenceDialogOpen}
+        onApply={handleApplyReferences}
+      />
 
       <LibraryCreateDialog
         open={libraryDialogOpen}
