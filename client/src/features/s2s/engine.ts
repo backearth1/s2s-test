@@ -44,6 +44,12 @@ function readString(source: Record<string, unknown>, key: string): string {
 
 const SENTENCE_END = /[。！？!?…~;；\n]/;
 const IDLE_TIMEOUT_MS = 60_000;
+const ACTION_TOOL_NAMES = new Set([
+  'perform_action',
+  'play_offline_video',
+  'trigger_action_library',
+  'trigger_reference_image',
+]);
 
 export class S2SSessionEngine {
   private view: S2SSessionView = createInitialView();
@@ -89,6 +95,8 @@ export class S2SSessionEngine {
   private turnHasOfflineVideo = false;
   private turnHasLibraryAction = false;
   private turnHasReferenceImage = false;
+  private turnActionTriggered = false;
+  private turnActionToolName = '';
   private spokenTagActions: string[] = [];
   private lastReplyText = '';
   private fallbackChecked = false;
@@ -335,6 +343,8 @@ export class S2SSessionEngine {
     this.turnHasOfflineVideo = false;
     this.turnHasLibraryAction = false;
     this.turnHasReferenceImage = false;
+    this.turnActionTriggered = false;
+    this.turnActionToolName = '';
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -371,6 +381,8 @@ export class S2SSessionEngine {
     this.turnHasOfflineVideo = false;
     this.turnHasLibraryAction = false;
     this.turnHasReferenceImage = false;
+    this.turnActionTriggered = false;
+    this.turnActionToolName = '';
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -614,13 +626,15 @@ export class S2SSessionEngine {
       this.pendingActions = [];
       this.outputBuffer = '';
       this.clearActionTimer();
-      this.turnHasFunctionAction = false;
-      this.turnHasOfflineVideo = false;
-      this.turnHasLibraryAction = false;
-      this.turnHasReferenceImage = false;
-      this.spokenTagActions = [];
-      this.lastReplyText = '';
-      this.fallbackChecked = true;
+    this.turnHasFunctionAction = false;
+    this.turnHasOfflineVideo = false;
+    this.turnHasLibraryAction = false;
+    this.turnHasReferenceImage = false;
+    this.turnActionTriggered = false;
+    this.turnActionToolName = '';
+    this.spokenTagActions = [];
+    this.lastReplyText = '';
+    this.fallbackChecked = true;
       if (this.draftIds.assistant) {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
@@ -777,7 +791,10 @@ export class S2SSessionEngine {
     }
 
     let result = 'skipped';
-    if (name === 'perform_action') {
+    if (ACTION_TOOL_NAMES.has(name) && this.turnActionTriggered) {
+      this.turnHasFunctionAction = true;
+      result = `本轮已触发动作 function（${this.turnActionToolName}），跳过 ${name}`;
+    } else if (name === 'perform_action') {
       this.turnHasFunctionAction = true;
       if (this.turnHasOfflineVideo) {
         result = '本轮已下发离线视频，跳过动作';
@@ -794,6 +811,8 @@ export class S2SSessionEngine {
             this.actions += 1;
             this.pushAction(`来自 FC · ${description}`);
             this.queueAction(description);
+            this.turnActionTriggered = true;
+            this.turnActionToolName = name;
             result = 'done';
           } else {
             result = '本轮动作已达上限，未执行';
@@ -842,6 +861,8 @@ export class S2SSessionEngine {
           this.markActivity();
           logger.info(`离线视频下发 → Vidu type=16 · 规则 ${videoIndex}`);
           this.pushAction(`离线视频已下发 · ${selected.triggerCondition}`);
+          this.turnActionTriggered = true;
+          this.turnActionToolName = name;
           result = 'done';
         } catch (error) {
           logger.warn('离线视频下发失败', error);
@@ -897,6 +918,8 @@ export class S2SSessionEngine {
           `动作库已触发 · ${selected.libraryName} → ${action}`,
         );
         this.queueAction(action);
+        this.turnActionTriggered = true;
+        this.turnActionToolName = name;
         result = 'done';
       }
     } else if (name === 'trigger_reference_image') {
@@ -936,6 +959,8 @@ export class S2SSessionEngine {
             Math.floor(Math.random() * selected.images.length)
           ];
         this.turnHasReferenceImage = true;
+        this.turnActionTriggered = true;
+        this.turnActionToolName = name;
         this.pendingActions = [];
         this.clearActionTimer();
         logger.info(
@@ -964,8 +989,16 @@ export class S2SSessionEngine {
               userText: candidate.userText,
             },
           ]);
+          if (!applied) {
+            this.turnHasReferenceImage = false;
+            this.turnActionTriggered = false;
+            this.turnActionToolName = '';
+          }
           result = applied ? 'done' : '参考图未生效';
         } catch (error) {
+          this.turnHasReferenceImage = false;
+          this.turnActionTriggered = false;
+          this.turnActionToolName = '';
           const message =
             error instanceof Error ? error.message : '参考图读取失败';
           logger.warn('参考图触发失败', error);

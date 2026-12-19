@@ -207,8 +207,8 @@ export const s2sPersona = pgTable("s2s_persona", {
    * @type { triggerCondition: string; referenceImageId: string }[]
    */
   referenceImageRules: jsonb("reference_image_rules").notNull().default('[]'),
-  intentActionEnabled: boolean("intent_action_enabled").notNull().default(false),
-  intentActionDescription: text("intent_action_description").notNull(),
+  intentActionEnabled: boolean("intent_action_enabled").notNull().default(true),
+  intentActionDescription: text("intent_action_description").notNull().default('让数字人做出与当前回复语义一致的上半身动作或表情。每次回复都评估；回复适合问候、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌等动作时必须调用。参数使用与回复相同的语言。禁止用语音描述替代调用；用户要求动作时必须先调用。'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

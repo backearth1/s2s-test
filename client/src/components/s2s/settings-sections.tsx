@@ -310,7 +310,7 @@ export function ActionSettingsSection({ control }: SectionProps) {
       <SectionHeader
         icon={SlidersHorizontal}
         title="动作与缓冲"
-        description="意图动作是否注册 perform_action 由人设里的开关和描述控制；这里只配置每轮上限与缓冲。"
+        description="意图动作是否注册 perform_action 由人设里的开关和描述控制；每轮对话最多触发 1 个动作类 function call（意图动作 / 动作库 / 离线视频 / 参考图共用）。"
       />
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
@@ -319,7 +319,7 @@ export function ActionSettingsSection({ control }: SectionProps) {
             name="actionMaxPerReply"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>每轮动作上限</FormLabel>
+                <FormLabel>每轮动作 function 上限</FormLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <FormControl>
                     <SelectTrigger>
@@ -327,13 +327,13 @@ export function ActionSettingsSection({ control }: SectionProps) {
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {['0', '1', '2', '3', '4'].map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {value} 次
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="0">0 次（不注册意图动作）</SelectItem>
+                    <SelectItem value="1">1 次</SelectItem>
                   </SelectContent>
                 </Select>
+                <FormDescription>
+                  多个动作类工具同时命中时，只执行最先成功的一个。
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}

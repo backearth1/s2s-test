@@ -20,6 +20,8 @@ import {
   s2sReferenceImage,
 } from '@server/database/schema';
 import {
+  S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
+  S2S_DEFAULT_INTENT_ACTION_ENABLED,
   S2S_REFERENCE_DEFAULT_USER_TEXT,
   isS2SReferenceKind,
   qwenRealtimeVoiceRejection,
@@ -456,6 +458,14 @@ export class S2sPersonaService {
     dto: CreateS2SPersonaRequest,
     userId?: string,
   ): Promise<S2SPersona> {
+    const intentActionEnabled =
+      dto.intentActionEnabled ?? S2S_DEFAULT_INTENT_ACTION_ENABLED;
+    const rawIntentActionDescription = (
+      dto.intentActionDescription ?? ''
+    ).trim();
+    const intentActionDescription =
+      rawIntentActionDescription ||
+      (intentActionEnabled ? S2S_DEFAULT_INTENT_ACTION_DESCRIPTION : '');
     const rows = await this.db
       .insert(s2sPersona)
       .values({
@@ -465,8 +475,8 @@ export class S2sPersonaService {
         voice: assertRealtimeVoice(dto.voice),
         persona: dto.persona.trim(),
         triggerCondition: '',
-        intentActionEnabled: dto.intentActionEnabled === true,
-        intentActionDescription: (dto.intentActionDescription ?? '').trim(),
+        intentActionEnabled,
+        intentActionDescription,
         offlineVideos: normalizeOfflineVideos(dto.offlineVideos),
         actionLibraryRules: normalizeActionLibraryRules(dto.actionLibraryRules),
         referenceImageRules: normalizeReferenceImageRules(

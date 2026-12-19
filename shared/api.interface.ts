@@ -17,6 +17,12 @@ export function parseS2SViduModel(value?: string): S2SViduModel | null {
   return isS2SViduModel(trimmed) ? trimmed : null;
 }
 
+export const S2S_DEFAULT_INTENT_ACTION_ENABLED = true;
+export const S2S_DEFAULT_INTENT_ACTION_DESCRIPTION =
+  '让数字人做出与当前回复语义一致的上半身动作或表情。每次回复都评估；' +
+  '回复适合问候、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌等动作时必须调用。' +
+  '参数使用与回复相同的语言。禁止用语音描述替代调用；用户要求动作时必须先调用。';
+
 export const S2S_REFERENCE_KINDS = [
   'garment',
   'object',

@@ -35,9 +35,9 @@ const ACTION_SPEECH_BAN =
 const NO_ACTION_RULE =
   '【动作】当前未开放通用动作生成能力，不要自行执行或描述身体动作或表情；如已提供其他工具，按对应工具说明调用，不要用语音替代工具调用。';
 
-const actionRule = (description: string, maxPerReply: number): string =>
+const actionRule = (description: string): string =>
   `【意图动作】${description}
-每轮最多 ${maxPerReply} 次；动作只能通过 perform_action 下发，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；严禁在文字或语音里用括号、星号描述动作。用户明确提出动作请求时，必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。`;
+每轮用户对话最多调用 1 次 perform_action；动作只能通过 perform_action 下发，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；严禁在文字或语音里用括号、星号描述动作。用户明确提出动作请求时，必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。`;
 
 const offlineVideoRule = (
   videos: S2SOfflineVideoConfig[],
@@ -143,6 +143,7 @@ export class QwenService {
       overrides.intentActionDescription ?? ''
     ).trim();
     const tools: QwenToolDefinition[] = [];
+    const actionToolNames: string[] = [];
     const actionRegistered =
       overrides.intentActionEnabled === true &&
       intentActionDescription.length > 0 &&
@@ -157,7 +158,8 @@ export class QwenService {
     ];
 
     if (actionRegistered) {
-      sections.push(actionRule(intentActionDescription, maxPerReply));
+      actionToolNames.push('perform_action');
+      sections.push(actionRule(intentActionDescription));
       tools.push({
         type: 'function',
         function: {
@@ -180,6 +182,7 @@ export class QwenService {
 
     const offlineVideos = overrides.offlineVideos ?? [];
     if (offlineVideos.length > 0) {
+      actionToolNames.push('play_offline_video');
       sections.push(offlineVideoRule(offlineVideos, actionAvoid));
       const ruleSummary = offlineVideos
         .map((video, index) => `${index + 1}. ${video.triggerCondition}`)
@@ -209,6 +212,7 @@ export class QwenService {
 
     const actionLibraryRules = overrides.actionLibraryRules ?? [];
     if (actionLibraryRules.length > 0) {
+      actionToolNames.push('trigger_action_library');
       sections.push(actionLibraryRule(actionLibraryRules, actionAvoid));
       const ruleSummary = actionLibraryRules
         .map(
@@ -241,6 +245,7 @@ export class QwenService {
 
     const referenceImageRules = overrides.referenceImageRules ?? [];
     if (referenceImageRules.length > 0) {
+      actionToolNames.push('trigger_reference_image');
       sections.push(referenceImageRule(referenceImageRules, actionAvoid));
       const ruleSummary = referenceImageRules
         .map(
@@ -269,6 +274,12 @@ export class QwenService {
           },
         },
       });
+    }
+
+    if (actionToolNames.length > 0) {
+      sections.push(
+        `【单轮动作约束】每轮用户对话只能触发一个动作类工具（${actionToolNames.join('、')} 之一），且最多调用一次；如果多个工具都可能匹配，只选择最匹配的一个，禁止在同一轮同时调用多个动作类工具。`,
+      );
     }
 
     if (persona) {

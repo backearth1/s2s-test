@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import {
+  S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
+  S2S_DEFAULT_INTENT_ACTION_ENABLED,
   S2S_REFERENCE_KINDS,
   isS2SReferenceKind,
 } from '@shared/api.interface';
@@ -153,8 +155,8 @@ export const emptyPersonaForm: PersonaFormValues = {
   avatarLabel: '',
   voice: 'Tina',
   persona: '',
-  intentActionEnabled: false,
-  intentActionDescription: '',
+  intentActionEnabled: S2S_DEFAULT_INTENT_ACTION_ENABLED,
+  intentActionDescription: S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
   offlineVideos: [],
   actionLibraryRules: [],
   referenceImageRules: [],
@@ -178,7 +180,8 @@ export function toPersonaFormValues(
     voice: persona.voice,
     persona: persona.persona,
     intentActionEnabled: Boolean(persona.intentActionEnabled),
-    intentActionDescription: persona.intentActionDescription ?? '',
+    intentActionDescription:
+      persona.intentActionDescription ?? S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
     offlineVideos: persona.offlineVideos.map(toOfflineVideoFormValue),
     actionLibraryRules: (persona.actionLibraryRules ?? []).map(
       toActionLibraryRuleFormValue,

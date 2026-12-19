@@ -33,7 +33,7 @@ export function IntentActionSection({
             意图动作（function call）
           </div>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-            开启并填写描述后，Qwen 会话才会注册 perform_action；关闭或描述为空时不会注册这个 function call。
+            默认开启并已预填通用描述，可按需修改或关闭；开启且描述非空时才会注册 perform_action，关闭或描述为空时不会注册。
           </p>
         </div>
         <FormField
@@ -74,7 +74,7 @@ export function IntentActionSection({
               />
             </FormControl>
             <FormDescription>
-              这段文字会作为 perform_action 的工具描述和动作规则；{enabled ? '当前已开启' : '当前已关闭'}。
+              这段文字会作为 perform_action 的工具描述和动作规则；{enabled ? '当前已开启' : '当前已关闭'}。每轮对话最多只执行一个动作类 function call。
             </FormDescription>
             <FormMessage />
           </FormItem>

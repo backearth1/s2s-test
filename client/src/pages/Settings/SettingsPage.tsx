@@ -47,7 +47,7 @@ const SettingsPage = () => {
       qwenModel: 'qwen3.5-omni-flash-realtime',
       qwenVoice: 'Tina',
       qwenTemperature: '0.2',
-      actionMaxPerReply: '2',
+      actionMaxPerReply: '1',
       jitterMs: '400',
     },
   });
