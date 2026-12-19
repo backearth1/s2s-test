@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 
 import { s2sApi } from '@client/src/api/s2s';
 import { PersonaSelect } from '@client/src/components/s2s/persona-select';
+import { SessionControls } from '@client/src/components/s2s/session-controls';
 import { SessionPanel } from '@client/src/components/s2s/session-panel';
 import { SessionStage } from '@client/src/components/s2s/session-stage';
 import { ViduModelSwitch } from '@client/src/components/s2s/vidu-model-switch';
@@ -152,12 +153,12 @@ const ConsolePage = () => {
 
   if (configQuery.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="mt-3 h-4 w-96" />
-        <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <Skeleton className="h-[560px] rounded-lg" />
-          <Skeleton className="h-[560px] rounded-lg" />
+      <div className="flex min-h-full flex-col lg:h-dvh lg:min-h-0 lg:flex-row">
+        <Skeleton className="h-[62dvh] w-full rounded-none lg:h-full lg:w-[420px]" />
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:p-5">
+          <Skeleton className="h-14 rounded-lg" />
+          <Skeleton className="min-h-[320px] flex-1 rounded-lg" />
+          <Skeleton className="h-24 rounded-lg" />
         </div>
       </div>
     );
@@ -180,58 +181,61 @@ const ConsolePage = () => {
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-4 px-4 py-5 lg:px-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <div className="mr-auto min-w-0">
-          <PersonaSelect
-            personas={personaItems}
-            value={personaId}
-            loading={personasQuery.isLoading}
-            error={personasQuery.isError}
-            disabled={isLive || isBusy}
-            onChange={setPersonaId}
-          />
-        </div>
-        <ViduModelSwitch
-          value={viduModel}
-          onChange={setViduModel}
-          disabled={isLive || isBusy}
-        />
-        {isLive ? (
-          <Button variant="destructive" onClick={() => void handleStop()}>
-            <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            挂断
-          </Button>
-        ) : (
-          <Button onClick={() => void handleStart()} disabled={!canStart || isBusy}>
-            {isBusy ? (
-              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            )}
-            {view.phase === 'starting' ? '连接中' : '开始会话'}
-          </Button>
-        )}
+    <div className="flex min-h-full flex-col lg:h-dvh lg:min-h-0 lg:flex-row">
+      <div className="flex h-[62dvh] w-full shrink-0 justify-center lg:h-full lg:w-auto">
+        <SessionStage videoRef={videoRef} view={view} />
       </div>
 
-      <div className="grid min-h-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <SessionStage
-          videoRef={videoRef}
-          view={view}
-          onToggleMic={() => toggleMic()}
-          onToggleCamera={handleToggleCamera}
-          onInterrupt={() => void interrupt()}
-          onStop={() => void handleStop()}
-          onAsk={handleAsk}
-          onActionTest={handleActionTest}
-        />
-        <aside className="panel flex h-[560px] flex-col rounded-lg">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:overflow-y-auto lg:p-5">
+        <div className="panel flex shrink-0 flex-wrap items-center justify-end gap-2 rounded-lg px-3 py-2.5">
+          <div className="mr-auto min-w-0">
+            <PersonaSelect
+              personas={personaItems}
+              value={personaId}
+              loading={personasQuery.isLoading}
+              error={personasQuery.isError}
+              disabled={isLive || isBusy}
+              onChange={setPersonaId}
+            />
+          </div>
+          <ViduModelSwitch
+            value={viduModel}
+            onChange={setViduModel}
+            disabled={isLive || isBusy}
+          />
+          {isLive ? (
+            <Button variant="destructive" onClick={() => void handleStop()}>
+              <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              挂断
+            </Button>
+          ) : (
+            <Button onClick={() => void handleStart()} disabled={!canStart || isBusy}>
+              {isBusy ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              )}
+              {view.phase === 'starting' ? '连接中' : '开始会话'}
+            </Button>
+          )}
+        </div>
+
+        <aside className="panel flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-lg">
           <SessionPanel
             view={view}
             config={config}
             avatarId={selectedPersona?.avatarId ?? ''}
           />
         </aside>
+
+        <SessionControls
+          view={view}
+          onToggleMic={() => toggleMic()}
+          onToggleCamera={handleToggleCamera}
+          onInterrupt={() => void interrupt()}
+          onAsk={handleAsk}
+          onActionTest={handleActionTest}
+        />
       </div>
     </div>
   );
