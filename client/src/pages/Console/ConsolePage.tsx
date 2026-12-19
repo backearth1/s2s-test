@@ -49,7 +49,13 @@ const ConsolePage = () => {
     queryFn: s2sApi.listPersonas,
     retry: false,
   });
+  const avatarsQuery = useQuery({
+    queryKey: ['s2s', 'avatars'],
+    queryFn: s2sApi.listAvatars,
+    retry: false,
+  });
   const personaItems = personasQuery.data?.items ?? [];
+  const avatars = avatarsQuery.data?.items ?? [];
   const selectedPersona =
     personaItems.find((item) => item.id === personaId) ?? null;
 
@@ -191,6 +197,7 @@ const ConsolePage = () => {
           <div className="mr-auto min-w-0">
             <PersonaSelect
               personas={personaItems}
+              avatars={avatars}
               value={personaId}
               loading={personasQuery.isLoading}
               error={personasQuery.isError}
