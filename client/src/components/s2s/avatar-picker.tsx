@@ -30,8 +30,8 @@ export function AvatarThumb({ avatar }: { avatar: S2SAvatar }) {
         <Image
           src={avatar.coverUrl}
           alt={`形象 ${avatar.name}`}
-          width={160}
-          sizes="(min-width: 1024px) 76px, 22vw"
+          width={96}
+          sizes="(min-width: 640px) 72px, 20vw"
           className="relative h-full w-full object-cover"
           onError={() => setFailed(true)}
         />
@@ -87,9 +87,9 @@ export function AvatarPicker({
         </div>
       ) : null}
 
-      <div className="max-h-[min(48vh,420px)] overflow-y-auto overscroll-contain pr-1">
+      <div className="max-h-[min(30vh,220px)] overflow-y-auto overscroll-contain pr-1">
         <div
-          className="grid grid-cols-4 gap-1.5"
+          className="grid grid-cols-5 gap-1.5 sm:grid-cols-7"
           role="radiogroup"
           aria-label={label}
         >
@@ -119,8 +119,10 @@ export function AvatarPicker({
                     </span>
                   ) : null}
                 </div>
-                <div className="px-1.5 py-1">
-                  <div className="truncate text-[10px]">{avatar.name}</div>
+                <div className="px-1 py-0.5">
+                  <div className="truncate text-[9px] leading-4">
+                    {avatar.name}
+                  </div>
                 </div>
               </button>
             );
