@@ -34,6 +34,7 @@ import type {
   QwenSdpRequest,
   S2SPersonaActionLibraryRule,
   S2SPersonaOfflineVideo,
+  S2SPersonaReferenceRule,
   S2STestRequest,
   S2STranscriptItem,
   UpdateS2SConfigRequest,
@@ -198,6 +199,18 @@ export class S2SPersonaActionLibraryRuleDto
   actionLibraryId!: string;
 }
 
+export class S2SPersonaReferenceRuleDto implements S2SPersonaReferenceRule {
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  triggerCondition!: string;
+
+  @Transform(trimOptionalString)
+  @IsUUID()
+  referenceImageId!: string;
+}
+
 export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @Transform(trimOptionalString)
   @IsString()
@@ -241,6 +254,13 @@ export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @ValidateNested({ each: true })
   @Type(() => S2SPersonaActionLibraryRuleDto)
   actionLibraryRules?: S2SPersonaActionLibraryRuleDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => S2SPersonaReferenceRuleDto)
+  referenceImageRules?: S2SPersonaReferenceRuleDto[];
 }
 
 export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
@@ -291,6 +311,13 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
   @ValidateNested({ each: true })
   @Type(() => S2SPersonaActionLibraryRuleDto)
   actionLibraryRules?: S2SPersonaActionLibraryRuleDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => S2SPersonaReferenceRuleDto)
+  referenceImageRules?: S2SPersonaReferenceRuleDto[];
 }
 
 export class S2STestDto implements S2STestRequest {

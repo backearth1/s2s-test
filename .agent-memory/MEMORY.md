@@ -19,7 +19,7 @@
 - 表 `s2s_action_library` / `s2s_action`（library_id 外键级联删除）；接口 `/api/s2s/action-libraries*`、`/api/s2s/avatar-live`（仅创建 Vidu 会话，不要求 Qwen）。
 - `ActionTestEngine` 不接麦克风、音频、Qwen 与 type10，只连 Vidu WS + ARTC；开始会话默认关闭自动下发（`autoDispatch: false`），需手动点击「开启自动」后按可调间隔（默认 5s）循环发送 `type=9`；支持开启/暂停自动、下发下一条，以及点击任意动作行的「下发」立即发送该条（手动发送后游标移到下一位并重置自动计时）；页面卸载/挂断必须发 type5 并释放 ARTC。
 - 动作测试与体验台顶部均可切换 Vidu 模型 S2 / S3（默认取全局配置 `viduModel`，开始前生效，会话中禁用）；创建会话/动作测试请求带 `viduModel` 覆盖，后端校验 `vidu-s2` / `vidu-s3` 后传给 `/live/s_avatar/component` 的 `model`。全局配置默认模型为 S2/S3 下拉。
-- 参考图交互（体验台 + 动作测试）：`ReferenceImagesDialog` 只负责选择并保存（「保存参考图」），弹窗内不放下发动作；页面控制栏各有独立「下发参考图」「清除参考图」按钮，仅直播中由用户观察画面后手动点击。清除调用 `applyReferenceImages([])` 让引擎发 `op_type=remove`（携带已生效 image_id）并清空页面已保存选择；开始会话不自动下发。
+- 参考图交互（动作测试）：`ReferenceImagesDialog` 只负责选择并保存（「保存参考图」），弹窗内不放下发动作；动作测试控制栏保留「下发参考图」「清除参考图」按钮，仅直播中由用户观察画面后手动点击。清除调用 `applyReferenceImages([])` 让引擎发 `op_type=remove`（携带已生效 image_id）并清空页面已保存选择；开始会话不自动下发。体验台已移除选择/下发/清除参考图入口，预设参考图统一在人设里配置。
 - 参考图图集（动作测试）：表 `s2s_reference_image`，接口 `/api/s2s/reference-images`（GET/POST/DELETE，另有 `/:id/data` 返回 data URI）；前端用 `dataloom.storage` 上传，存 bucketId/filePath，服务端用 `FileService.createSignedUrl` 返回 previewUrl；弹窗图集区点击即切换，本地新上传自动入图集，删除时服务端 best-effort 清理存储文件。
 - 动作测试复用同一参考图流程下发 S3 参考图（type11）：直播中手动下发等待 type12/type104；`referenceBusy` 期间自动计时与手动下发都会跳过/拦截，完成后写「图片」日志，下一次动作在图片生效后执行。
 - 动作测试控制台提供手动动作命令输入框（`dispatchCustomAction(content)`）：任意文本直接发 type9，不依赖动作库、不移动动作库游标，重置自动计时并写入手动下发记录。
@@ -35,10 +35,10 @@
 - 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
 - Vidu 组件版 `type=10` 是回复文本（对应回复音频，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，别在开口前发。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
-- 体验台顶部只保留人设选择、参考图与开始/挂断，全局配置/人设库/会话记录走左侧栏；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
+- 体验台顶部只保留人设选择、模型切换与开始/挂断，全局配置/人设库/会话记录走左侧栏；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
 - 舞台上不要放 `.stage-frame::after` 这类内描边叠框，视频画面只保留外层容器边框。
-- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）及 `actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）；Qwen 注册 `play_offline_video(video_index)` FC（命中后 Vidu 发 `type=16 switch_avatar` 播放对应离线视频）和 `trigger_action_library(rule_index)` FC（服务端会话启动时批量解析对应动作库动作快照随响应下发，命中后浏览器从对应动作库随机选一条发 type9，清空本轮待发 perform_action 队列，同轮抑制 perform_action/意图兜底，重复触发只执行一次；独立于全局 actionEnabled/actionMaxPerReply）。体验台选择后覆盖这些配置，模型、温度、动作、喂流继续读 `s2s_config`，不选走旧全局默认兜底。全局设置只保留凭证、音色、动作与缓冲；默认人设/默认形象仅在人设库维护。
+- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）、`actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）及 `referenceImageRules`（JSONB：triggerCondition+referenceImageId，字段 `reference_image_rules`，表单从参考图图集选择）；Qwen 注册 `play_offline_video(video_index)` FC（命中后 Vidu 发 `type=16 switch_avatar` 播放对应离线视频）、`trigger_action_library(rule_index)` FC（服务端会话启动时批量解析对应动作库动作快照随响应下发，命中后浏览器从对应动作库随机选一条发 type9）和 `trigger_reference_image(rule_index)` FC（服务端批量解析参考图快照随会话响应下发；命中后浏览器按 imageId 取 `/api/s2s/reference-images/:id/data` 的 data URI 并缓存，经 `applyReferenceImages` 发 type11，等待 type12/104）。两类触发命中后均清空本轮待发 perform_action 队列，同轮抑制 perform_action、其它触发与意图兜底，重复触发只执行一次；动作库触发独立于全局 actionEnabled/actionMaxPerReply。体验台选择后覆盖这些配置，模型、温度、动作、喂流继续读 `s2s_config`，不选走旧全局默认兜底。全局设置只保留凭证、音色、动作与缓冲；默认人设/默认形象仅在人设库维护。
 
 ## Qwen 只把动作说进语音、不调用 perform_action
 

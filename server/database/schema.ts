@@ -203,6 +203,10 @@ export const s2sPersona = pgTable("s2s_persona", {
    * @type { triggerCondition: string; actionLibraryId: string }[]
    */
   actionLibraryRules: jsonb("action_library_rules").notNull().default('[]'),
+  /**
+   * @type { triggerCondition: string; referenceImageId: string }[]
+   */
+  referenceImageRules: jsonb("reference_image_rules").notNull().default('[]'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

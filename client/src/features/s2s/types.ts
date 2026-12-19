@@ -84,7 +84,6 @@ export interface S2SStartInput {
   viduModel: S2SViduModel;
   jitterMs: number;
   actionMaxPerReply: number;
-  references?: S2SReferenceImage[];
 }
 
 const emptyLink = (): S2SLink => ({ status: 'pending', detail: '' });

@@ -13,6 +13,7 @@ import { s2sApi } from '@client/src/api/s2s';
 import { ActionLibraryRuleList } from '@client/src/components/s2s/action-library-rule-list';
 import { AvatarPicker } from '@client/src/components/s2s/avatar-picker';
 import { OfflineVideoRuleList } from '@client/src/components/s2s/offline-video-rule-list';
+import { ReferenceImageRuleList } from '@client/src/components/s2s/reference-image-rule-list';
 import { Button } from '@client/src/components/ui/button';
 import {
   Dialog,
@@ -54,6 +55,8 @@ import type {
   S2SPersona,
   S2SPersonaActionLibraryRule,
   S2SPersonaOfflineVideo,
+  S2SPersonaReferenceRule,
+  S2SReferenceAsset,
   S2SVoice,
 } from '@shared/api.interface';
 
@@ -86,12 +89,15 @@ interface PersonaFormDialogProps {
   avatars: S2SAvatar[];
   voices: S2SVoice[];
   actionLibraries: S2SActionLibrary[];
+  referenceAssets: S2SReferenceAsset[];
   avatarsLoading: boolean;
   avatarsError: boolean;
   voicesLoading: boolean;
   voicesError: boolean;
   actionLibrariesLoading: boolean;
   actionLibrariesError: boolean;
+  referenceAssetsLoading: boolean;
+  referenceAssetsError: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -101,12 +107,15 @@ export function PersonaFormDialog({
   avatars,
   voices,
   actionLibraries,
+  referenceAssets,
   avatarsLoading,
   avatarsError,
   voicesLoading,
   voicesError,
   actionLibrariesLoading,
   actionLibrariesError,
+  referenceAssetsLoading,
+  referenceAssetsError,
   onOpenChange,
 }: PersonaFormDialogProps) {
   const queryClient = useQueryClient();
@@ -266,6 +275,11 @@ export function PersonaFormDialog({
           triggerCondition: item.triggerCondition,
           actionLibraryId: item.actionLibraryId,
         }));
+      const referenceImageRules: S2SPersonaReferenceRule[] =
+        values.referenceImageRules.map((item) => ({
+          triggerCondition: item.triggerCondition,
+          referenceImageId: item.referenceImageId,
+        }));
 
       const payload: CreateS2SPersonaRequest = {
         name: values.name,
@@ -275,6 +289,7 @@ export function PersonaFormDialog({
         persona: values.persona,
         offlineVideos,
         actionLibraryRules,
+        referenceImageRules,
       };
       if (persona) {
         return s2sApi.updatePersona(persona.id, payload);
@@ -307,7 +322,7 @@ export function PersonaFormDialog({
         <DialogHeader>
           <DialogTitle>{persona ? '编辑人设' : '新建人设'}</DialogTitle>
           <DialogDescription>
-            形象、人设文本、音色、离线视频与动作库触发规则跟随这条人设；模型、动作、温度等其余参数继续使用全局配置。
+            形象、人设文本、音色、离线视频、动作库与参考图触发规则跟随这条人设；模型、动作、温度等其余参数继续使用全局配置。
           </DialogDescription>
         </DialogHeader>
 
@@ -480,6 +495,14 @@ export function PersonaFormDialog({
               libraries={actionLibraries}
               librariesLoading={actionLibrariesLoading}
               librariesError={actionLibrariesError}
+              disabled={saveMutation.isPending}
+            />
+
+            <ReferenceImageRuleList
+              form={form}
+              referenceAssets={referenceAssets}
+              referenceAssetsLoading={referenceAssetsLoading}
+              referenceAssetsError={referenceAssetsError}
               disabled={saveMutation.isPending}
             />
 

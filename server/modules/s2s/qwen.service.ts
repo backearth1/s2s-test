@@ -8,12 +8,14 @@ import { FileService } from '@lark-apaas/fullstack-nestjs-core';
 
 import {
   QWEN_SYSTEM_VOICES,
+  S2S_REFERENCE_KIND_LABELS,
   type CloneS2SVoiceRequest,
   type CloneS2SVoiceResponse,
   type QwenRealtimeConfig,
   type QwenToolDefinition,
   type S2SActionLibraryRuleConfig,
   type S2SOfflineVideoConfig,
+  type S2SReferenceImageRuleConfig,
   type S2STestResult,
   type S2SVoice,
   type S2SVoiceListResponse,
@@ -52,6 +54,20 @@ const actionLibraryRule = (rules: S2SActionLibraryRuleConfig[]): string => {
   return `【动作库触发】你配置了以下动作库触发规则：
 ${summaries}
 当用户的问题满足任意一条触发条件时，必须调用 trigger_action_library，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。系统会从对应动作库中随机选择一条动作并下发给数字人；不要再用 perform_action 描述同一个动作，也不要只靠语音描述动作。工具返回后，用一句简短口语回应用户即可。`;
+};
+
+const referenceImageRule = (
+  rules: S2SReferenceImageRuleConfig[],
+): string => {
+  const summaries = rules
+    .map(
+      (rule, index) =>
+        `${index + 1}. ${rule.triggerCondition}（${S2S_REFERENCE_KIND_LABELS[rule.kind]}参考图：${rule.fileName}）`,
+    )
+    .join('\n');
+  return `【参考图触发】你配置了以下参考图触发规则：
+${summaries}
+当用户的问题满足任意一条触发条件时，必须调用 trigger_reference_image，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。调用后系统会把数字人的参考图切换为对应预设图片；不要再用 perform_action 描述同一个动作，也不要只靠语音描述动作。工具返回后，用一句简短口语回应用户即可。`;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,6 +121,7 @@ export class QwenService {
       persona?: string;
       offlineVideos?: S2SOfflineVideoConfig[];
       actionLibraryRules?: S2SActionLibraryRuleConfig[];
+      referenceImageRules?: S2SReferenceImageRuleConfig[];
     } = {},
   ): QwenRealtimeConfig {
     const persona = (overrides.persona ?? row.persona ?? '').trim() || DEFAULT_PERSONA;
@@ -188,6 +205,38 @@ export class QwenService {
                   '命中的触发规则编号（从 1 开始），对应工具描述中列出的规则序号。',
                 minimum: 1,
                 maximum: actionLibraryRules.length,
+              },
+            },
+            required: ['rule_index'],
+          },
+        },
+      });
+    }
+
+    const referenceImageRules = overrides.referenceImageRules ?? [];
+    if (referenceImageRules.length > 0) {
+      sections.push(referenceImageRule(referenceImageRules));
+      const ruleSummary = referenceImageRules
+        .map(
+          (rule, index) =>
+            `${index + 1}. ${rule.triggerCondition}（${S2S_REFERENCE_KIND_LABELS[rule.kind]}）`,
+        )
+        .join('；');
+      tools.push({
+        type: 'function',
+        function: {
+          name: 'trigger_reference_image',
+          description:
+            `当用户的问题满足以下任一触发条件时调用，将数字人的参考图切换为对应预设图片：${ruleSummary}。触发后不要再用 perform_action 描述同一个动作。`,
+          parameters: {
+            type: 'object',
+            properties: {
+              rule_index: {
+                type: 'integer',
+                description:
+                  '命中的触发规则编号（从 1 开始），对应工具描述中列出的规则序号。',
+                minimum: 1,
+                maximum: referenceImageRules.length,
               },
             },
             required: ['rule_index'],

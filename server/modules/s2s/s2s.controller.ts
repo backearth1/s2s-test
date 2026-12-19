@@ -25,6 +25,7 @@ import type {
   S2SAvatarListResponse,
   S2SConfigView,
   S2SOfflineVideoConfig,
+  S2SReferenceImageRuleConfig,
   S2SPersona,
   S2SPersonaListResponse,
   S2SSessionDetail,
@@ -177,6 +178,7 @@ export class S2sController {
 
     let offlineVideos: S2SOfflineVideoConfig[] = [];
     let actionLibraryRules: S2SActionLibraryRuleConfig[] = [];
+    let referenceImageRules: S2SReferenceImageRuleConfig[] = [];
     const personaId = dto.personaId?.trim();
     if (personaId) {
       const persona = await this.personaService.findRow(personaId);
@@ -184,6 +186,8 @@ export class S2sController {
         offlineVideos = await this.personaService.resolveOfflineVideos(persona);
         actionLibraryRules =
           await this.personaService.resolveActionLibraryRules(persona);
+        referenceImageRules =
+          await this.personaService.resolveReferenceImageRules(persona);
       }
     }
 
@@ -192,6 +196,7 @@ export class S2sController {
       persona: dto.persona,
       offlineVideos,
       actionLibraryRules,
+      referenceImageRules,
     });
 
     const vidu = await this.viduService.createComponent(
@@ -216,6 +221,7 @@ export class S2sController {
       qwen,
       offlineVideos,
       actionLibraryRules,
+      referenceImageRules,
     };
   }
 

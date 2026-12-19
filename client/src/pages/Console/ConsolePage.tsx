@@ -1,6 +1,5 @@
 import {
   AlertCircle,
-  ImagePlus,
   Loader2,
   PhoneOff,
   Play,
@@ -13,7 +12,6 @@ import { toast } from 'sonner';
 
 import { s2sApi } from '@client/src/api/s2s';
 import { PersonaSelect } from '@client/src/components/s2s/persona-select';
-import { ReferenceImagesDialog } from '@client/src/components/s2s/reference-images-dialog';
 import { SessionPanel } from '@client/src/components/s2s/session-panel';
 import { SessionStage } from '@client/src/components/s2s/session-stage';
 import { ViduModelSwitch } from '@client/src/components/s2s/vidu-model-switch';
@@ -21,8 +19,6 @@ import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
-import { referenceSetKey } from '@client/src/features/s2s/reference-images';
-import type { S2SReferenceImage } from '@client/src/features/s2s/types';
 import {
   resolveS2SViduModel,
   type S2SViduModel,
@@ -40,17 +36,11 @@ const ConsolePage = () => {
     interrupt,
     askText,
     sendActionTest,
-    applyReferenceImages,
   } = useS2SSession();
 
   const [personaId, setPersonaId] = useState('');
   const [viduModelOverride, setViduModelOverride] =
     useState<S2SViduModel | null>(null);
-  const [references, setReferences] = useState<S2SReferenceImage[]>([]);
-  const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
-  const [dispatchedReferenceKey, setDispatchedReferenceKey] = useState('');
-  const [referenceDispatching, setReferenceDispatching] = useState(false);
-  const [referenceClearing, setReferenceClearing] = useState(false);
   const configQuery = useQuery({
     queryKey: ['s2s', 'config'],
     queryFn: s2sApi.getConfig,
@@ -83,17 +73,6 @@ const ConsolePage = () => {
 
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
-
-  useEffect(() => {
-    if (!isLive) {
-      setDispatchedReferenceKey('');
-      setReferenceDispatching(false);
-      setReferenceClearing(false);
-    }
-  }, [isLive]);
-  const referencesKey = referenceSetKey(references);
-  const referenceDirty = referencesKey !== dispatchedReferenceKey;
-  const referenceApplied = dispatchedReferenceKey !== '';
   const canStart =
     !isLive &&
     !isBusy &&
@@ -169,65 +148,6 @@ const ConsolePage = () => {
     return sent;
   };
 
-  const handleSaveReferences = (images: S2SReferenceImage[]): void => {
-    setReferences(images);
-    toast.success(
-      images.length > 0
-        ? '参考图已保存，可在页面控制栏下发'
-        : '参考图已清空',
-    );
-  };
-
-  const handleDispatchReferences = async (): Promise<void> => {
-    if (!isLive) {
-      toast.error('请先开始会话再下发参考图');
-      return;
-    }
-    if (referenceDispatching || referenceClearing) {
-      return;
-    }
-    const images = references;
-    setReferenceDispatching(true);
-    try {
-      const ok = await applyReferenceImages(images);
-      if (!ok) {
-        toast.error('参考图未生效');
-        return;
-      }
-      setDispatchedReferenceKey(referenceSetKey(images));
-      toast.success(images.length > 0 ? '参考图已下发' : '参考图已清空');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : '参考图下发失败');
-    } finally {
-      setReferenceDispatching(false);
-    }
-  };
-
-  const handleClearReferences = async (): Promise<void> => {
-    if (!isLive) {
-      toast.error('请先开始会话再清除参考图');
-      return;
-    }
-    if (referenceDispatching || referenceClearing) {
-      return;
-    }
-    setReferenceClearing(true);
-    try {
-      const ok = await applyReferenceImages([]);
-      if (!ok) {
-        toast.error('清除参考图失败');
-        return;
-      }
-      setReferences([]);
-      setDispatchedReferenceKey('');
-      toast.success('参考图已清除');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : '清除参考图失败');
-    } finally {
-      setReferenceClearing(false);
-    }
-  };
-
   if (configQuery.isLoading) {
     return (
       <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
@@ -275,20 +195,6 @@ const ConsolePage = () => {
           onChange={setViduModelOverride}
           disabled={isLive || isBusy}
         />
-        <Button
-          variant="outline"
-          disabled={isBusy || referenceDispatching || referenceClearing}
-          onClick={() => setReferenceDialogOpen(true)}
-          title="选择并保存参考图，直播中在页面控制栏手动下发"
-        >
-          <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          选择参考图
-          {references.length > 0 ? (
-            <span className="tnum ml-1 text-muted-foreground">
-              {references.length}
-            </span>
-          ) : null}
-        </Button>
         {isLive ? (
           <Button variant="destructive" onClick={() => void handleStop()}>
             <PhoneOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
@@ -316,13 +222,6 @@ const ConsolePage = () => {
           onStop={() => void handleStop()}
           onAsk={handleAsk}
           onActionTest={handleActionTest}
-          referenceCount={references.length}
-          referenceDirty={referenceDirty}
-          referenceApplied={referenceApplied}
-          referenceBusy={referenceDispatching}
-          referenceClearing={referenceClearing}
-          onDispatchReferences={() => void handleDispatchReferences()}
-          onClearReferences={() => void handleClearReferences()}
         />
         <aside className="panel flex h-[560px] flex-col rounded-lg">
           <SessionPanel
@@ -332,13 +231,6 @@ const ConsolePage = () => {
           />
         </aside>
       </div>
-
-      <ReferenceImagesDialog
-        open={referenceDialogOpen}
-        value={references}
-        onOpenChange={setReferenceDialogOpen}
-        onSave={handleSaveReferences}
-      />
     </div>
   );
 };

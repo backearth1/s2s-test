@@ -4,6 +4,7 @@ import type {
   S2SPersona,
   S2SPersonaActionLibraryRule,
   S2SPersonaOfflineVideo,
+  S2SPersonaReferenceRule,
 } from '@shared/api.interface';
 
 export const personaOfflineVideoSchema = z.object({
@@ -31,6 +32,16 @@ export const personaActionLibraryRuleSchema = z.object({
   actionLibraryId: z.string().min(1, '请选择动作库'),
 });
 
+export const personaReferenceRuleSchema = z.object({
+  localId: z.string(),
+  triggerCondition: z
+    .string()
+    .trim()
+    .min(1, '请输入触发条件')
+    .max(1000, '最多 1000 个字符'),
+  referenceImageId: z.string().min(1, '请选择参考图'),
+});
+
 export const personaSchema = z.object({
   name: z.string().trim().min(1, '请输入人设名称').max(80, '最多 80 个字符'),
   avatarId: z.string().min(1, '请选择形象'),
@@ -43,6 +54,7 @@ export const personaSchema = z.object({
     .max(12000, '最多 12000 个字符'),
   offlineVideos: z.array(personaOfflineVideoSchema),
   actionLibraryRules: z.array(personaActionLibraryRuleSchema),
+  referenceImageRules: z.array(personaReferenceRuleSchema),
 });
 
 export type PersonaOfflineVideoFormValues = z.infer<
@@ -50,6 +62,9 @@ export type PersonaOfflineVideoFormValues = z.infer<
 >;
 export type PersonaActionLibraryRuleFormValues = z.infer<
   typeof personaActionLibraryRuleSchema
+>;
+export type PersonaReferenceRuleFormValues = z.infer<
+  typeof personaReferenceRuleSchema
 >;
 export type PersonaFormValues = z.infer<typeof personaSchema>;
 
@@ -61,6 +76,12 @@ export function createVideoLocalId(): string {
 
 export function createActionLibraryRuleLocalId(): string {
   return `action-rule-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+export function createReferenceRuleLocalId(): string {
+  return `reference-rule-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 8)}`;
 }
@@ -87,6 +108,16 @@ function toActionLibraryRuleFormValue(
   };
 }
 
+function toReferenceRuleFormValue(
+  rule: S2SPersonaReferenceRule,
+): PersonaReferenceRuleFormValues {
+  return {
+    localId: createReferenceRuleLocalId(),
+    triggerCondition: rule.triggerCondition,
+    referenceImageId: rule.referenceImageId,
+  };
+}
+
 export const emptyPersonaForm: PersonaFormValues = {
   name: '',
   avatarId: '',
@@ -95,6 +126,7 @@ export const emptyPersonaForm: PersonaFormValues = {
   persona: '',
   offlineVideos: [],
   actionLibraryRules: [],
+  referenceImageRules: [],
 };
 
 export function toPersonaFormValues(
@@ -105,6 +137,7 @@ export function toPersonaFormValues(
       ...emptyPersonaForm,
       offlineVideos: [],
       actionLibraryRules: [],
+      referenceImageRules: [],
     };
   }
   return {
@@ -116,6 +149,9 @@ export function toPersonaFormValues(
     offlineVideos: persona.offlineVideos.map(toOfflineVideoFormValue),
     actionLibraryRules: (persona.actionLibraryRules ?? []).map(
       toActionLibraryRuleFormValue,
+    ),
+    referenceImageRules: (persona.referenceImageRules ?? []).map(
+      toReferenceRuleFormValue,
     ),
   };
 }

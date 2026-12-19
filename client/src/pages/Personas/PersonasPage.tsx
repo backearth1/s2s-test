@@ -4,6 +4,7 @@ import {
   BookUser,
   FileVideo,
   ImageOff,
+  ImagePlus,
   Layers,
   Pencil,
   Plus,
@@ -32,12 +33,15 @@ import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import {
   QWEN_SYSTEM_VOICES,
+  S2S_REFERENCE_KIND_LABELS,
   type S2SActionLibrary,
   type S2SAvatar,
   type S2SPersona,
+  type S2SReferenceAsset,
 } from '@shared/api.interface';
 
 const EMPTY_ACTION_LIBRARIES: S2SActionLibrary[] = [];
+const EMPTY_REFERENCE_ASSETS: S2SReferenceAsset[] = [];
 
 function PersonaAvatar({
   avatar,
@@ -77,6 +81,7 @@ function PersonaCard({
   avatar,
   voiceLabel,
   actionLibraryMap,
+  referenceAssetMap,
   onEdit,
   onDelete,
 }: {
@@ -84,10 +89,12 @@ function PersonaCard({
   avatar: S2SAvatar | undefined;
   voiceLabel: string;
   actionLibraryMap: Map<string, S2SActionLibrary>;
+  referenceAssetMap: Map<string, S2SReferenceAsset>;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const actionLibraryRules = persona.actionLibraryRules ?? [];
+  const referenceImageRules = persona.referenceImageRules ?? [];
 
   return (
     <article className="panel flex min-h-[220px] flex-col rounded-lg p-4">
@@ -159,6 +166,41 @@ function PersonaCard({
         </div>
       ) : null}
 
+      {referenceImageRules.length > 0 ? (
+        <div className="mt-2 space-y-1.5">
+          {referenceImageRules.slice(0, 2).map((rule, index) => {
+            const asset = referenceAssetMap.get(rule.referenceImageId);
+            return (
+              <div
+                key={`${rule.referenceImageId}-${index}`}
+                className="space-y-0.5"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <ImagePlus
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    参考图 {index + 1} ·{' '}
+                    {asset
+                      ? `${S2S_REFERENCE_KIND_LABELS[asset.kind]} · ${asset.fileName}`
+                      : '已删除的参考图'}
+                  </span>
+                </div>
+                <p className="line-clamp-2 text-[11px] text-muted-foreground">
+                  触发条件：{rule.triggerCondition}
+                </p>
+              </div>
+            );
+          })}
+          {referenceImageRules.length > 2 ? (
+            <p className="text-[10px] text-muted-foreground">
+              另有 {referenceImageRules.length - 2} 条参考图规则
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="mt-3 flex items-center justify-end gap-1 border-t border-border/70 pt-3">
         <Button variant="ghost" size="sm" onClick={onEdit}>
           <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
@@ -205,12 +247,19 @@ const PersonasPage = () => {
     queryFn: s2sApi.listActionLibraries,
     retry: false,
   });
+  const referenceAssetsQuery = useQuery({
+    queryKey: ['s2s', 'reference-images'],
+    queryFn: s2sApi.listReferenceAssets,
+    retry: false,
+  });
 
   const personas = personasQuery.data?.items ?? [];
   const avatars = avatarsQuery.data?.items ?? [];
   const voices = voicesQuery.data?.items ?? [];
   const actionLibraries =
     actionLibrariesQuery.data?.items ?? EMPTY_ACTION_LIBRARIES;
+  const referenceAssets =
+    referenceAssetsQuery.data?.items ?? EMPTY_REFERENCE_ASSETS;
 
   const avatarMap = useMemo(
     () => new Map(avatars.map((avatar) => [avatar.id, avatar])),
@@ -225,6 +274,10 @@ const PersonasPage = () => {
   const actionLibraryMap = useMemo(
     () => new Map(actionLibraries.map((library) => [library.id, library])),
     [actionLibraries],
+  );
+  const referenceAssetMap = useMemo(
+    () => new Map(referenceAssets.map((asset) => [asset.id, asset])),
+    [referenceAssets],
   );
 
   const deleteMutation = useMutation({
@@ -268,7 +321,7 @@ const PersonasPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[720px] text-[13px] text-muted-foreground">
-            每条人设保存形象、人设文本、音色，以及可选的离线视频触发条件与动作库触发条件。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
+            每条人设保存形象、人设文本、音色，以及可选的离线视频、动作库与参考图触发条件。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -350,6 +403,7 @@ const PersonasPage = () => {
               avatar={avatarMap.get(persona.avatarId)}
               voiceLabel={voiceMap.get(persona.voice) ?? persona.voice}
               actionLibraryMap={actionLibraryMap}
+              referenceAssetMap={referenceAssetMap}
               onEdit={() => openEdit(persona)}
               onDelete={() => setDeleting(persona)}
             />
@@ -369,6 +423,9 @@ const PersonasPage = () => {
         actionLibraries={actionLibraries}
         actionLibrariesLoading={actionLibrariesQuery.isFetching}
         actionLibrariesError={actionLibrariesQuery.isError}
+        referenceAssets={referenceAssets}
+        referenceAssetsLoading={referenceAssetsQuery.isFetching}
+        referenceAssetsError={referenceAssetsQuery.isError}
         onOpenChange={handleEditorOpenChange}
       />
 

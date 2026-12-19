@@ -5,6 +5,7 @@ import type {
   QwenRealtimeConfig,
   S2SActionLibraryRuleConfig,
   S2SOfflineVideoConfig,
+  S2SReferenceImageRuleConfig,
 } from '@shared/api.interface';
 
 import { s2sApi } from '@client/src/api/s2s';
@@ -19,6 +20,7 @@ import { QwenRtcClient, type QwenEvent } from './qwen-rtc';
 import {
   buildReferenceOperation,
   referenceKindSummary,
+  S2S_REFERENCE_KIND_LABELS,
 } from './reference-images';
 import {
   createInitialView,
@@ -50,14 +52,15 @@ export class S2SSessionEngine {
   private avatarId = '';
   private offlineVideos: S2SOfflineVideoConfig[] = [];
   private actionLibraryRules: S2SActionLibraryRuleConfig[] = [];
+  private referenceImageRules: S2SReferenceImageRuleConfig[] = [];
   private live = false;
   private starting = false;
   private failing = false;
 
   private micStream: MediaStream | null = null;
   private cameraStream: MediaStream | null = null;
-  private initialReferences: S2SReferenceImage[] = [];
   private activeReferences: S2SReferenceImage[] = [];
+  private referenceImageDataCache = new Map<string, string>();
   private referenceQueue: Promise<void> = Promise.resolve();
   private micContext: AudioContext | null = null;
   private micAnalyser: AnalyserNode | null = null;
@@ -85,6 +88,7 @@ export class S2SSessionEngine {
   private turnHasFunctionAction = false;
   private turnHasOfflineVideo = false;
   private turnHasLibraryAction = false;
+  private turnHasReferenceImage = false;
   private turnIntentFallbackSent = false;
   private pendingIntentAction: string | null = null;
   private spokenTagActions: string[] = [];
@@ -139,6 +143,7 @@ export class S2SSessionEngine {
       this.sessionId = response.sessionId;
       this.offlineVideos = response.offlineVideos ?? [];
       this.actionLibraryRules = response.actionLibraryRules ?? [];
+      this.referenceImageRules = response.referenceImageRules ?? [];
       this.patch({ sessionId: response.sessionId, liveId: response.liveId });
       this.setLink('vidu', 'ok', `live ${response.liveId.slice(0, 10)}…`);
 
@@ -163,10 +168,10 @@ export class S2SSessionEngine {
           `动作库触发已启用 · ${this.actionLibraryRules.length} 条触发规则`,
         );
       }
-      if (this.initialReferences.length > 0) {
-        const initial = this.initialReferences;
-        this.initialReferences = [];
-        void this.applyReferenceImages(initial);
+      if (this.referenceImageRules.length > 0) {
+        this.pushSystem(
+          `参考图触发已启用 · ${this.referenceImageRules.length} 条触发规则`,
+        );
       }
     } catch (error) {
       this.starting = false;
@@ -335,6 +340,7 @@ export class S2SSessionEngine {
     this.turnHasFunctionAction = false;
     this.turnHasOfflineVideo = false;
     this.turnHasLibraryAction = false;
+    this.turnHasReferenceImage = false;
     this.turnIntentFallbackSent = false;
     this.pendingIntentAction = detectActionIntent(value);
     this.spokenTagActions = [];
@@ -357,6 +363,7 @@ export class S2SSessionEngine {
     this.avatarId = input.avatarId;
     this.offlineVideos = [];
     this.actionLibraryRules = [];
+    this.referenceImageRules = [];
     this.view.avatarLabel = input.avatarLabel;
     this.view.voice = input.voice;
     this.actionMax = Math.max(0, input.actionMaxPerReply);
@@ -370,6 +377,7 @@ export class S2SSessionEngine {
     this.turnHasFunctionAction = false;
     this.turnHasOfflineVideo = false;
     this.turnHasLibraryAction = false;
+    this.turnHasReferenceImage = false;
     this.turnIntentFallbackSent = false;
     this.pendingIntentAction = null;
     this.spokenTagActions = [];
@@ -389,7 +397,6 @@ export class S2SSessionEngine {
     this.seenCalls.clear();
     this.micOn = true;
     this.cameraOn = false;
-    this.initialReferences = input.references ? [...input.references] : [];
     this.activeReferences = [];
     this.referenceQueue = Promise.resolve();
     this.stopCameraStream();
@@ -619,6 +626,7 @@ export class S2SSessionEngine {
       this.turnHasFunctionAction = false;
       this.turnHasOfflineVideo = false;
       this.turnHasLibraryAction = false;
+      this.turnHasReferenceImage = false;
       this.turnIntentFallbackSent = false;
       this.pendingIntentAction = null;
       this.spokenTagActions = [];
@@ -669,6 +677,7 @@ export class S2SSessionEngine {
       this.audioSeen = false;
       this.turnHasOfflineVideo = false;
       this.turnHasLibraryAction = false;
+      this.turnHasReferenceImage = false;
       this.turnIntentFallbackSent = false;
       this.spokenTagActions = [];
       this.lastReplyText = '';
@@ -697,7 +706,7 @@ export class S2SSessionEngine {
       logger.info('Qwen response.done output', outputTypes.join(',') || 'empty');
       output.forEach((item: unknown) => {
         if (isRecord(item) && item.type === 'function_call') {
-          this.handleToolCall(item);
+          void this.handleToolCall(item);
         }
       });
       this.flushOutputText();
@@ -758,11 +767,11 @@ export class S2SSessionEngine {
       const item = type === 'response.output_item.done' && isRecord(event.item)
         ? event.item
         : event;
-      this.handleToolCall(item);
+      void this.handleToolCall(item);
     }
   }
 
-  private handleToolCall(item: Record<string, unknown>): void {
+  private async handleToolCall(item: Record<string, unknown>): Promise<void> {
     logger.info('function call 收到', JSON.stringify(item));
     const fn = isRecord(item.function) ? item.function : item;
     const callId = readString(item, 'call_id');
@@ -795,6 +804,8 @@ export class S2SSessionEngine {
         result = '本轮已下发离线视频，跳过动作';
       } else if (this.turnHasLibraryAction) {
         result = '本轮已触发动作库，跳过动作';
+      } else if (this.turnHasReferenceImage) {
+        result = '本轮已触发参考图，跳过动作';
       } else {
         const raw = rawArgs;
         const description = readString(args, 'description').trim();
@@ -833,7 +844,9 @@ export class S2SSessionEngine {
         videoIndex <= this.offlineVideos.length
           ? this.offlineVideos[videoIndex - 1]
           : null;
-      if (this.offlineVideos.length === 0) {
+      if (this.turnHasReferenceImage) {
+        result = '本轮已触发参考图，跳过离线视频';
+      } else if (this.offlineVideos.length === 0) {
         result = '当前人设未配置离线视频';
       } else if (!selected) {
         result = `离线视频编号无效，应为 1 到 ${this.offlineVideos.length}`;
@@ -882,6 +895,8 @@ export class S2SSessionEngine {
         result = '本轮已触发动作库，跳过重复触发';
       } else if (this.turnHasOfflineVideo) {
         result = '本轮已下发离线视频，跳过动作库动作';
+      } else if (this.turnHasReferenceImage) {
+        result = '本轮已触发参考图，跳过动作库动作';
       } else if (this.actionLibraryRules.length === 0) {
         result = '当前人设未配置动作库触发规则';
       } else if (!selected) {
@@ -907,14 +922,86 @@ export class S2SSessionEngine {
         this.queueAction(action);
         result = 'done';
       }
+    } else if (name === 'trigger_reference_image') {
+      this.turnHasFunctionAction = true;
+      this.pendingIntentAction = null;
+      const rawIndex = args.rule_index;
+      const parsedIndex =
+        typeof rawIndex === 'number'
+          ? Math.trunc(rawIndex)
+          : typeof rawIndex === 'string' && rawIndex.trim() !== ''
+            ? Number(rawIndex)
+            : NaN;
+      const ruleIndex =
+        !Number.isFinite(parsedIndex) && this.referenceImageRules.length === 1
+          ? 1
+          : parsedIndex;
+      const selected =
+        Number.isInteger(ruleIndex) &&
+        ruleIndex >= 1 &&
+        ruleIndex <= this.referenceImageRules.length
+          ? this.referenceImageRules[ruleIndex - 1]
+          : null;
+      if (this.turnHasReferenceImage) {
+        result = '本轮已触发参考图，跳过重复触发';
+      } else if (this.turnHasOfflineVideo) {
+        result = '本轮已下发离线视频，跳过参考图';
+      } else if (this.turnHasLibraryAction) {
+        result = '本轮已触发动作库，跳过参考图';
+      } else if (this.referenceImageRules.length === 0) {
+        result = '当前人设未配置参考图触发规则';
+      } else if (!selected) {
+        result = `参考图触发规则编号无效，应为 1 到 ${this.referenceImageRules.length}`;
+      } else if (!this.live || !this.vidu) {
+        result = 'Vidu 信令未连接，无法切换参考图';
+      } else {
+        this.turnHasReferenceImage = true;
+        this.pendingActions = [];
+        this.clearActionTimer();
+        logger.info(
+          `参考图触发 → 规则 ${ruleIndex} · ${selected.kind} · ${selected.fileName}`,
+        );
+        this.pushSystem(
+          `参考图触发 → 规则 ${ruleIndex} · ${S2S_REFERENCE_KIND_LABELS[selected.kind]} · ${selected.fileName}`,
+        );
+        try {
+          let imageUri = this.referenceImageDataCache.get(selected.imageId);
+          if (!imageUri) {
+            const data = await s2sApi.getReferenceAssetData(selected.imageId);
+            if (!data.dataUri) {
+              throw new Error('参考图读取失败');
+            }
+            imageUri = data.dataUri;
+            this.referenceImageDataCache.set(selected.imageId, imageUri);
+          }
+          const applied = await this.applyReferenceImages([
+            {
+              kind: selected.kind,
+              imageId: selected.imageId,
+              imageUri,
+              fileName: selected.fileName,
+              sizeBytes: selected.sizeBytes,
+              userText: selected.userText,
+            },
+          ]);
+          result = applied ? 'done' : '参考图未生效';
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : '参考图读取失败';
+          logger.warn('参考图触发失败', error);
+          this.pushSystem(`参考图下发失败 · ${message}`);
+          result = `参考图下发失败：${message}`;
+        }
+      }
     } else if (name) {
       this.pushSystem(`未知工具调用 · ${name}`);
     }
 
-    if (!callId || !this.qwen) {
+    const qwen = this.qwen;
+    if (!callId || !qwen) {
       return;
     }
-    this.qwen.sendJson({
+    qwen.sendJson({
       type: 'conversation.item.create',
       item: {
         type: 'function_call_output',
@@ -925,7 +1012,7 @@ export class S2SSessionEngine {
     if (this.view.speaking) {
       this.pendingResponseCreate = true;
     } else {
-      this.qwen.sendJson({ type: 'response.create' });
+      qwen.sendJson({ type: 'response.create' });
     }
   }
 

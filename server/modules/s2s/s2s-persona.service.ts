@@ -16,7 +16,12 @@ import {
   s2sAction,
   s2sActionLibrary,
   s2sPersona,
+  s2sReferenceImage,
 } from '@server/database/schema';
+import {
+  S2S_REFERENCE_DEFAULT_USER_TEXT,
+  isS2SReferenceKind,
+} from '@shared/api.interface';
 import type {
   CreateS2SPersonaRequest,
   DeleteS2SPersonaResponse,
@@ -26,6 +31,8 @@ import type {
   S2SPersonaActionLibraryRule,
   S2SPersonaListResponse,
   S2SPersonaOfflineVideo,
+  S2SPersonaReferenceRule,
+  S2SReferenceImageRuleConfig,
   UpdateS2SPersonaRequest,
 } from '@shared/api.interface';
 
@@ -125,6 +132,52 @@ function parseStoredActionLibraryRules(
   return result;
 }
 
+function normalizeReferenceImageRules(
+  items: S2SPersonaReferenceRule[] | undefined,
+): S2SPersonaReferenceRule[] {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+  const result: S2SPersonaReferenceRule[] = [];
+  for (const item of items) {
+    const triggerCondition = item.triggerCondition.trim();
+    const referenceImageId = item.referenceImageId.trim();
+    if (!triggerCondition || !referenceImageId) {
+      continue;
+    }
+    result.push({ triggerCondition, referenceImageId });
+  }
+  return result;
+}
+
+function parseStoredReferenceImageRules(
+  value: unknown,
+): S2SPersonaReferenceRule[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const result: S2SPersonaReferenceRule[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const triggerCondition =
+      typeof record.triggerCondition === 'string'
+        ? record.triggerCondition.trim()
+        : '';
+    const referenceImageId =
+      typeof record.referenceImageId === 'string'
+        ? record.referenceImageId.trim()
+        : '';
+    if (!triggerCondition || !referenceImageId) {
+      continue;
+    }
+    result.push({ triggerCondition, referenceImageId });
+  }
+  return result;
+}
+
 @Injectable()
 export class S2sPersonaService {
   private readonly logger = new Logger(S2sPersonaService.name);
@@ -144,6 +197,9 @@ export class S2sPersonaService {
       persona: row.persona,
       offlineVideos: parseStoredOfflineVideos(row.offlineVideos),
       actionLibraryRules: parseStoredActionLibraryRules(row.actionLibraryRules),
+      referenceImageRules: parseStoredReferenceImageRules(
+        row.referenceImageRules,
+      ),
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : '',
     };
@@ -240,6 +296,50 @@ export class S2sPersonaService {
     return result;
   }
 
+  async resolveReferenceImageRules(
+    row: S2SPersonaRow,
+  ): Promise<S2SReferenceImageRuleConfig[]> {
+    const rules = parseStoredReferenceImageRules(row.referenceImageRules);
+    if (rules.length === 0) {
+      return [];
+    }
+    const imageIds = Array.from(
+      new Set(rules.map((rule) => rule.referenceImageId)),
+    );
+    const images = await this.db
+      .select({
+        id: s2sReferenceImage.id,
+        kind: s2sReferenceImage.kind,
+        fileName: s2sReferenceImage.fileName,
+        sizeBytes: s2sReferenceImage.sizeBytes,
+        userText: s2sReferenceImage.userText,
+      })
+      .from(s2sReferenceImage)
+      .where(inArray(s2sReferenceImage.id, imageIds));
+    const imageMap = new Map(images.map((image) => [image.id, image]));
+    const result: S2SReferenceImageRuleConfig[] = [];
+    for (const rule of rules) {
+      const image = imageMap.get(rule.referenceImageId);
+      if (!image) {
+        this.logger.warn(
+          `参考图规则引用的参考图不存在：${rule.referenceImageId}`,
+        );
+        continue;
+      }
+      const kind = isS2SReferenceKind(image.kind) ? image.kind : 'garment';
+      result.push({
+        triggerCondition: rule.triggerCondition,
+        imageId: image.id,
+        kind,
+        fileName: image.fileName,
+        sizeBytes: image.sizeBytes,
+        userText:
+          image.userText.trim() || S2S_REFERENCE_DEFAULT_USER_TEXT[kind],
+      });
+    }
+    return result;
+  }
+
   async list(): Promise<S2SPersonaListResponse> {
     const rows = await this.db
       .select()
@@ -263,6 +363,9 @@ export class S2sPersonaService {
         triggerCondition: '',
         offlineVideos: normalizeOfflineVideos(dto.offlineVideos),
         actionLibraryRules: normalizeActionLibraryRules(dto.actionLibraryRules),
+        referenceImageRules: normalizeReferenceImageRules(
+          dto.referenceImageRules,
+        ),
         ...(userId ? { createdBy: userId, updatedBy: userId } : {}),
       })
       .returning();
@@ -298,6 +401,11 @@ export class S2sPersonaService {
     if (dto.actionLibraryRules !== undefined) {
       patch.actionLibraryRules = normalizeActionLibraryRules(
         dto.actionLibraryRules,
+      );
+    }
+    if (dto.referenceImageRules !== undefined) {
+      patch.referenceImageRules = normalizeReferenceImageRules(
+        dto.referenceImageRules,
       );
     }
     if (userId) {

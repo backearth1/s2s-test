@@ -297,6 +297,11 @@ export interface S2SPersonaActionLibraryRule {
   actionLibraryId: string;
 }
 
+export interface S2SPersonaReferenceRule {
+  triggerCondition: string;
+  referenceImageId: string;
+}
+
 export interface S2SPersona {
   id: string;
   name: string;
@@ -306,6 +311,7 @@ export interface S2SPersona {
   persona: string;
   offlineVideos: S2SPersonaOfflineVideo[];
   actionLibraryRules: S2SPersonaActionLibraryRule[];
+  referenceImageRules: S2SPersonaReferenceRule[];
   createdAt: string;
   updatedAt: string;
 }
@@ -322,6 +328,7 @@ export interface CreateS2SPersonaRequest {
   persona: string;
   offlineVideos?: S2SPersonaOfflineVideo[];
   actionLibraryRules?: S2SPersonaActionLibraryRule[];
+  referenceImageRules?: S2SPersonaReferenceRule[];
 }
 
 export interface UpdateS2SPersonaRequest {
@@ -332,6 +339,7 @@ export interface UpdateS2SPersonaRequest {
   persona?: string;
   offlineVideos?: S2SPersonaOfflineVideo[];
   actionLibraryRules?: S2SPersonaActionLibraryRule[];
+  referenceImageRules?: S2SPersonaReferenceRule[];
 }
 
 export interface DeleteS2SPersonaResponse {
@@ -517,6 +525,15 @@ export interface S2SActionLibraryRuleConfig {
   actions: string[];
 }
 
+export interface S2SReferenceImageRuleConfig {
+  triggerCondition: string;
+  imageId: string;
+  kind: S2SReferenceKind;
+  fileName: string;
+  sizeBytes: number;
+  userText: string;
+}
+
 export interface CreateS2SSessionRequest {
   engine: 'qwen';
   personaId?: string;
@@ -534,6 +551,7 @@ export interface CreateS2SSessionResponse {
   qwen: QwenRealtimeConfig;
   offlineVideos: S2SOfflineVideoConfig[];
   actionLibraryRules: S2SActionLibraryRuleConfig[];
+  referenceImageRules: S2SReferenceImageRuleConfig[];
 }
 
 export interface QwenSdpRequest {

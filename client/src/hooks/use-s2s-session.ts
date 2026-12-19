@@ -4,7 +4,6 @@ import type { RefObject } from 'react';
 import { S2SSessionEngine } from '@client/src/features/s2s/engine';
 import {
   createInitialView,
-  type S2SReferenceImage,
   type S2SSessionView,
   type S2SStartInput,
 } from '@client/src/features/s2s/types';
@@ -19,7 +18,6 @@ export interface UseS2SSessionResult {
   interrupt: () => Promise<void>;
   askText: (text: string) => boolean;
   sendActionTest: (text: string) => boolean;
-  applyReferenceImages: (images: S2SReferenceImage[]) => Promise<boolean>;
 }
 
 export function useS2SSession(): UseS2SSessionResult {
@@ -64,16 +62,6 @@ export function useS2SSession(): UseS2SSessionResult {
     return engineRef.current?.sendActionTest(text) ?? false;
   }, []);
 
-  const applyReferenceImages = useCallback(
-    async (images: S2SReferenceImage[]) => {
-      if (!engineRef.current) {
-        return false;
-      }
-      return engineRef.current.applyReferenceImages(images);
-    },
-    [],
-  );
-
   useEffect(() => {
     const handleUnload = (): void => {
       engineRef.current?.dispose();
@@ -96,6 +84,5 @@ export function useS2SSession(): UseS2SSessionResult {
     interrupt,
     askText,
     sendActionTest,
-    applyReferenceImages,
   };
 }
