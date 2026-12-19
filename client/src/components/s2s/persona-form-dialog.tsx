@@ -279,7 +279,7 @@ export function PersonaFormDialog({
         values.referenceImageRules.map((item) => ({
           triggerCondition: item.triggerCondition,
           kind: item.kind,
-          referenceImageId: item.referenceImageId,
+          referenceImageIds: item.referenceImageIds,
         }));
 
       const payload: CreateS2SPersonaRequest = {

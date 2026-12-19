@@ -62,12 +62,12 @@ const referenceImageRule = (
   const summaries = rules
     .map(
       (rule, index) =>
-        `${index + 1}. ${rule.triggerCondition}（${S2S_REFERENCE_KIND_LABELS[rule.kind]}参考图：${rule.fileName}）`,
+        `${index + 1}. ${rule.triggerCondition}（${S2S_REFERENCE_KIND_LABELS[rule.kind]}参考图，${rule.images.length} 张可选）`,
     )
     .join('\n');
   return `【参考图触发】你配置了以下参考图触发规则：
 ${summaries}
-当用户的问题满足任意一条触发条件时，必须调用 trigger_reference_image，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。调用后系统会把数字人的参考图切换为对应预设图片；不要再用 perform_action 描述同一个动作，也不要只靠语音描述动作。工具返回后，用一句简短口语回应用户即可。`;
+当用户的问题满足任意一条触发条件时，必须调用 trigger_reference_image，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。调用后系统会从该规则对应分类的候选参考图中随机选择一张并切换数字人参考图；不要再用 perform_action 描述同一个动作，也不要只靠语音描述动作。工具返回后，用一句简短口语回应用户即可。`;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -227,7 +227,7 @@ export class QwenService {
         function: {
           name: 'trigger_reference_image',
           description:
-            `当用户的问题满足以下任一触发条件时调用，将数字人的参考图切换为对应预设图片：${ruleSummary}。触发后不要再用 perform_action 描述同一个动作。`,
+            `当用户的问题满足以下任一触发条件时调用，将数字人的参考图切换为对应预设图片（有多张候选时随机选一张）：${ruleSummary}。触发后不要再用 perform_action 描述同一个动作。`,
           parameters: {
             type: 'object',
             properties: {

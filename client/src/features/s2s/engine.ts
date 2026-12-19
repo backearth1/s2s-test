@@ -950,38 +950,42 @@ export class S2SSessionEngine {
         result = '本轮已触发动作库，跳过参考图';
       } else if (this.referenceImageRules.length === 0) {
         result = '当前人设未配置参考图触发规则';
-      } else if (!selected) {
+      } else if (!selected || selected.images.length === 0) {
         result = `参考图触发规则编号无效，应为 1 到 ${this.referenceImageRules.length}`;
       } else if (!this.live || !this.vidu) {
         result = 'Vidu 信令未连接，无法切换参考图';
       } else {
+        const candidate =
+          selected.images[
+            Math.floor(Math.random() * selected.images.length)
+          ];
         this.turnHasReferenceImage = true;
         this.pendingActions = [];
         this.clearActionTimer();
         logger.info(
-          `参考图触发 → 规则 ${ruleIndex} · ${selected.kind} · ${selected.fileName}`,
+          `参考图触发 → 规则 ${ruleIndex} · ${selected.kind} · ${candidate.fileName}`,
         );
         this.pushSystem(
-          `参考图触发 → 规则 ${ruleIndex} · ${S2S_REFERENCE_KIND_LABELS[selected.kind]} · ${selected.fileName}`,
+          `参考图触发 → 规则 ${ruleIndex} · ${S2S_REFERENCE_KIND_LABELS[selected.kind]} · ${candidate.fileName}`,
         );
         try {
-          let imageUri = this.referenceImageDataCache.get(selected.imageId);
+          let imageUri = this.referenceImageDataCache.get(candidate.imageId);
           if (!imageUri) {
-            const data = await s2sApi.getReferenceAssetData(selected.imageId);
+            const data = await s2sApi.getReferenceAssetData(candidate.imageId);
             if (!data.dataUri) {
               throw new Error('参考图读取失败');
             }
             imageUri = data.dataUri;
-            this.referenceImageDataCache.set(selected.imageId, imageUri);
+            this.referenceImageDataCache.set(candidate.imageId, imageUri);
           }
           const applied = await this.applyReferenceImages([
             {
               kind: selected.kind,
-              imageId: selected.imageId,
+              imageId: candidate.imageId,
               imageUri,
-              fileName: selected.fileName,
-              sizeBytes: selected.sizeBytes,
-              userText: selected.userText,
+              fileName: candidate.fileName,
+              sizeBytes: candidate.sizeBytes,
+              userText: candidate.userText,
             },
           ]);
           result = applied ? 'done' : '参考图未生效';

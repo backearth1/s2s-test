@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -45,6 +46,11 @@ import type {
 
 const trimOptionalString = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+const trimStringArray = ({ value }: { value: unknown }): unknown =>
+  Array.isArray(value)
+    ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
+    : value;
 
 const emptyStringToUndefined = ({
   obj,
@@ -212,9 +218,12 @@ export class S2SPersonaReferenceRuleDto implements S2SPersonaReferenceRule {
   @IsIn(S2S_REFERENCE_KINDS)
   kind!: 'garment' | 'object' | 'background';
 
-  @Transform(trimOptionalString)
-  @IsUUID()
-  referenceImageId!: string;
+  @Transform(trimStringArray)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @IsUUID(undefined, { each: true })
+  referenceImageIds!: string[];
 }
 
 export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {

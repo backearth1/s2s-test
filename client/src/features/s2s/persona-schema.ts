@@ -44,8 +44,17 @@ export const personaReferenceRuleSchema = z.object({
     .min(1, '请输入触发条件')
     .max(1000, '最多 1000 个字符'),
   kind: z.enum(S2S_REFERENCE_KINDS),
-  referenceImageId: z.string().min(1, '请选择参考图'),
-});
+  referenceImageIds: z
+    .array(z.string().min(1))
+    .min(1, '请选择参考图')
+    .max(30, '最多选择 30 张参考图'),
+}).refine(
+  (rule) => rule.kind !== 'object' || rule.referenceImageIds.length <= 1,
+  {
+    message: '手持物品只能选择一张参考图',
+    path: ['referenceImageIds'],
+  },
+);
 
 export const personaSchema = z.object({
   name: z.string().trim().min(1, '请输入人设名称').max(80, '最多 80 个字符'),
@@ -120,7 +129,9 @@ function toReferenceRuleFormValue(
     localId: createReferenceRuleLocalId(),
     triggerCondition: rule.triggerCondition,
     kind: isS2SReferenceKind(rule.kind) ? rule.kind : 'object',
-    referenceImageId: rule.referenceImageId,
+    referenceImageIds: Array.isArray(rule.referenceImageIds)
+      ? rule.referenceImageIds
+      : [],
   };
 }
 

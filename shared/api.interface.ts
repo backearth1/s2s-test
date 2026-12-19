@@ -300,7 +300,7 @@ export interface S2SPersonaActionLibraryRule {
 export interface S2SPersonaReferenceRule {
   triggerCondition: string;
   kind: S2SReferenceKind;
-  referenceImageId: string;
+  referenceImageIds: string[];
 }
 
 export interface S2SPersona {
@@ -526,13 +526,17 @@ export interface S2SActionLibraryRuleConfig {
   actions: string[];
 }
 
-export interface S2SReferenceImageRuleConfig {
-  triggerCondition: string;
+export interface S2SReferenceImageCandidate {
   imageId: string;
-  kind: S2SReferenceKind;
   fileName: string;
   sizeBytes: number;
   userText: string;
+}
+
+export interface S2SReferenceImageRuleConfig {
+  triggerCondition: string;
+  kind: S2SReferenceKind;
+  images: S2SReferenceImageCandidate[];
 }
 
 export interface CreateS2SSessionRequest {

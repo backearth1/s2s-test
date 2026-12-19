@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   Inject,
   Injectable,
   Logger,
@@ -141,17 +142,27 @@ function normalizeReferenceImageRules(
   const result: S2SPersonaReferenceRule[] = [];
   for (const item of items) {
     const triggerCondition = item.triggerCondition.trim();
-    const referenceImageId = item.referenceImageId.trim();
-    if (!triggerCondition || !referenceImageId) {
+    const kind = isS2SReferenceKind(item.kind) ? item.kind : null;
+    if (!triggerCondition || !kind) {
       continue;
     }
-    const kind = isS2SReferenceKind(item.kind)
-      ? item.kind
-      : (item.kind === undefined ? 'object' : null);
-    if (!kind) {
+    const referenceImageIds = Array.from(
+      new Set(
+        (Array.isArray(item.referenceImageIds)
+          ? item.referenceImageIds
+          : []
+        )
+          .map((id) => id.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (referenceImageIds.length === 0) {
       continue;
     }
-    result.push({ triggerCondition, kind, referenceImageId });
+    if (kind === 'object' && referenceImageIds.length > 1) {
+      throw new BadRequestException('手持物品参考图只能选择一张');
+    }
+    result.push({ triggerCondition, kind, referenceImageIds });
   }
   return result;
 }
@@ -172,18 +183,32 @@ function parseStoredReferenceImageRules(
       typeof record.triggerCondition === 'string'
         ? record.triggerCondition.trim()
         : '';
-    const referenceImageId =
-      typeof record.referenceImageId === 'string'
-        ? record.referenceImageId.trim()
-        : '';
-    if (!triggerCondition || !referenceImageId) {
+    const rawIds = Array.isArray(record.referenceImageIds)
+      ? record.referenceImageIds
+      : typeof record.referenceImageId === 'string'
+        ? [record.referenceImageId]
+        : [];
+    const referenceImageIds = Array.from(
+      new Set(
+        rawIds
+          .filter((id): id is string => typeof id === 'string')
+          .map((id) => id.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (!triggerCondition || referenceImageIds.length === 0) {
       continue;
     }
     const kind =
       typeof record.kind === 'string' && isS2SReferenceKind(record.kind)
         ? record.kind
         : 'object';
-    result.push({ triggerCondition, kind, referenceImageId });
+    result.push({
+      triggerCondition,
+      kind,
+      referenceImageIds:
+        kind === 'object' ? referenceImageIds.slice(0, 1) : referenceImageIds,
+    });
   }
   return result;
 }
@@ -314,7 +339,7 @@ export class S2sPersonaService {
       return [];
     }
     const imageIds = Array.from(
-      new Set(rules.map((rule) => rule.referenceImageId)),
+      new Set(rules.flatMap((rule) => rule.referenceImageIds)),
     );
     const images = await this.db
       .select({
@@ -329,27 +354,44 @@ export class S2sPersonaService {
     const imageMap = new Map(images.map((image) => [image.id, image]));
     const result: S2SReferenceImageRuleConfig[] = [];
     for (const rule of rules) {
-      const image = imageMap.get(rule.referenceImageId);
-      if (!image) {
+      const imagesForRule: S2SReferenceImageRuleConfig['images'] = [];
+      for (const imageId of rule.referenceImageIds) {
+        const image = imageMap.get(imageId);
+        if (!image) {
+          this.logger.warn(`参考图规则引用的参考图不存在：${imageId}`);
+          continue;
+        }
+        const imageKind = isS2SReferenceKind(image.kind)
+          ? image.kind
+          : rule.kind;
+        if (imageKind !== rule.kind) {
+          this.logger.warn(
+            `参考图规则分类与图片分类不一致，已跳过：${imageId}`,
+          );
+          continue;
+        }
+        imagesForRule.push({
+          imageId: image.id,
+          fileName: image.fileName,
+          sizeBytes: image.sizeBytes,
+          userText:
+            image.userText.trim() ||
+            S2S_REFERENCE_DEFAULT_USER_TEXT[rule.kind],
+        });
+        if (rule.kind === 'object') {
+          break;
+        }
+      }
+      if (imagesForRule.length === 0) {
         this.logger.warn(
-          `参考图规则引用的参考图不存在：${rule.referenceImageId}`,
+          `参考图规则没有可用参考图：${rule.triggerCondition}`,
         );
         continue;
       }
-      const kind = isS2SReferenceKind(image.kind) ? image.kind : 'garment';
-      if (rule.kind !== kind) {
-        this.logger.warn(
-          `参考图规则分类与图片分类不一致，按图片分类生效：${rule.referenceImageId}`,
-        );
-      }
       result.push({
         triggerCondition: rule.triggerCondition,
-        imageId: image.id,
-        kind,
-        fileName: image.fileName,
-        sizeBytes: image.sizeBytes,
-        userText:
-          image.userText.trim() || S2S_REFERENCE_DEFAULT_USER_TEXT[kind],
+        kind: rule.kind,
+        images: imagesForRule,
       });
     }
     return result;

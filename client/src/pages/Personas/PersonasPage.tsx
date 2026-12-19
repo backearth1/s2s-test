@@ -169,22 +169,30 @@ function PersonaCard({
       {referenceImageRules.length > 0 ? (
         <div className="mt-2 space-y-1.5">
           {referenceImageRules.slice(0, 2).map((rule, index) => {
-            const asset = referenceAssetMap.get(rule.referenceImageId);
+            const assets = (rule.referenceImageIds ?? [])
+              .map((id) => referenceAssetMap.get(id))
+              .filter((asset): asset is S2SReferenceAsset => Boolean(asset));
+            const kindLabel = S2S_REFERENCE_KIND_LABELS[rule.kind] ?? '参考图';
+            const missingCount =
+              (rule.referenceImageIds ?? []).length - assets.length;
+            const summary =
+              assets.length === 0
+                ? `${kindLabel}已删除`
+                : assets.length === 1
+                  ? `${kindLabel} · ${assets[0].fileName}`
+                  : `${kindLabel} · ${assets[0].fileName} 等 ${assets.length} 张`;
             return (
-              <div
-                key={`${rule.referenceImageId}-${index}`}
-                className="space-y-0.5"
-              >
+              <div key={`${rule.kind}-${index}`} className="space-y-0.5">
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <ImagePlus
                     className="h-3.5 w-3.5 shrink-0"
                     aria-hidden="true"
                   />
                   <span className="truncate">
-                    参考图 {index + 1} ·{' '}
-                    {asset
-                      ? `${S2S_REFERENCE_KIND_LABELS[asset.kind]} · ${asset.fileName}`
-                      : `${S2S_REFERENCE_KIND_LABELS[rule.kind] ?? '参考图'}已删除`}
+                    参考图 {index + 1} · {summary}
+                    {missingCount > 0 && assets.length > 0
+                      ? `（${missingCount} 张已删除）`
+                      : ''}
                   </span>
                 </div>
                 <p className="line-clamp-2 text-[11px] text-muted-foreground">
