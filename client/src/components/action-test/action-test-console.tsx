@@ -476,13 +476,20 @@ export function ActionTestConsole({
             onClick={onToggleAuto}
             disabled={!isLive}
             aria-pressed={view.autoDispatch}
+            title={
+              isLive
+                ? view.autoDispatch
+                  ? '暂停按间隔自动下发'
+                  : '开启后按设定间隔自动下发动作'
+                : '开启 Avatar Live 后可按需开启自动下发'
+            }
           >
             {view.autoDispatch ? (
               <Pause className="mr-1.5 h-4 w-4" aria-hidden="true" />
             ) : (
               <Play className="mr-1.5 h-4 w-4" aria-hidden="true" />
             )}
-            {view.autoDispatch ? '暂停自动' : '继续自动'}
+            {view.autoDispatch ? '暂停自动' : '开启自动'}
           </Button>
           <Button
             variant="secondary"

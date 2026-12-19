@@ -76,7 +76,7 @@ export const createInitialActionTestView = (): ActionTestView => ({
   videoReady: false,
   videoWidth: 0,
   videoHeight: 0,
-  autoDispatch: true,
+  autoDispatch: false,
   intervalMs: 5000,
   currentActionId: '',
   currentActionContent: '',
@@ -93,7 +93,7 @@ export class ActionTestEngine {
   private artc: ArtcSession | null = null;
   private queue: S2SAction[] = [];
   private cursor = 0;
-  private autoDispatch = true;
+  private autoDispatch = false;
   private intervalMs = 5000;
   private timer: number | null = null;
   private dispatchedCount = 0;

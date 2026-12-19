@@ -438,7 +438,7 @@ const ActionTestPage = () => {
         viduModel,
         queue: actions,
         intervalMs: intervalSec * 1000,
-        autoDispatch: true,
+        autoDispatch: false,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Avatar Live 启动失败');
@@ -669,7 +669,7 @@ const ActionTestPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[760px] text-[13px] text-muted-foreground">
-            管理动作库，并在 Avatar Live 中按间隔自动下发或点击任意动作手动下发 type9；参考图可从图集切换或上传本地图片，直播中手动下发与清除，观察数字人的实际表现。
+            管理动作库，并在 Avatar Live 中手动下发动作，或手动开启后按间隔自动下发 type9；参考图可从图集切换或上传本地图片，直播中手动下发与清除，观察数字人的实际表现。
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
