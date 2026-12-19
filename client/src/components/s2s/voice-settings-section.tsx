@@ -43,7 +43,7 @@ import {
   QwenVoicePreview,
   type VoicePreviewState,
 } from '@client/src/features/s2s/qwen-voice-preview';
-import type { S2SVoice } from '@shared/api.interface';
+import { qwenRealtimeVoiceRejection, type S2SVoice } from '@shared/api.interface';
 
 interface VoiceSettingsSectionProps {
   control: Control<SettingsFormValues>;
@@ -99,6 +99,7 @@ export function VoiceSettingsSection({
   const voices = voicesQuery.data?.items ?? [];
   const selectedId = useWatch({ control, name: 'qwenVoice' });
   const selectedVoice = voices.find((voice) => voice.id === selectedId);
+  const selectedVoiceError = qwenRealtimeVoiceRejection(selectedId);
 
   const previewRef = useRef<QwenVoicePreview | null>(null);
   const [previewVoiceId, setPreviewVoiceId] = useState('');
@@ -195,6 +196,11 @@ export function VoiceSettingsSection({
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent className="max-h-[340px]">
+                    {selectedVoiceError && !selectedVoice ? (
+                      <SelectItem value={selectedId}>
+                        {selectedId}（仅非实时，需更换）
+                      </SelectItem>
+                    ) : null}
                     <SelectGroup>
                       <SelectLabel>系统音色</SelectLabel>
                       {systemVoices.map((voice) => (
@@ -229,7 +235,8 @@ export function VoiceSettingsSection({
                   disabled={
                     !field.value ||
                     voices.length === 0 ||
-                    previewText.trim().length === 0
+                    previewText.trim().length === 0 ||
+                    Boolean(selectedVoiceError)
                   }
                   aria-label={previewing ? '停止试听当前音色' : '试听当前音色'}
                 >
@@ -268,6 +275,11 @@ export function VoiceSettingsSection({
                 {selectedVoice?.gender ? <span>{selectedVoice.gender}</span> : null}
                 {selectedVoice?.style ? <span>{selectedVoice.style}</span> : null}
               </div>
+              {selectedVoiceError ? (
+                <p className="text-[11px] text-status-live">
+                  {selectedVoiceError}
+                </p>
+              ) : null}
               <FormMessage />
               {previewError ? (
                 <div className="text-[11px] text-status-live">{previewError}</div>

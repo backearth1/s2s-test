@@ -1,3 +1,5 @@
+import { qwenRealtimeVoiceRejection } from '@shared/api.interface';
+
 export type VoicePreviewState = 'connecting' | 'playing' | 'done' | 'error';
 
 export interface VoicePreviewHandlers {
@@ -201,7 +203,8 @@ export class QwenVoicePreview {
         typeof error.message === 'string'
           ? error.message
           : 'Qwen 试听返回错误';
-      this.fail(message);
+      const voiceMatch = /Voice\s+'([^']+)'\s+is not supported/i.exec(message);
+      this.fail((voiceMatch && qwenRealtimeVoiceRejection(voiceMatch[1])) || message);
       return;
     }
     if (event.type === 'response.done' && this.triggered) {

@@ -16,6 +16,7 @@ import {
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 
+import { qwenRealtimeVoiceRejection } from '@shared/api.interface';
 import type {
   CloneS2SVoiceResponse,
   CreateS2SSessionResponse,
@@ -171,6 +172,10 @@ export class S2sController {
       throw new BadRequestException('还没有数字人形象，请先从 Vidu 形象库选择一个');
     }
     const voice = (dto.voice ?? row.qwenVoice).trim() || 'Tina';
+    const voiceError = qwenRealtimeVoiceRejection(voice);
+    if (voiceError) {
+      throw new BadRequestException(voiceError);
+    }
     const avatarLabel =
       (dto.avatarLabel ?? '').trim() ||
       (avatarId === row.avatarId ? (row.avatarLabel ?? '') : '') ||

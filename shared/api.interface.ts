@@ -149,15 +149,6 @@ export const QWEN_SYSTEM_VOICES: ReadonlyArray<QwenSystemVoice> = [
   { id: 'Jennifer', label: '詹妮弗', gender: '女声', style: '电影质感美语' },
   { id: 'Aiden', label: '艾登', gender: '男声', style: '美语大男孩' },
   { id: 'Mione', label: '敏儿', gender: '女声', style: '成熟知性英国邻家妹妹' },
-  { id: 'Sunny', label: '四川-晴儿', gender: '女声', style: '甜到心里的川妹子' },
-  { id: 'Dylan', label: '北京-晓东', gender: '男声', style: '北京胡同少年' },
-  { id: 'Eric', label: '四川-程川', gender: '男声', style: '跳脱市井成都男子' },
-  { id: 'Peter', label: '天津-李彼得', gender: '男声', style: '天津相声捧哏' },
-  { id: 'Joseph Chen', label: '阿樸伯', gender: '男声', style: '南洋老华侨' },
-  { id: 'Marcus', label: '陕西-秦川', gender: '男声', style: '老陕味道' },
-  { id: 'Li', label: '南京-老李', gender: '男声', style: '南京话伯伯' },
-  { id: 'Rocky', label: '粤语-阿强', gender: '男声', style: '幽默风趣在线陪聊' },
-  { id: 'Kiki', label: '粤语-阿清', gender: '女声', style: '甜美港妹闺蜜' },
   { id: 'Sohee', label: '素熙', gender: '女声', style: '温柔开朗韩国欧尼' },
   { id: 'Eliška', label: '艾莉卡', gender: '女声', style: '中欧匠心温度' },
   { id: 'Alek', label: '阿列克', gender: '男声', style: '冷中带暖' },
@@ -182,6 +173,26 @@ export const QWEN_SYSTEM_VOICES: ReadonlyArray<QwenSystemVoice> = [
   { id: 'Chloe', label: '思怡', gender: '女声', style: '马来西亚白领女生' },
   { id: 'Emilien', label: '埃米尔安', gender: '男声', style: '浪漫法国大哥哥' },
 ];
+
+export const QWEN_NON_REALTIME_VOICES: ReadonlyArray<QwenSystemVoice> = [
+  { id: 'Sunny', label: '四川-晴儿', gender: '女声', style: '甜到心里的川妹子' },
+  { id: 'Dylan', label: '北京-晓东', gender: '男声', style: '北京胡同少年' },
+  { id: 'Eric', label: '四川-程川', gender: '男声', style: '跳脱市井成都男子' },
+  { id: 'Peter', label: '天津-李彼得', gender: '男声', style: '天津相声捧哏' },
+  { id: 'Joseph Chen', label: '阿樸伯', gender: '男声', style: '南洋老华侨' },
+  { id: 'Marcus', label: '陕西-秦川', gender: '男声', style: '老陕味道' },
+  { id: 'Li', label: '南京-老李', gender: '男声', style: '南京话伯伯' },
+  { id: 'Rocky', label: '粤语-阿强', gender: '男声', style: '幽默风趣在线陪聊' },
+  { id: 'Kiki', label: '粤语-阿清', gender: '女声', style: '甜美港妹闺蜜' },
+];
+
+export function qwenRealtimeVoiceRejection(voiceId: string): string {
+  const voice = QWEN_NON_REALTIME_VOICES.find((item) => item.id === voiceId);
+  if (!voice) {
+    return '';
+  }
+  return `音色「${voice.label}」（${voice.id}）仅支持非实时语音合成，当前实时语音会话不支持，请改选其他音色`;
+}
 
 export const S2S_VOICE_SOURCES = ['system', 'cloned'] as const;
 export type S2SVoiceSource = (typeof S2S_VOICE_SOURCES)[number];

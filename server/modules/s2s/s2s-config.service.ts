@@ -10,7 +10,11 @@ import { PG_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nest
 import { eq } from 'drizzle-orm';
 
 import { s2sConfig } from '@server/database/schema';
-import type { S2SConfigView, UpdateS2SConfigRequest } from '@shared/api.interface';
+import {
+  qwenRealtimeVoiceRejection,
+  type S2SConfigView,
+  type UpdateS2SConfigRequest,
+} from '@shared/api.interface';
 
 const CONFIG_SCOPE = 'default';
 const USER_SCOPE_PREFIX = 'user:';
@@ -233,7 +237,12 @@ export class S2sConfigService {
       basePatch.qwenModel = dto.qwenModel.trim();
     }
     if (dto.qwenVoice !== undefined && dto.qwenVoice.trim() !== '') {
-      basePatch.qwenVoice = dto.qwenVoice.trim();
+      const voice = dto.qwenVoice.trim();
+      const voiceError = qwenRealtimeVoiceRejection(voice);
+      if (voiceError) {
+        throw new BadRequestException(voiceError);
+      }
+      basePatch.qwenVoice = voice;
     }
     if (dto.qwenTemperature !== undefined) {
       basePatch.qwenTemperature = dto.qwenTemperature.toFixed(2);

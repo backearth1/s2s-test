@@ -48,6 +48,7 @@ import {
   toPersonaFormValues,
   type PersonaFormValues,
 } from '@client/src/features/s2s/persona-schema';
+import { qwenRealtimeVoiceRejection } from '@shared/api.interface';
 import type {
   CreateS2SPersonaRequest,
   S2SActionLibrary,
@@ -316,6 +317,7 @@ export function PersonaFormDialog({
   const clonedVoices = voices.filter((voice) => voice.source === 'cloned');
   const selectedVoice = form.watch('voice');
   const selectedVoiceKnown = voices.some((voice) => voice.id === selectedVoice);
+  const selectedVoiceError = qwenRealtimeVoiceRejection(selectedVoice);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -381,7 +383,9 @@ export function PersonaFormDialog({
                       <SelectContent className="max-h-[320px]">
                         {selectedVoice && !selectedVoiceKnown ? (
                           <SelectItem value={selectedVoice}>
-                            {selectedVoice}
+                            {selectedVoiceError
+                              ? `${selectedVoice}（仅非实时，需更换）`
+                              : selectedVoice}
                           </SelectItem>
                         ) : null}
                         <SelectGroup>
@@ -412,6 +416,11 @@ export function PersonaFormDialog({
                     {voicesError ? (
                       <p className="text-[11px] text-status-live">
                         音色列表读取失败，可先使用系统音色。
+                      </p>
+                    ) : null}
+                    {selectedVoiceError ? (
+                      <p className="text-[11px] text-status-live">
+                        {selectedVoiceError}
                       </p>
                     ) : null}
                     <FormMessage />

@@ -22,6 +22,7 @@ import {
 import {
   S2S_REFERENCE_DEFAULT_USER_TEXT,
   isS2SReferenceKind,
+  qwenRealtimeVoiceRejection,
 } from '@shared/api.interface';
 import type {
   CreateS2SPersonaRequest,
@@ -38,6 +39,15 @@ import type {
 } from '@shared/api.interface';
 
 export type S2SPersonaRow = typeof s2sPersona.$inferSelect;
+
+function assertRealtimeVoice(voice: string): string {
+  const trimmed = voice.trim();
+  const error = qwenRealtimeVoiceRejection(trimmed);
+  if (error) {
+    throw new BadRequestException(error);
+  }
+  return trimmed;
+}
 
 function normalizeOfflineVideos(
   items: S2SPersonaOfflineVideo[] | undefined,
@@ -415,7 +425,7 @@ export class S2sPersonaService {
         name: dto.name.trim(),
         avatarId: dto.avatarId.trim(),
         avatarLabel: dto.avatarLabel.trim(),
-        voice: dto.voice.trim(),
+        voice: assertRealtimeVoice(dto.voice),
         persona: dto.persona.trim(),
         triggerCondition: '',
         offlineVideos: normalizeOfflineVideos(dto.offlineVideos),
@@ -447,7 +457,7 @@ export class S2sPersonaService {
       patch.avatarLabel = dto.avatarLabel.trim();
     }
     if (dto.voice !== undefined) {
-      patch.voice = dto.voice.trim();
+      patch.voice = assertRealtimeVoice(dto.voice);
     }
     if (dto.persona !== undefined) {
       patch.persona = dto.persona.trim();
