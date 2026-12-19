@@ -1,13 +1,11 @@
 import {
   AlertCircle,
-  AudioLines,
   ChevronDown,
   ImagePlus,
   Loader2,
   Pause,
   Play,
   PhoneOff,
-  Radio,
   RefreshCw,
   ScrollText,
   Send,
@@ -16,8 +14,7 @@ import {
   User,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -40,7 +37,6 @@ import type {
 import type { S2SAvatar, S2SViduModel } from '@shared/api.interface';
 
 interface ActionTestConsoleProps {
-  videoRef: React.RefObject<HTMLVideoElement | null>;
   view: ActionTestView;
   avatars: S2SAvatar[];
   selectedAvatarId: string;
@@ -56,6 +52,7 @@ interface ActionTestConsoleProps {
   referenceApplied: boolean;
   referenceClearing: boolean;
   viduModel: S2SViduModel;
+  libraryPanel: ReactNode;
   onViduModelChange: (model: S2SViduModel) => void;
   onSelectAvatar: (avatarId: string) => void;
   onRefreshAvatars: () => void;
@@ -90,7 +87,6 @@ function triggerLabel(entry: ActionTestLogEntry): string {
 }
 
 export function ActionTestConsole({
-  videoRef,
   view,
   avatars,
   selectedAvatarId,
@@ -106,6 +102,7 @@ export function ActionTestConsole({
   referenceApplied,
   referenceClearing,
   viduModel,
+  libraryPanel,
   onViduModelChange,
   onSelectAvatar,
   onRefreshAvatars,
@@ -120,35 +117,12 @@ export function ActionTestConsole({
   onClearReferences,
   onCustomAction,
 }: ActionTestConsoleProps) {
-  const [needsPlay, setNeedsPlay] = useState(false);
   const [customAction, setCustomAction] = useState('');
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
   const selectedAvatar =
     avatars.find((avatar) => avatar.id === selectedAvatarId) ?? null;
-  const hasVideoSize = view.videoWidth > 0 && view.videoHeight > 0;
-  const ratio = hasVideoSize ? view.videoWidth / view.videoHeight : 16 / 9;
-  const stageStyle = {
-    aspectRatio: hasVideoSize
-      ? `${view.videoWidth} / ${view.videoHeight}`
-      : '16 / 9',
-    width: '100%',
-    maxWidth: `min(100%, calc(min(calc(100dvh - 300px), 720px) * ${ratio}))`,
-    maxHeight: 'min(calc(100dvh - 300px), 720px)',
-    minHeight: view.videoReady ? undefined : '320px',
-    marginInline: 'auto',
-  };
-  const stageLabel =
-    view.phase === 'starting'
-      ? '正在接通 Avatar Live'
-      : isLive
-        ? '数字人画面接入中'
-        : view.phase === 'error'
-          ? 'Avatar Live 启动失败'
-          : view.phase === 'ended' && view.error
-            ? view.error
-            : '';
   const startDisabled =
     isBusy || !configReady || !selectedAvatarId || avatarsLoading;
   const referenceDispatchLabel =
@@ -175,89 +149,21 @@ export function ActionTestConsole({
     !referenceClearing;
 
   useEffect(() => {
-    if (!view.videoReady) {
-      setNeedsPlay(false);
-      return;
-    }
-    videoRef.current?.play().catch(() => setNeedsPlay(true));
-  }, [videoRef, view.videoReady]);
-
-  useEffect(() => {
     if (isLive || isBusy) {
       setAvatarPickerOpen(false);
     }
   }, [isLive, isBusy]);
 
   return (
-    <section className="flex min-w-0 flex-col gap-3">
-      <div
-        className="stage-frame relative flex items-center justify-center overflow-hidden rounded-lg border border-border"
-        style={stageStyle}
-      >
-        <video
-          ref={videoRef}
-          className={cn(
-            'h-full w-full object-contain transition-opacity duration-300',
-            view.videoReady ? 'opacity-100' : 'opacity-0',
-          )}
-          autoPlay
-          playsInline
-          aria-label="Avatar Live 画面"
-        />
-
-        {!view.videoReady ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center">
-            <div className="relative flex h-20 w-20 items-center justify-center">
-              <span className="absolute inset-0 rounded-full border border-primary/25" />
-              <span className="absolute inset-3 rounded-full border border-primary/35" />
-              {isBusy || isLive ? (
-                <Radio
-                  className="h-7 w-7 animate-pulse text-primary"
-                  aria-hidden="true"
-                />
-              ) : (
-                <AudioLines className="h-7 w-7 text-primary" aria-hidden="true" />
-              )}
-            </div>
-            {stageLabel ? (
-              <div className="max-w-[460px] text-[13px] leading-relaxed text-muted-foreground">
-                {stageLabel}
-              </div>
-            ) : null}
-            {view.phase === 'error' ? (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <Link to="/settings">检查配置</Link>
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {needsPlay ? (
-          <button
-            type="button"
-            onClick={() => {
-              videoRef.current?.play().catch(() => undefined);
-              setNeedsPlay(false);
-            }}
-            className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 text-[13px] text-foreground backdrop-blur-sm"
-          >
-            点击播放数字人画面
-          </button>
-        ) : null}
-      </div>
-
-      <div className="panel flex flex-col gap-2 rounded-lg px-3 py-2.5">
+    <section className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="panel flex shrink-0 flex-col gap-2 rounded-lg px-3 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <User className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="shrink-0 text-[11px] text-muted-foreground">形象</span>
             <Popover open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen}>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
-                  className="w-[200px] justify-between gap-2 bg-muted/40 font-normal"
+                  className="h-10 w-[190px] justify-between gap-2 bg-muted/40 px-2.5 font-normal"
                   aria-label="选择角色形象"
                   title={
                     selectedAvatar
@@ -317,6 +223,7 @@ export function ActionTestConsole({
               </PopoverContent>
             </Popover>
             <Button
+              type="button"
               variant="ghost"
               size="icon"
               className="h-8 w-8 shrink-0"
@@ -347,7 +254,7 @@ export function ActionTestConsole({
               value={intervalInput}
               onChange={(event) => onIntervalChange(event.target.value)}
               onBlur={onIntervalBlur}
-              className="tnum h-9 w-20 bg-muted/40"
+              className="tnum h-9 w-16 bg-muted/40"
               aria-label="自动下发间隔秒数"
               disabled={isBusy}
             />
@@ -500,7 +407,7 @@ export function ActionTestConsole({
             <Zap className="mr-1.5 h-4 w-4" aria-hidden="true" />
             下发下一条
           </Button>
-          <div className="min-w-0 flex-1 text-[11px] text-muted-foreground">
+          <div className="min-w-[160px] flex-1 text-[11px] text-muted-foreground">
             {isLive ? (
               view.currentActionContent ? (
                 <span className="block truncate">
@@ -589,50 +496,54 @@ export function ActionTestConsole({
         ) : null}
       </div>
 
-      <div className="panel flex h-[220px] min-w-0 flex-col overflow-hidden rounded-lg">
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
-          <div className="flex items-center gap-2 text-[12px] font-medium">
-            <ScrollText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            下发记录
+      <div className="grid min-h-[320px] flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+        {libraryPanel}
+
+        <div className="panel flex h-[240px] min-w-0 flex-col overflow-hidden rounded-lg lg:h-full lg:min-h-0">
+          <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
+            <div className="flex items-center gap-2 text-[12px] font-medium">
+              <ScrollText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              下发记录
+            </div>
+            <span className="tnum text-[10px] text-muted-foreground">
+              {view.log.length} 条
+            </span>
           </div>
-          <span className="tnum text-[10px] text-muted-foreground">
-            {view.log.length} 条
-          </span>
-        </div>
-        {view.log.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
-            还没有下发记录
-          </div>
-        ) : (
-          <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
-            {view.log.map((entry) => (
-              <div
-                key={entry.id}
-                className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/20 px-2 py-1.5"
-              >
-                <span className="tnum mt-0.5 shrink-0 font-mono text-[10px] text-muted-foreground">
-                  {formatLogTime(entry.at)}
-                </span>
-                <Badge
-                  variant={
-                    entry.kind === 'action' && entry.trigger === 'manual'
-                      ? 'secondary'
-                      : 'outline'
-                  }
-                  className={cn(
-                    'mt-0.5 shrink-0 text-[9px]',
-                    entry.kind === 'reference' && 'border-primary/40 text-primary',
-                  )}
+          {view.log.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
+              还没有下发记录
+            </div>
+          ) : (
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+              {view.log.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/20 px-2 py-1.5"
                 >
-                  {entry.kind === 'reference' ? '图片' : triggerLabel(entry)}
-                </Badge>
-                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed">
-                  {entry.content}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+                  <span className="tnum mt-0.5 shrink-0 font-mono text-[10px] text-muted-foreground">
+                    {formatLogTime(entry.at)}
+                  </span>
+                  <Badge
+                    variant={
+                      entry.kind === 'action' && entry.trigger === 'manual'
+                        ? 'secondary'
+                        : 'outline'
+                    }
+                    className={cn(
+                      'mt-0.5 shrink-0 text-[9px]',
+                      entry.kind === 'reference' && 'border-primary/40 text-primary',
+                    )}
+                  >
+                    {entry.kind === 'reference' ? '图片' : triggerLabel(entry)}
+                  </Badge>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed">
+                    {entry.content}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

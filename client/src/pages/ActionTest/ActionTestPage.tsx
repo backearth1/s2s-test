@@ -4,8 +4,6 @@ import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ListChecks,
-  Plus,
   RefreshCw,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -17,6 +15,7 @@ import { ActionEditorDialog } from '@client/src/components/action-test/action-ed
 import { ActionImportDialog } from '@client/src/components/action-test/action-import-dialog';
 import { ActionLibraryManager } from '@client/src/components/action-test/action-library-manager';
 import { ActionTestConsole } from '@client/src/components/action-test/action-test-console';
+import { ActionTestStage } from '@client/src/components/action-test/action-test-stage';
 import { LibraryCreateDialog } from '@client/src/components/action-test/library-create-dialog';
 import { ReferenceImagesDialog } from '@client/src/components/s2s/reference-images-dialog';
 import {
@@ -38,7 +37,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
-import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { useActionTestSession } from '@client/src/hooks/use-action-test-session';
@@ -622,12 +620,14 @@ const ActionTestPage = () => {
 
   if (configQuery.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:px-6">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="mt-3 h-4 w-96" />
-        <div className="mt-6 grid gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-          <Skeleton className="h-[640px] rounded-lg" />
-          <Skeleton className="h-[640px] rounded-lg" />
+      <div className="flex min-h-full flex-col lg:h-dvh lg:min-h-0 lg:flex-row">
+        <Skeleton className="h-[62dvh] w-full rounded-none lg:h-full lg:w-[420px]" />
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:p-5">
+          <Skeleton className="h-40 rounded-lg" />
+          <div className="grid min-h-[320px] flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <Skeleton className="h-[420px] rounded-lg lg:h-full" />
+            <Skeleton className="h-[240px] rounded-lg lg:h-full" />
+          </div>
         </div>
       </div>
     );
@@ -653,97 +653,25 @@ const ActionTestPage = () => {
     deleteLibraryMutation.isPending || deleteActionMutation.isPending;
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-4 px-4 py-5 lg:px-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="font-display text-[24px] font-semibold">
-              动作库测试
-            </h1>
-            <Badge variant="outline" className="tnum text-[10px]">
-              {libraries.length}
-            </Badge>
+    <div className="flex min-h-full flex-col lg:h-dvh lg:min-h-0 lg:flex-row">
+      <div className="flex h-[62dvh] w-full shrink-0 justify-center lg:h-full lg:w-auto">
+        <ActionTestStage videoRef={videoRef} view={view} />
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:overflow-y-auto lg:p-5">
+        {!config.ready.vidu ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-md border border-status-warn/40 bg-status-warn/10 px-3 py-2 text-[12px] text-status-warn">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              Vidu 未配置，动作库可以正常维护，Avatar Live 暂不可开启。
+            </span>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/settings">去配置</Link>
+            </Button>
           </div>
-          <p className="mt-1 max-w-[760px] text-[13px] text-muted-foreground">
-            管理动作库，并在 Avatar Live 中手动下发动作，或手动开启后按间隔自动下发 type9；参考图可从图集切换或上传本地图片，直播中手动下发与清除，观察数字人的实际表现。
-          </p>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="刷新动作库"
-            onClick={() => void librariesQuery.refetch()}
-            disabled={librariesQuery.isFetching}
-          >
-            <RefreshCw
-              className={
-                librariesQuery.isFetching
-                  ? 'h-4 w-4 animate-spin'
-                  : 'h-4 w-4'
-              }
-              aria-hidden="true"
-            />
-          </Button>
-          <Button onClick={() => setLibraryDialogOpen(true)}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            新建动作库
-          </Button>
-        </div>
-      </header>
-
-      {!config.ready.vidu ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-status-warn/40 bg-status-warn/10 px-3 py-2 text-[12px] text-status-warn">
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            Vidu 未配置，动作库可以正常维护，Avatar Live 暂不可开启。
-          </span>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/settings">去配置</Link>
-          </Button>
-        </div>
-      ) : null}
-
-      <div className="grid min-h-0 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-        <ActionLibraryManager
-          libraries={libraries}
-          selectedLibraryId={selectedLibraryId}
-          librariesLoading={librariesQuery.isLoading}
-          librariesError={librariesQuery.isError}
-          actions={actions}
-          actionsLoading={actionsQuery.isLoading && Boolean(selectedLibraryId)}
-          actionsError={actionsQuery.isError}
-          activeActionId={view.currentActionId}
-          pinActiveAction={isLive}
-          canDispatch={isLive && !view.referenceBusy}
-          onDispatchAction={handleDispatchAction}
-          evaluatingActionId={
-            evaluateActionMutation.isPending
-              ? (evaluateActionMutation.variables?.actionId ?? '')
-              : ''
-          }
-          onSelectLibrary={setSelectedLibraryId}
-          onRefreshLibraries={() => void librariesQuery.refetch()}
-          onCreateLibrary={() => setLibraryDialogOpen(true)}
-          onDeleteLibrary={(library) =>
-            setDeleteTarget({ kind: 'library', library })
-          }
-          onRefreshActions={() => void actionsQuery.refetch()}
-          onAddAction={openCreateAction}
-          onImportActions={() => setImportDialogOpen(true)}
-          onEditAction={openEditAction}
-          onDeleteAction={(action) =>
-            setDeleteTarget({
-              kind: 'action',
-              libraryId: selectedLibraryId,
-              action,
-            })
-          }
-          onEvaluateAction={handleEvaluateAction}
-        />
+        ) : null}
 
         <ActionTestConsole
-          videoRef={videoRef}
           view={view}
           avatars={avatarOptions}
           selectedAvatarId={selectedAvatarId}
@@ -772,6 +700,46 @@ const ActionTestPage = () => {
           onOpenReferences={() => setReferenceDialogOpen(true)}
           viduModel={viduModel}
           onViduModelChange={setViduModel}
+          libraryPanel={
+            <ActionLibraryManager
+              libraries={libraries}
+              selectedLibraryId={selectedLibraryId}
+              librariesLoading={librariesQuery.isLoading}
+              librariesError={librariesQuery.isError}
+              actions={actions}
+              actionsLoading={
+                actionsQuery.isLoading && Boolean(selectedLibraryId)
+              }
+              actionsError={actionsQuery.isError}
+              activeActionId={view.currentActionId}
+              pinActiveAction={isLive}
+              canDispatch={isLive && !view.referenceBusy}
+              onDispatchAction={handleDispatchAction}
+              evaluatingActionId={
+                evaluateActionMutation.isPending
+                  ? (evaluateActionMutation.variables?.actionId ?? '')
+                  : ''
+              }
+              onSelectLibrary={setSelectedLibraryId}
+              onRefreshLibraries={() => void librariesQuery.refetch()}
+              onCreateLibrary={() => setLibraryDialogOpen(true)}
+              onDeleteLibrary={(library) =>
+                setDeleteTarget({ kind: 'library', library })
+              }
+              onRefreshActions={() => void actionsQuery.refetch()}
+              onAddAction={openCreateAction}
+              onImportActions={() => setImportDialogOpen(true)}
+              onEditAction={openEditAction}
+              onDeleteAction={(action) =>
+                setDeleteTarget({
+                  kind: 'action',
+                  libraryId: selectedLibraryId,
+                  action,
+                })
+              }
+              onEvaluateAction={handleEvaluateAction}
+            />
+          }
         />
       </div>
 
