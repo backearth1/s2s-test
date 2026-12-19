@@ -27,12 +27,14 @@ export function PersonaSelect({
   onChange,
 }: PersonaSelectProps) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2.5">
       <BookUser
         className="h-4 w-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
-      <span className="shrink-0 text-[11px] text-muted-foreground">人设</span>
+      <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
+        人设
+      </span>
       <Select
         value={value || 'global'}
         onValueChange={(next) => onChange(next === 'global' ? '' : next)}

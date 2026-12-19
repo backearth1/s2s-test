@@ -1,20 +1,12 @@
-import type { S2SReferenceImage, S2SReferenceKind } from './types';
+import {
+  S2S_REFERENCE_DEFAULT_USER_TEXT,
+  S2S_REFERENCE_KIND_LABELS,
+} from '@shared/api.interface';
+
+import type { S2SReferenceImage } from './types';
 import type { ViduPromptOperation } from './vidu-signaling';
 
-export const S2S_REFERENCE_KIND_LABELS: Record<S2SReferenceKind, string> = {
-  garment: '衣服',
-  object: '手持物品',
-  background: '背景',
-};
-
-export const S2S_REFERENCE_DEFAULT_USER_TEXT: Record<
-  S2SReferenceKind,
-  string
-> = {
-  garment: '换上参考图中的服装',
-  object: '拿起并展示参考图中的物品',
-  background: '把背景换成参考图中的背景',
-};
+export { S2S_REFERENCE_DEFAULT_USER_TEXT, S2S_REFERENCE_KIND_LABELS };
 
 export function referenceUserText(image: S2SReferenceImage): string {
   const text = image.userText ?? S2S_REFERENCE_DEFAULT_USER_TEXT[image.kind];

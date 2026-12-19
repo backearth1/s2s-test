@@ -11,6 +11,7 @@ import {
   PhoneOff,
   Radio,
   Send,
+  Trash2,
   Upload,
   Zap,
 } from 'lucide-react';
@@ -40,7 +41,9 @@ interface SessionStageProps {
   referenceDirty: boolean;
   referenceApplied: boolean;
   referenceBusy: boolean;
+  referenceClearing: boolean;
   onDispatchReferences: () => void;
+  onClearReferences: () => void;
 }
 
 export function SessionStage({
@@ -56,7 +59,9 @@ export function SessionStage({
   referenceDirty,
   referenceApplied,
   referenceBusy,
+  referenceClearing,
   onDispatchReferences,
+  onClearReferences,
 }: SessionStageProps) {
   const [askInput, setAskInput] = useState('');
   const [actionInput, setActionInput] = useState('');
@@ -74,7 +79,12 @@ export function SessionStage({
         ? '下发参考图'
         : '已下发参考图';
   const referenceCanDispatch =
-    isLive && referenceDirty && !referenceBusy;
+    isLive && referenceDirty && !referenceBusy && !referenceClearing;
+  const canClearReferences =
+    isLive &&
+    (referenceApplied || referenceCount > 0) &&
+    !referenceBusy &&
+    !referenceClearing;
   const stageLabel =
     view.phase === 'starting'
       ? '正在接通实时链路'
@@ -401,17 +411,21 @@ export function SessionStage({
             variant={referenceCanDispatch ? 'secondary' : 'outline'}
             size="sm"
             onClick={onDispatchReferences}
-            disabled={!isLive || !referenceDirty || referenceBusy}
+            disabled={
+              !isLive || !referenceDirty || referenceBusy || referenceClearing
+            }
             title={
               !isLive
                 ? '开始会话后可下发参考图'
                 : referenceBusy
                   ? '参考图下发中'
-                  : !referenceDirty
-                    ? referenceCount > 0
-                      ? '参考图与当前会话一致'
-                      : '请先选择并保存参考图'
-                    : '将已保存的参考图下发到当前会话'
+                  : referenceClearing
+                    ? '参考图清除中'
+                    : !referenceDirty
+                      ? referenceCount > 0
+                        ? '参考图与当前会话一致'
+                        : '请先选择并保存参考图'
+                      : '将已保存的参考图下发到当前会话'
             }
           >
             {referenceBusy ? (
@@ -423,6 +437,33 @@ export function SessionStage({
               <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
             )}
             {referenceBusy ? '下发中' : referenceDispatchLabel}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onClearReferences}
+            disabled={!canClearReferences}
+            title={
+              !isLive
+                ? '开始会话后可清除参考图'
+                : canClearReferences
+                  ? '清除数字人当前参考图，指令为 remove'
+                  : referenceClearing
+                    ? '参考图清除中'
+                    : referenceBusy
+                      ? '参考图下发中'
+                      : '当前没有可清除的参考图'
+            }
+          >
+            {referenceClearing ? (
+              <Loader2
+                className="mr-1.5 h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {referenceClearing ? '清除中' : '清除参考图'}
           </Button>
           <Button
             variant={bgmOn ? 'secondary' : 'outline'}

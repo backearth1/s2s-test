@@ -7,11 +7,13 @@ import type {
   CreateAvatarLiveResponse,
   CreateS2SActionLibraryRequest,
   CreateS2SActionRequest,
+  CreateS2SReferenceAssetRequest,
   CreateS2SPersonaRequest,
   CreateS2SSessionRequest,
   CreateS2SSessionResponse,
   DeleteS2SActionLibraryResponse,
   DeleteS2SActionResponse,
+  DeleteS2SReferenceAssetResponse,
   DeleteS2SPersonaResponse,
   ImportS2SActionsRequest,
   ImportS2SActionsResponse,
@@ -22,6 +24,9 @@ import type {
   S2SActionListResponse,
   S2SAvatarListResponse,
   S2SConfigView,
+  S2SReferenceAsset,
+  S2SReferenceAssetDataResponse,
+  S2SReferenceAssetListResponse,
   S2SPersona,
   S2SPersonaListResponse,
   S2SSessionDetail,
@@ -138,6 +143,24 @@ export const s2sApi = {
 
   listActions: (libraryId: string): Promise<S2SActionListResponse> =>
     request('GET', `/api/s2s/action-libraries/${libraryId}/actions`),
+
+  listReferenceAssets: (): Promise<S2SReferenceAssetListResponse> =>
+    request('GET', '/api/s2s/reference-images'),
+
+  createReferenceAsset: (
+    payload: CreateS2SReferenceAssetRequest,
+  ): Promise<S2SReferenceAsset> =>
+    request('POST', '/api/s2s/reference-images', payload),
+
+  deleteReferenceAsset: (
+    id: string,
+  ): Promise<DeleteS2SReferenceAssetResponse> =>
+    request('DELETE', `/api/s2s/reference-images/${id}`),
+
+  getReferenceAssetData: (
+    id: string,
+  ): Promise<S2SReferenceAssetDataResponse> =>
+    request('GET', `/api/s2s/reference-images/${id}/data`),
 
   createAction: (
     libraryId: string,

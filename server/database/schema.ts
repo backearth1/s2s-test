@@ -117,6 +117,29 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const s2sReferenceImage = pgTable("s2s_reference_image", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  fileName: varchar("file_name", { length: 255 }).notNull(),
+  bucketId: varchar("bucket_id", { length: 200 }).notNull(),
+  filePath: text("file_path").notNull(),
+  sizeBytes: integer("size_bytes").notNull().default(0),
+  userText: text("user_text").notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("s2s_reference_image_updated_idx").on(table.updatedAt),
+  index("s2s_reference_image_kind_idx").on(table.kind),
+]);
+
 export const s2sAction = pgTable("s2s_action", {
   id: uuid("id").primaryKey().defaultRandom(),
   libraryId: uuid("library_id").notNull(),
@@ -268,4 +291,5 @@ export const s2sActionTable = s2sAction;
 export const s2sActionLibraryTable = s2sActionLibrary;
 export const s2sConfigTable = s2sConfig;
 export const s2sPersonaTable = s2sPersona;
+export const s2sReferenceImageTable = s2sReferenceImage;
 export const s2sSessionTable = s2sSession;

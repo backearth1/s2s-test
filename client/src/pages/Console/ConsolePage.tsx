@@ -50,6 +50,7 @@ const ConsolePage = () => {
   const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
   const [dispatchedReferenceKey, setDispatchedReferenceKey] = useState('');
   const [referenceDispatching, setReferenceDispatching] = useState(false);
+  const [referenceClearing, setReferenceClearing] = useState(false);
   const configQuery = useQuery({
     queryKey: ['s2s', 'config'],
     queryFn: s2sApi.getConfig,
@@ -87,6 +88,7 @@ const ConsolePage = () => {
     if (!isLive) {
       setDispatchedReferenceKey('');
       setReferenceDispatching(false);
+      setReferenceClearing(false);
     }
   }, [isLive]);
   const referencesKey = referenceSetKey(references);
@@ -181,7 +183,7 @@ const ConsolePage = () => {
       toast.error('请先开始会话再下发参考图');
       return;
     }
-    if (referenceDispatching) {
+    if (referenceDispatching || referenceClearing) {
       return;
     }
     const images = references;
@@ -198,6 +200,31 @@ const ConsolePage = () => {
       toast.error(error instanceof Error ? error.message : '参考图下发失败');
     } finally {
       setReferenceDispatching(false);
+    }
+  };
+
+  const handleClearReferences = async (): Promise<void> => {
+    if (!isLive) {
+      toast.error('请先开始会话再清除参考图');
+      return;
+    }
+    if (referenceDispatching || referenceClearing) {
+      return;
+    }
+    setReferenceClearing(true);
+    try {
+      const ok = await applyReferenceImages([]);
+      if (!ok) {
+        toast.error('清除参考图失败');
+        return;
+      }
+      setReferences([]);
+      setDispatchedReferenceKey('');
+      toast.success('参考图已清除');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '清除参考图失败');
+    } finally {
+      setReferenceClearing(false);
     }
   };
 
@@ -250,7 +277,7 @@ const ConsolePage = () => {
         />
         <Button
           variant="outline"
-          disabled={isBusy || referenceDispatching}
+          disabled={isBusy || referenceDispatching || referenceClearing}
           onClick={() => setReferenceDialogOpen(true)}
           title="选择并保存参考图，直播中在页面控制栏手动下发"
         >
@@ -293,7 +320,9 @@ const ConsolePage = () => {
           referenceDirty={referenceDirty}
           referenceApplied={referenceApplied}
           referenceBusy={referenceDispatching}
+          referenceClearing={referenceClearing}
           onDispatchReferences={() => void handleDispatchReferences()}
+          onClearReferences={() => void handleClearReferences()}
         />
         <aside className="panel flex h-[560px] flex-col rounded-lg">
           <SessionPanel

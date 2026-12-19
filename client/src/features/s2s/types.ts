@@ -1,4 +1,11 @@
-import type { S2SViduModel } from '@shared/api.interface';
+import {
+  S2S_REFERENCE_KINDS,
+  type S2SReferenceKind,
+  type S2SViduModel,
+} from '@shared/api.interface';
+
+export { S2S_REFERENCE_KINDS };
+export type { S2SReferenceKind };
 
 export type S2SPhase =
   | 'idle'
@@ -11,9 +18,6 @@ export type S2SPhase =
 export type S2SLinkKey = 'vidu' | 'feed' | 'artc' | 'qwen' | 'mic';
 
 export type S2SLinkStatus = 'pending' | 'connecting' | 'ok' | 'error';
-
-export const S2S_REFERENCE_KINDS = ['garment', 'object', 'background'] as const;
-export type S2SReferenceKind = (typeof S2S_REFERENCE_KINDS)[number];
 
 export interface S2SReferenceImage {
   kind: S2SReferenceKind;

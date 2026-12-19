@@ -1,3 +1,6 @@
+import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -19,8 +22,12 @@ import { ReferenceImagesDialog } from '@client/src/components/s2s/reference-imag
 import {
   referenceKindSummary,
   referenceSetKey,
+  S2S_REFERENCE_DEFAULT_USER_TEXT,
 } from '@client/src/features/s2s/reference-images';
-import type { S2SReferenceImage } from '@client/src/features/s2s/types';
+import type {
+  S2SReferenceImage,
+  S2SReferenceKind,
+} from '@client/src/features/s2s/types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,11 +51,26 @@ import {
   type S2SActionLibrary,
   type S2SActionListResponse,
   type S2SAvatar,
+  type S2SReferenceAsset,
   type S2SViduModel,
 } from '@shared/api.interface';
 
 const EMPTY_LIBRARIES: S2SActionLibrary[] = [];
 const EMPTY_ACTIONS: S2SAction[] = [];
+const EMPTY_REFERENCE_ASSETS: S2SReferenceAsset[] = [];
+
+function getUploadErrorMessage(error: unknown): string {
+  if (typeof error === 'object' && error !== null) {
+    const record = error as Record<string, unknown>;
+    if (typeof record.error_msg === 'string' && record.error_msg.trim()) {
+      return record.error_msg;
+    }
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return '参考图上传失败';
+}
 
 type DeleteTarget =
   | { kind: 'library'; library: S2SActionLibrary }
@@ -95,6 +117,7 @@ const ActionTestPage = () => {
   const [references, setReferences] = useState<S2SReferenceImage[]>([]);
   const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
   const [dispatchedReferenceKey, setDispatchedReferenceKey] = useState('');
+  const [referenceClearing, setReferenceClearing] = useState(false);
   const [libraryDialogOpen, setLibraryDialogOpen] = useState(false);
   const [actionEditorOpen, setActionEditorOpen] = useState(false);
   const [editingAction, setEditingAction] = useState<S2SAction | null>(null);
@@ -116,6 +139,11 @@ const ActionTestPage = () => {
     queryFn: s2sApi.listActionLibraries,
     retry: false,
   });
+  const referenceAssetsQuery = useQuery({
+    queryKey: ['s2s', 'reference-images'],
+    queryFn: s2sApi.listReferenceAssets,
+    retry: false,
+  });
   const actionsQuery = useQuery({
     queryKey: ['s2s', 'action-libraries', selectedLibraryId, 'actions'],
     queryFn: () => s2sApi.listActions(selectedLibraryId),
@@ -132,6 +160,8 @@ const ActionTestPage = () => {
   const viduModel =
     viduModelOverride ?? resolveS2SViduModel(config?.viduModel);
   const libraries = librariesQuery.data?.items ?? EMPTY_LIBRARIES;
+  const referenceAssets =
+    referenceAssetsQuery.data?.items ?? EMPTY_REFERENCE_ASSETS;
   const selectedLibrary =
     libraries.find((item) => item.id === selectedLibraryId) ?? null;
   const actions = actionsQuery.data?.items ?? EMPTY_ACTIONS;
@@ -204,6 +234,7 @@ const ActionTestPage = () => {
   useEffect(() => {
     if (!isLive) {
       setDispatchedReferenceKey('');
+      setReferenceClearing(false);
     }
   }, [isLive]);
 
@@ -476,7 +507,7 @@ const ActionTestPage = () => {
       toast.error('请先开启 Avatar Live 再下发参考图');
       return;
     }
-    if (view.referenceBusy) {
+    if (view.referenceBusy || referenceClearing) {
       return;
     }
     const images = references;
@@ -487,6 +518,73 @@ const ActionTestPage = () => {
     }
     setDispatchedReferenceKey(referenceSetKey(images));
     toast.success(images.length > 0 ? '参考图已下发' : '参考图已清空');
+  };
+
+  const handleClearReferences = async (): Promise<void> => {
+    if (!isLive) {
+      toast.error('请先开启 Avatar Live 再清除参考图');
+      return;
+    }
+    if (view.referenceBusy || referenceClearing) {
+      return;
+    }
+    setReferenceClearing(true);
+    try {
+      const ok = await applyReferenceImages([]);
+      if (!ok) {
+        toast.error('清除参考图失败');
+        return;
+      }
+      setReferences([]);
+      setDispatchedReferenceKey('');
+      toast.success('参考图已清除');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '清除参考图失败');
+    } finally {
+      setReferenceClearing(false);
+    }
+  };
+
+  const uploadReferenceToGallery = async (
+    kind: S2SReferenceKind,
+    file: File,
+  ): Promise<S2SReferenceAsset> => {
+    const dataloom = await getDataloom();
+    const { data, error } = await dataloom.storage
+      .from(getDefaultBucketId())
+      .uploadFile(file);
+    if (error || !data) {
+      if (error) {
+        logger.error('参考图上传失败', error);
+      }
+      throw new Error(getUploadErrorMessage(error));
+    }
+    const asset = await s2sApi.createReferenceAsset({
+      kind,
+      fileName: file.name,
+      bucketId: data.bucket_id,
+      filePath: data.file_path,
+      sizeBytes: file.size,
+      userText: S2S_REFERENCE_DEFAULT_USER_TEXT[kind],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ['s2s', 'reference-images'],
+    });
+    return asset;
+  };
+
+  const handleDeleteGalleryAsset = async (id: string): Promise<void> => {
+    try {
+      await s2sApi.deleteReferenceAsset(id);
+      setReferences((prev) => prev.filter((item) => item.imageId !== id));
+      void queryClient.invalidateQueries({
+        queryKey: ['s2s', 'reference-images'],
+      });
+      toast.success('已从参考图图集删除');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, '删除参考图失败'));
+      throw error;
+    }
   };
 
   const handleConfirmDelete = (): void => {
@@ -548,7 +646,7 @@ const ActionTestPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[760px] text-[13px] text-muted-foreground">
-            管理动作库，并在 Avatar Live 中按间隔自动下发或点击任意动作手动下发 type9、直播中切换参考图，观察数字人的实际表现。
+            管理动作库，并在 Avatar Live 中按间隔自动下发或点击任意动作手动下发 type9；参考图可从图集切换或上传本地图片，直播中手动下发与清除，观察数字人的实际表现。
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -640,7 +738,9 @@ const ActionTestPage = () => {
           referenceSummary={referenceKindSummary(references)}
           referenceDirty={referenceDirty}
           referenceApplied={referenceApplied}
+          referenceClearing={referenceClearing}
           onDispatchReferences={() => void handleDispatchReferences()}
+          onClearReferences={() => void handleClearReferences()}
           onSelectAvatar={setSelectedAvatarId}
           onRefreshAvatars={() => void avatarsQuery.refetch()}
           onIntervalChange={handleIntervalChange}
@@ -660,6 +760,12 @@ const ActionTestPage = () => {
         value={references}
         onOpenChange={setReferenceDialogOpen}
         onSave={handleSaveReferences}
+        galleryItems={referenceAssets}
+        galleryLoading={referenceAssetsQuery.isLoading}
+        galleryError={referenceAssetsQuery.isError}
+        onRefreshGallery={() => void referenceAssetsQuery.refetch()}
+        onUploadToGallery={uploadReferenceToGallery}
+        onDeleteGalleryAsset={handleDeleteGalleryAsset}
       />
 
       <LibraryCreateDialog

@@ -16,6 +16,30 @@ export function resolveS2SViduModel(value?: string): S2SViduModel {
   return isS2SViduModel(trimmed) ? trimmed : 'vidu-s3';
 }
 
+export const S2S_REFERENCE_KINDS = [
+  'garment',
+  'object',
+  'background',
+] as const;
+export type S2SReferenceKind = (typeof S2S_REFERENCE_KINDS)[number];
+export const isS2SReferenceKind = (
+  value: string,
+): value is S2SReferenceKind =>
+  (S2S_REFERENCE_KINDS as readonly string[]).includes(value);
+export const S2S_REFERENCE_KIND_LABELS: Record<S2SReferenceKind, string> = {
+  garment: '衣服',
+  object: '手持物品',
+  background: '背景',
+};
+export const S2S_REFERENCE_DEFAULT_USER_TEXT: Record<
+  S2SReferenceKind,
+  string
+> = {
+  garment: '换上参考图中的服装',
+  object: '拿起并展示参考图中的物品',
+  background: '把背景换成参考图中的背景',
+};
+
 export const S2S_ENGINE_CATALOG = [
   {
     id: 'qwen',
@@ -378,6 +402,38 @@ export interface ImportS2SActionsResponse {
   imported: number;
   skipped: number;
   items: S2SAction[];
+}
+
+export interface S2SReferenceAsset {
+  id: string;
+  kind: S2SReferenceKind;
+  fileName: string;
+  sizeBytes: number;
+  userText: string;
+  previewUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface S2SReferenceAssetListResponse {
+  items: S2SReferenceAsset[];
+}
+
+export interface CreateS2SReferenceAssetRequest {
+  kind: S2SReferenceKind;
+  fileName: string;
+  bucketId: string;
+  filePath: string;
+  sizeBytes: number;
+  userText?: string;
+}
+
+export interface DeleteS2SReferenceAssetResponse {
+  id: string;
+}
+
+export interface S2SReferenceAssetDataResponse {
+  dataUri: string;
 }
 
 export interface CreateAvatarLiveRequest {

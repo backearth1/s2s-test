@@ -10,6 +10,7 @@ import {
   Radio,
   RefreshCw,
   ScrollText,
+  Trash2,
   Upload,
   User,
   Zap,
@@ -52,6 +53,7 @@ interface ActionTestConsoleProps {
   referenceSummary: string;
   referenceDirty: boolean;
   referenceApplied: boolean;
+  referenceClearing: boolean;
   viduModel: S2SViduModel;
   onViduModelChange: (model: S2SViduModel) => void;
   onSelectAvatar: (avatarId: string) => void;
@@ -64,6 +66,7 @@ interface ActionTestConsoleProps {
   onManualDispatch: () => void;
   onOpenReferences: () => void;
   onDispatchReferences: () => void;
+  onClearReferences: () => void;
 }
 
 function formatLogTime(iso: string): string {
@@ -99,6 +102,7 @@ export function ActionTestConsole({
   referenceSummary,
   referenceDirty,
   referenceApplied,
+  referenceClearing,
   viduModel,
   onViduModelChange,
   onSelectAvatar,
@@ -111,6 +115,7 @@ export function ActionTestConsole({
   onManualDispatch,
   onOpenReferences,
   onDispatchReferences,
+  onClearReferences,
 }: ActionTestConsoleProps) {
   const [needsPlay, setNeedsPlay] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
@@ -149,7 +154,12 @@ export function ActionTestConsole({
         ? '下发参考图'
         : '已下发参考图';
   const referenceCanDispatch =
-    isLive && referenceDirty && !view.referenceBusy;
+    isLive && referenceDirty && !view.referenceBusy && !referenceClearing;
+  const canClearReferences =
+    isLive &&
+    (referenceApplied || referenceCount > 0) &&
+    !view.referenceBusy &&
+    !referenceClearing;
 
   useEffect(() => {
     if (!view.videoReady) {
@@ -375,8 +385,8 @@ export function ActionTestConsole({
             variant="outline"
             size="sm"
             onClick={onOpenReferences}
-            disabled={isBusy || view.referenceBusy}
-            title="选择并保存参考图，直播中由「下发参考图」按钮下发"
+            disabled={isBusy || view.referenceBusy || referenceClearing}
+            title="从图集选择或上传本地图片，直播中由「下发参考图」按钮下发"
           >
             <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
             选择参考图
@@ -390,17 +400,24 @@ export function ActionTestConsole({
             variant={referenceCanDispatch ? 'secondary' : 'outline'}
             size="sm"
             onClick={onDispatchReferences}
-            disabled={!isLive || !referenceDirty || view.referenceBusy}
+            disabled={
+              !isLive ||
+              !referenceDirty ||
+              view.referenceBusy ||
+              referenceClearing
+            }
             title={
               !isLive
                 ? '开启 Avatar Live 后可下发参考图'
                 : view.referenceBusy
                   ? '参考图下发中'
-                  : !referenceDirty
-                    ? referenceCount > 0
-                      ? '参考图与当前会话一致'
-                      : '请先选择并保存参考图'
-                    : '将已保存的参考图下发到当前会话'
+                  : referenceClearing
+                    ? '参考图清除中'
+                    : !referenceDirty
+                      ? referenceCount > 0
+                        ? '参考图与当前会话一致'
+                        : '请先选择并保存参考图'
+                      : '将已保存的参考图下发到当前会话'
             }
           >
             {view.referenceBusy ? (
@@ -412,6 +429,33 @@ export function ActionTestConsole({
               <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
             )}
             {view.referenceBusy ? '下发中' : referenceDispatchLabel}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onClearReferences}
+            disabled={!canClearReferences}
+            title={
+              !isLive
+                ? '开启 Avatar Live 后可清除参考图'
+                : canClearReferences
+                  ? '清除数字人当前参考图，指令为 remove'
+                  : referenceClearing
+                    ? '参考图清除中'
+                    : view.referenceBusy
+                      ? '参考图下发中'
+                      : '当前没有可清除的参考图'
+            }
+          >
+            {referenceClearing ? (
+              <Loader2
+                className="mr-1.5 h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {referenceClearing ? '清除中' : '清除参考图'}
           </Button>
           <Button
             variant={view.autoDispatch ? 'secondary' : 'outline'}
