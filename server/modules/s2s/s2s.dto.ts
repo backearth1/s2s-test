@@ -81,13 +81,6 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   @IsOptional()
   @Transform(trimOptionalString)
   @IsString()
-  @IsIn(S2S_VIDU_MODELS)
-  @MaxLength(64)
-  viduModel?: 'vidu-s2' | 'vidu-s3';
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
   @MaxLength(160)
   avatarId?: string;
 
@@ -372,11 +365,10 @@ export class CreateS2SSessionDto implements CreateS2SSessionRequest {
   @MaxLength(160)
   personaId!: string;
 
-  @IsOptional()
   @Transform(trimOptionalString)
   @IsString()
   @IsIn(S2S_VIDU_MODELS)
-  viduModel?: 'vidu-s2' | 'vidu-s3';
+  viduModel!: 'vidu-s2' | 'vidu-s3';
 }
 
 export class QwenSdpDto implements QwenSdpRequest {

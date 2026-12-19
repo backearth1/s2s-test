@@ -19,10 +19,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
-import {
-  parseS2SViduModel,
-  type S2SViduModel,
-} from '@shared/api.interface';
+import type { S2SViduModel } from '@shared/api.interface';
 
 const ConsolePage = () => {
   const navigate = useNavigate();
@@ -39,16 +36,13 @@ const ConsolePage = () => {
   } = useS2SSession();
 
   const [personaId, setPersonaId] = useState('');
-  const [viduModelOverride, setViduModelOverride] =
-    useState<S2SViduModel | null>(null);
+  const [viduModel, setViduModel] = useState<S2SViduModel>('vidu-s2');
   const configQuery = useQuery({
     queryKey: ['s2s', 'config'],
     queryFn: s2sApi.getConfig,
     retry: false,
   });
   const config = configQuery.data;
-  const viduModel =
-    viduModelOverride ?? parseS2SViduModel(config?.viduModel);
   const personasQuery = useQuery({
     queryKey: ['s2s', 'personas'],
     queryFn: s2sApi.listPersonas,
@@ -80,8 +74,7 @@ const ConsolePage = () => {
     Boolean(
       config?.ready.vidu &&
         config?.ready.qwen &&
-        selectedPersona?.avatarId &&
-        viduModel,
+        selectedPersona?.avatarId,
     );
 
   const handleStart = async (): Promise<void> => {
@@ -96,11 +89,6 @@ const ConsolePage = () => {
     if (!selectedPersona) {
       toast.error('请先选择人设');
       navigate('/personas');
-      return;
-    }
-    if (!viduModel) {
-      toast.error('全局配置中的数字人模型无效，请重新选择模型');
-      navigate('/settings');
       return;
     }
     const avatarId = selectedPersona.avatarId.trim();
@@ -206,7 +194,7 @@ const ConsolePage = () => {
         </div>
         <ViduModelSwitch
           value={viduModel}
-          onChange={setViduModelOverride}
+          onChange={setViduModel}
           disabled={isLive || isBusy}
         />
         {isLive ? (

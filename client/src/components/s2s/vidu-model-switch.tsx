@@ -9,7 +9,7 @@ import {
 } from '@shared/api.interface';
 
 interface ViduModelSwitchProps {
-  value: S2SViduModel | null;
+  value: S2SViduModel;
   onChange: (model: S2SViduModel) => void;
   disabled?: boolean;
 }
@@ -24,7 +24,7 @@ export function ViduModelSwitch({
       <span className="text-[11px] text-muted-foreground">模型</span>
       <ToggleGroup
         type="single"
-        value={value ?? ''}
+        value={value}
         onValueChange={(next) => {
           if (next === 'vidu-s2' || next === 'vidu-s3') {
             onChange(next);

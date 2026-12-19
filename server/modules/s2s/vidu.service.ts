@@ -10,6 +10,7 @@ import {
   type S2SAvatar,
   type S2SAvatarListResponse,
   type S2STestResult,
+  type S2SViduModel,
   type ViduSessionCredentials,
 } from '@shared/api.interface';
 
@@ -85,16 +86,16 @@ export class ViduService {
   async createComponent(
     row: S2SConfigRow,
     avatarId: string,
-    modelOverride?: string,
+    model: S2SViduModel,
   ): Promise<ViduSessionCredentials> {
-    const model = (modelOverride?.trim() || row.viduModel?.trim() || '').trim();
-    if (!isS2SViduModel(model)) {
+    const selectedModel = model.trim();
+    if (!isS2SViduModel(selectedModel)) {
       throw new BadRequestException(
-        '数字人模型无效，请在全局配置重新选择 S2 或 S3',
+        '数字人模型无效，请在页面重新选择 S2 或 S3',
       );
     }
     const body: Record<string, unknown> = {
-      model,
+      model: selectedModel,
       avatar_id: avatarId,
       moderation: 'disabled',
       managed_rtc: { provider: 'artc' },

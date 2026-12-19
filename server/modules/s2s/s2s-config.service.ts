@@ -11,8 +11,6 @@ import { eq } from 'drizzle-orm';
 
 import { s2sConfig } from '@server/database/schema';
 import {
-  DEFAULT_S2S_VIDU_MODEL,
-  isS2SViduModel,
   qwenRealtimeVoiceRejection,
   type S2SConfigView,
   type UpdateS2SConfigRequest,
@@ -84,7 +82,6 @@ export class S2sConfigService {
         .insert(s2sConfig)
         .values({
           configScope: CONFIG_SCOPE,
-          viduModel: DEFAULT_S2S_VIDU_MODEL,
         })
         .returning();
       return inserted[0];
@@ -147,7 +144,6 @@ export class S2sConfigService {
         .insert(s2sConfig)
         .values({
           configScope: scope,
-          viduModel: DEFAULT_S2S_VIDU_MODEL,
         })
         .returning();
       return inserted[0];
@@ -172,7 +168,6 @@ export class S2sConfigService {
       viduApiKeyOwn: own.vidu,
       qwenSite: row.qwenSite,
       viduHost: row.viduHost,
-      viduModel: row.viduModel,
       avatarId: row.avatarId ?? '',
       avatarLabel: row.avatarLabel ?? '',
       qwenApiKeySet: Boolean(row.qwenApiKey),
@@ -222,13 +217,6 @@ export class S2sConfigService {
     }
     if (dto.viduHost !== undefined && dto.viduHost.trim() !== '') {
       basePatch.viduHost = normalizeHost(dto.viduHost);
-    }
-    if (dto.viduModel !== undefined) {
-      const model = dto.viduModel.trim();
-      if (!isS2SViduModel(model)) {
-        throw new BadRequestException('不支持的 Vidu 数字人模型，请选择 S2 或 S3');
-      }
-      basePatch.viduModel = model;
     }
     if (dto.avatarId !== undefined) {
       basePatch.avatarId = dto.avatarId.trim() || null;
