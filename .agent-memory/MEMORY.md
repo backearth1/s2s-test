@@ -22,6 +22,7 @@
 - 参考图交互（体验台 + 动作测试）：`ReferenceImagesDialog` 只负责选择并保存（「保存参考图」），弹窗内不放下发动作；页面控制栏各有独立「下发参考图」「清除参考图」按钮，仅直播中由用户观察画面后手动点击。清除调用 `applyReferenceImages([])` 让引擎发 `op_type=remove`（携带已生效 image_id）并清空页面已保存选择；开始会话不自动下发。
 - 参考图图集（动作测试）：表 `s2s_reference_image`，接口 `/api/s2s/reference-images`（GET/POST/DELETE，另有 `/:id/data` 返回 data URI）；前端用 `dataloom.storage` 上传，存 bucketId/filePath，服务端用 `FileService.createSignedUrl` 返回 previewUrl；弹窗图集区点击即切换，本地新上传自动入图集，删除时服务端 best-effort 清理存储文件。
 - 动作测试复用同一参考图流程下发 S3 参考图（type11）：直播中手动下发等待 type12/type104；`referenceBusy` 期间自动计时与手动下发都会跳过/拦截，完成后写「图片」日志，下一次动作在图片生效后执行。
+- 动作测试控制台提供手动动作命令输入框（`dispatchCustomAction(content)`）：任意文本直接发 type9，不依赖动作库、不移动动作库游标，重置自动计时并写入手动下发记录。
 - 动作测试直播中（`isLive`）动作库列表会把 `currentActionId` 对应的高亮动作排到首位并滚回顶部，列表编号仍保持原顺序；停止后恢复原顺序。
 - 删除动作库后仍 GET 已删库 actions 404：`invalidateQueries` 默认前缀匹配会连带刷新子查询，且列表 refetch 期间自动选中 effect 会用旧数据把 selectedId 选回已删库。修复：列表 invalidate 加 `exact:true`；actionsQuery 的 enabled 要求 `!librariesQuery.isFetching` 且列表包含 selectedId；自动选中 effect 跳过 `isFetching/isError`。
 

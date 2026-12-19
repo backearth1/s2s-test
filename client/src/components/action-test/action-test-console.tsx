@@ -10,6 +10,7 @@ import {
   Radio,
   RefreshCw,
   ScrollText,
+  Send,
   Trash2,
   Upload,
   User,
@@ -67,6 +68,7 @@ interface ActionTestConsoleProps {
   onOpenReferences: () => void;
   onDispatchReferences: () => void;
   onClearReferences: () => void;
+  onCustomAction: (content: string) => boolean;
 }
 
 function formatLogTime(iso: string): string {
@@ -116,8 +118,10 @@ export function ActionTestConsole({
   onOpenReferences,
   onDispatchReferences,
   onClearReferences,
+  onCustomAction,
 }: ActionTestConsoleProps) {
   const [needsPlay, setNeedsPlay] = useState(false);
+  const [customAction, setCustomAction] = useState('');
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
@@ -155,6 +159,15 @@ export function ActionTestConsole({
         : '已下发参考图';
   const referenceCanDispatch =
     isLive && referenceDirty && !view.referenceBusy && !referenceClearing;
+  const submitCustomAction = (): void => {
+    const content = customAction.trim();
+    if (!content || view.referenceBusy) {
+      return;
+    }
+    if (onCustomAction(content)) {
+      setCustomAction('');
+    }
+  };
   const canClearReferences =
     isLive &&
     (referenceApplied || referenceCount > 0) &&
@@ -502,6 +515,47 @@ export function ActionTestConsole({
               已下发 {view.dispatchedCount} 次
             </span>
           ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+          <Input
+            value={customAction}
+            onChange={(event) => setCustomAction(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                submitCustomAction();
+              }
+            }}
+            placeholder="手动输入动作命令，如：向镜头挥手"
+            aria-label="手动输入动作命令"
+            className="h-8 min-w-[180px] flex-1 bg-muted/40 text-[12px]"
+            disabled={isBusy}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={submitCustomAction}
+            disabled={
+              !isLive || !customAction.trim() || view.referenceBusy
+            }
+            title={
+              !isLive
+                ? '开启 Avatar Live 后可下发手动动作命令'
+                : view.referenceBusy
+                  ? '参考图下发处理中'
+                  : '直接发送 type9，不依赖动作库'
+            }
+          >
+            <Send className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            手动下发动作
+          </Button>
+          <span className="text-[11px] text-muted-foreground">
+            不依赖动作库，直接发送 type9
+          </span>
         </div>
 
         {view.referenceBusy ? (

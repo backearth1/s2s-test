@@ -106,6 +106,7 @@ const ActionTestPage = () => {
     setAutoDispatch,
     dispatchNext,
     dispatchAction,
+    dispatchCustomAction,
     applyReferenceImages,
   } = useActionTestSession();
 
@@ -493,6 +494,28 @@ const ActionTestPage = () => {
     }
   };
 
+  const handleCustomAction = (content: string): boolean => {
+    const trimmed = content.trim();
+    if (!trimmed) {
+      toast.error('请输入动作命令');
+      return false;
+    }
+    if (!isLive) {
+      toast.error('请先开启 Avatar Live 再下发动作');
+      return false;
+    }
+    if (view.referenceBusy) {
+      toast.error('参考图处理中，请稍后再下发动作');
+      return false;
+    }
+    const sent = dispatchCustomAction(trimmed, 'manual');
+    if (!sent) {
+      toast.error('动作未下发：Avatar Live 尚未就绪');
+      return false;
+    }
+    return true;
+  };
+
   const handleSaveReferences = (images: S2SReferenceImage[]): void => {
     setReferences(images);
     toast.success(
@@ -741,6 +764,7 @@ const ActionTestPage = () => {
           referenceClearing={referenceClearing}
           onDispatchReferences={() => void handleDispatchReferences()}
           onClearReferences={() => void handleClearReferences()}
+          onCustomAction={handleCustomAction}
           onSelectAvatar={setSelectedAvatarId}
           onRefreshAvatars={() => void avatarsQuery.refetch()}
           onIntervalChange={handleIntervalChange}

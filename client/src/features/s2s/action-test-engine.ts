@@ -261,30 +261,58 @@ export class ActionTestEngine {
     return this.sendAction(this.queue[index], trigger, nextCursor);
   }
 
+  dispatchCustomAction(
+    content: string,
+    trigger: ActionTestTrigger = 'manual',
+  ): boolean {
+    if (!this.live || !this.vidu || this.referenceBusy) {
+      return false;
+    }
+    const trimmed = content.trim();
+    if (!trimmed) {
+      return false;
+    }
+    return this.sendActionContent(trimmed, trigger, this.cursor, '');
+  }
+
   private sendAction(
     action: S2SAction,
     trigger: ActionTestTrigger,
     nextCursor: number,
+  ): boolean {
+    return this.sendActionContent(
+      action.content,
+      trigger,
+      nextCursor,
+      action.id,
+    );
+  }
+
+  private sendActionContent(
+    content: string,
+    trigger: ActionTestTrigger,
+    nextCursor: number,
+    actionId: string,
   ): boolean {
     const vidu = this.vidu;
     if (!vidu) {
       return false;
     }
     try {
-      vidu.sendAction(action.content);
+      vidu.sendAction(content);
       this.cursor = nextCursor;
       this.dispatchedCount += 1;
       const entry: ActionTestLogEntry = {
         id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         kind: 'action',
-        actionId: action.id,
-        content: action.content,
+        actionId,
+        content,
         at: new Date().toISOString(),
         trigger,
       };
       this.patch({
-        currentActionId: action.id,
-        currentActionContent: action.content,
+        currentActionId: actionId,
+        currentActionContent: content,
         dispatchedCount: this.dispatchedCount,
         log: [entry, ...this.view.log].slice(0, MAX_LOG_ENTRIES),
       });
