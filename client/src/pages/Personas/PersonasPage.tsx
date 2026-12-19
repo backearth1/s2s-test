@@ -184,7 +184,7 @@ function PersonaCard({
                     参考图 {index + 1} ·{' '}
                     {asset
                       ? `${S2S_REFERENCE_KIND_LABELS[asset.kind]} · ${asset.fileName}`
-                      : '已删除的参考图'}
+                      : `${S2S_REFERENCE_KIND_LABELS[rule.kind] ?? '参考图'}已删除`}
                   </span>
                 </div>
                 <p className="line-clamp-2 text-[11px] text-muted-foreground">

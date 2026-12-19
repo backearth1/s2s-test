@@ -299,6 +299,7 @@ export interface S2SPersonaActionLibraryRule {
 
 export interface S2SPersonaReferenceRule {
   triggerCondition: string;
+  kind: S2SReferenceKind;
   referenceImageId: string;
 }
 

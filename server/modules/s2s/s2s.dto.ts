@@ -22,6 +22,7 @@ import {
   QWEN_REGIONS,
   QWEN_SITES,
   S2S_AVAILABLE_ENGINES,
+  S2S_REFERENCE_KINDS,
   S2S_SESSION_STATUSES,
   S2S_TEST_TARGETS,
   S2S_TRANSCRIPT_ROLES,
@@ -205,6 +206,11 @@ export class S2SPersonaReferenceRuleDto implements S2SPersonaReferenceRule {
   @MinLength(1)
   @MaxLength(1000)
   triggerCondition!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @IsIn(S2S_REFERENCE_KINDS)
+  kind!: 'garment' | 'object' | 'background';
 
   @Transform(trimOptionalString)
   @IsUUID()

@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import {
+  S2S_REFERENCE_KINDS,
+  isS2SReferenceKind,
+} from '@shared/api.interface';
 import type {
   S2SPersona,
   S2SPersonaActionLibraryRule,
@@ -39,6 +43,7 @@ export const personaReferenceRuleSchema = z.object({
     .trim()
     .min(1, '请输入触发条件')
     .max(1000, '最多 1000 个字符'),
+  kind: z.enum(S2S_REFERENCE_KINDS),
   referenceImageId: z.string().min(1, '请选择参考图'),
 });
 
@@ -114,6 +119,7 @@ function toReferenceRuleFormValue(
   return {
     localId: createReferenceRuleLocalId(),
     triggerCondition: rule.triggerCondition,
+    kind: isS2SReferenceKind(rule.kind) ? rule.kind : 'object',
     referenceImageId: rule.referenceImageId,
   };
 }

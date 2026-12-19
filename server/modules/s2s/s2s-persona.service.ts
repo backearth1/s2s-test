@@ -145,7 +145,13 @@ function normalizeReferenceImageRules(
     if (!triggerCondition || !referenceImageId) {
       continue;
     }
-    result.push({ triggerCondition, referenceImageId });
+    const kind = isS2SReferenceKind(item.kind)
+      ? item.kind
+      : (item.kind === undefined ? 'object' : null);
+    if (!kind) {
+      continue;
+    }
+    result.push({ triggerCondition, kind, referenceImageId });
   }
   return result;
 }
@@ -173,7 +179,11 @@ function parseStoredReferenceImageRules(
     if (!triggerCondition || !referenceImageId) {
       continue;
     }
-    result.push({ triggerCondition, referenceImageId });
+    const kind =
+      typeof record.kind === 'string' && isS2SReferenceKind(record.kind)
+        ? record.kind
+        : 'object';
+    result.push({ triggerCondition, kind, referenceImageId });
   }
   return result;
 }
@@ -327,6 +337,11 @@ export class S2sPersonaService {
         continue;
       }
       const kind = isS2SReferenceKind(image.kind) ? image.kind : 'garment';
+      if (rule.kind !== kind) {
+        this.logger.warn(
+          `参考图规则分类与图片分类不一致，按图片分类生效：${rule.referenceImageId}`,
+        );
+      }
       result.push({
         triggerCondition: rule.triggerCondition,
         imageId: image.id,
