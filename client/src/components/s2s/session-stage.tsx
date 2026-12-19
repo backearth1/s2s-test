@@ -11,6 +11,7 @@ import {
   PhoneOff,
   Radio,
   Send,
+  Upload,
   Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -35,6 +36,11 @@ interface SessionStageProps {
   onStop: () => void;
   onAsk: (text: string) => boolean;
   onActionTest: (text: string) => boolean;
+  referenceCount: number;
+  referenceDirty: boolean;
+  referenceApplied: boolean;
+  referenceBusy: boolean;
+  onDispatchReferences: () => void;
 }
 
 export function SessionStage({
@@ -46,6 +52,11 @@ export function SessionStage({
   onStop,
   onAsk,
   onActionTest,
+  referenceCount,
+  referenceDirty,
+  referenceApplied,
+  referenceBusy,
+  onDispatchReferences,
 }: SessionStageProps) {
   const [askInput, setAskInput] = useState('');
   const [actionInput, setActionInput] = useState('');
@@ -56,6 +67,14 @@ export function SessionStage({
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
+  const referenceDispatchLabel =
+    referenceCount === 0 && referenceApplied
+      ? '清空参考图'
+      : referenceDirty || !referenceApplied
+        ? '下发参考图'
+        : '已下发参考图';
+  const referenceCanDispatch =
+    isLive && referenceDirty && !referenceBusy;
   const stageLabel =
     view.phase === 'starting'
       ? '正在接通实时链路'
@@ -378,6 +397,33 @@ export function SessionStage({
               下发 type9
             </Button>
           </div>
+          <Button
+            variant={referenceCanDispatch ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={onDispatchReferences}
+            disabled={!isLive || !referenceDirty || referenceBusy}
+            title={
+              !isLive
+                ? '开始会话后可下发参考图'
+                : referenceBusy
+                  ? '参考图下发中'
+                  : !referenceDirty
+                    ? referenceCount > 0
+                      ? '参考图与当前会话一致'
+                      : '请先选择并保存参考图'
+                    : '将已保存的参考图下发到当前会话'
+            }
+          >
+            {referenceBusy ? (
+              <Loader2
+                className="mr-1.5 h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {referenceBusy ? '下发中' : referenceDispatchLabel}
+          </Button>
           <Button
             variant={bgmOn ? 'secondary' : 'outline'}
             size="sm"

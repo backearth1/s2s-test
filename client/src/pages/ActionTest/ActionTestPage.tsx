@@ -16,7 +16,10 @@ import { ActionLibraryManager } from '@client/src/components/action-test/action-
 import { ActionTestConsole } from '@client/src/components/action-test/action-test-console';
 import { LibraryCreateDialog } from '@client/src/components/action-test/library-create-dialog';
 import { ReferenceImagesDialog } from '@client/src/components/s2s/reference-images-dialog';
-import { referenceKindSummary } from '@client/src/features/s2s/reference-images';
+import {
+  referenceKindSummary,
+  referenceSetKey,
+} from '@client/src/features/s2s/reference-images';
 import type { S2SReferenceImage } from '@client/src/features/s2s/types';
 import {
   AlertDialog,
@@ -91,6 +94,7 @@ const ActionTestPage = () => {
   const [intervalInput, setIntervalInput] = useState('5');
   const [references, setReferences] = useState<S2SReferenceImage[]>([]);
   const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
+  const [dispatchedReferenceKey, setDispatchedReferenceKey] = useState('');
   const [libraryDialogOpen, setLibraryDialogOpen] = useState(false);
   const [actionEditorOpen, setActionEditorOpen] = useState(false);
   const [editingAction, setEditingAction] = useState<S2SAction | null>(null);
@@ -193,6 +197,15 @@ const ActionTestPage = () => {
     : 5;
 
   const isLive = view.phase === 'live';
+  const referencesKey = referenceSetKey(references);
+  const referenceDirty = referencesKey !== dispatchedReferenceKey;
+  const referenceApplied = dispatchedReferenceKey !== '';
+
+  useEffect(() => {
+    if (!isLive) {
+      setDispatchedReferenceKey('');
+    }
+  }, [isLive]);
 
   const createLibraryMutation = useMutation({
     mutationFn: (name: string) => s2sApi.createActionLibrary({ name }),
@@ -394,7 +407,6 @@ const ActionTestPage = () => {
         queue: actions,
         intervalMs: intervalSec * 1000,
         autoDispatch: true,
-        references,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Avatar Live 启动失败');
@@ -450,22 +462,31 @@ const ActionTestPage = () => {
     }
   };
 
-  const handleApplyReferences = async (
-    images: S2SReferenceImage[],
-  ): Promise<boolean> => {
-    if (isLive) {
-      const ok = await applyReferenceImages(images);
-      if (!ok) {
-        toast.error('参考图未生效');
-        return false;
-      }
-      setReferences(images);
-      toast.success(images.length > 0 ? '参考图已下发' : '参考图已清空');
-      return true;
-    }
+  const handleSaveReferences = (images: S2SReferenceImage[]): void => {
     setReferences(images);
-    toast.success(images.length > 0 ? '参考图已保存' : '参考图已清空');
-    return true;
+    toast.success(
+      images.length > 0
+        ? '参考图已保存，可在页面控制栏下发'
+        : '参考图已清空',
+    );
+  };
+
+  const handleDispatchReferences = async (): Promise<void> => {
+    if (!isLive) {
+      toast.error('请先开启 Avatar Live 再下发参考图');
+      return;
+    }
+    if (view.referenceBusy) {
+      return;
+    }
+    const images = references;
+    const ok = await applyReferenceImages(images);
+    if (!ok) {
+      toast.error('参考图未生效');
+      return;
+    }
+    setDispatchedReferenceKey(referenceSetKey(images));
+    toast.success(images.length > 0 ? '参考图已下发' : '参考图已清空');
   };
 
   const handleConfirmDelete = (): void => {
@@ -617,6 +638,9 @@ const ActionTestPage = () => {
           actionCount={actions.length}
           referenceCount={references.length}
           referenceSummary={referenceKindSummary(references)}
+          referenceDirty={referenceDirty}
+          referenceApplied={referenceApplied}
+          onDispatchReferences={() => void handleDispatchReferences()}
           onSelectAvatar={setSelectedAvatarId}
           onRefreshAvatars={() => void avatarsQuery.refetch()}
           onIntervalChange={handleIntervalChange}
@@ -634,9 +658,8 @@ const ActionTestPage = () => {
       <ReferenceImagesDialog
         open={referenceDialogOpen}
         value={references}
-        live={view.phase === 'live'}
         onOpenChange={setReferenceDialogOpen}
-        onApply={handleApplyReferences}
+        onSave={handleSaveReferences}
       />
 
       <LibraryCreateDialog

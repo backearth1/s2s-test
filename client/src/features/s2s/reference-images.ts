@@ -27,19 +27,18 @@ export function referenceKindSummary(images: S2SReferenceImage[]): string {
     .join('、');
 }
 
+export function referenceSetKey(images: S2SReferenceImage[]): string {
+  return images
+    .map((item) => `${item.kind}:${item.imageId}:${referenceUserText(item)}`)
+    .sort()
+    .join('|');
+}
+
 function sameReferenceSet(
   a: S2SReferenceImage[],
   b: S2SReferenceImage[],
 ): boolean {
-  const aKeys = a
-    .map((item) => `${item.kind}:${item.imageId}:${referenceUserText(item)}`)
-    .sort()
-    .join('|');
-  const bKeys = b
-    .map((item) => `${item.kind}:${item.imageId}:${referenceUserText(item)}`)
-    .sort()
-    .join('|');
-  return aKeys === bKeys;
+  return referenceSetKey(a) === referenceSetKey(b);
 }
 
 export function buildReferenceOperation(

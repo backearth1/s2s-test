@@ -2,7 +2,6 @@ import {
   Check,
   Hand,
   ImagePlus,
-  Loader2,
   Shirt,
   Wallpaper,
   X,
@@ -45,9 +44,8 @@ const SLOTS: ReadonlyArray<{
 interface ReferenceImagesDialogProps {
   open: boolean;
   value: S2SReferenceImage[];
-  live?: boolean;
   onOpenChange: (open: boolean) => void;
-  onApply: (images: S2SReferenceImage[]) => Promise<boolean>;
+  onSave: (images: S2SReferenceImage[]) => void;
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -68,14 +66,12 @@ function readFileAsDataUrl(file: File): Promise<string> {
 export function ReferenceImagesDialog({
   open,
   value,
-  live = false,
   onOpenChange,
-  onApply,
+  onSave,
 }: ReferenceImagesDialogProps) {
   const [draft, setDraft] = useState<
     Partial<Record<S2SReferenceKind, S2SReferenceImage>>
   >({});
-  const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pendingKindRef = useRef<S2SReferenceKind | null>(null);
@@ -92,7 +88,6 @@ export function ReferenceImagesDialog({
       };
     }
     setDraft(next);
-    setBusy(false);
     setReading(false);
   }, [open, value]);
 
@@ -105,7 +100,7 @@ export function ReferenceImagesDialog({
   );
 
   const choose = (kind: S2SReferenceKind): void => {
-    if (busy || reading) {
+    if (reading) {
       return;
     }
     pendingKindRef.current = kind;
@@ -181,35 +176,28 @@ export function ReferenceImagesDialog({
     });
   };
 
-  const handleApply = async (): Promise<void> => {
-    if (busy) {
+  const handleSave = (): void => {
+    if (reading) {
       return;
     }
-    setBusy(true);
-    try {
-      const ok = await onApply(images);
-      if (ok) {
-        onOpenChange(false);
-      }
-    } finally {
-      setBusy(false);
-    }
+    onSave(images);
+    onOpenChange(false);
   };
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!busy) {
+        if (!reading) {
           onOpenChange(next);
         }
       }}
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>参考图</DialogTitle>
-          <DialogDescription className="sr-only">
-            衣服、手持物品和背景参考图及跟随指令
+          <DialogTitle>选择参考图</DialogTitle>
+          <DialogDescription className="text-[12px] leading-relaxed text-muted-foreground">
+            选择图片并填写跟随指令。保存后回到页面，开始会话并在控制栏点击「下发参考图」应用到数字人。
           </DialogDescription>
         </DialogHeader>
 
@@ -230,7 +218,7 @@ export function ReferenceImagesDialog({
                       <button
                         type="button"
                         onClick={() => choose(slot.kind)}
-                        disabled={busy || reading}
+                        disabled={reading}
                         className="block h-full w-full"
                         aria-label={`更换${label}参考图`}
                       >
@@ -248,7 +236,7 @@ export function ReferenceImagesDialog({
                         variant="secondary"
                         size="icon"
                         onClick={() => remove(slot.kind)}
-                        disabled={busy || reading}
+                        disabled={reading}
                         className="absolute right-1 top-1 h-6 w-6 rounded-full"
                         aria-label={`移除${label}参考图`}
                       >
@@ -259,7 +247,7 @@ export function ReferenceImagesDialog({
                     <button
                       type="button"
                       onClick={() => choose(slot.kind)}
-                      disabled={busy || reading}
+                      disabled={reading}
                       className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
                       aria-label={`选择${label}参考图`}
                     >
@@ -298,7 +286,7 @@ export function ReferenceImagesDialog({
                       onChange={(event) =>
                         updateUserText(slot.kind, event.target.value)
                       }
-                      disabled={busy || reading}
+                      disabled={reading}
                       rows={2}
                       placeholder={S2S_REFERENCE_DEFAULT_USER_TEXT[slot.kind]}
                       className="min-h-[52px] resize-none text-[12px] leading-relaxed"
@@ -317,25 +305,18 @@ export function ReferenceImagesDialog({
               type="button"
               variant="outline"
               onClick={() => setDraft({})}
-              disabled={busy || reading}
+              disabled={reading}
             >
               清空
             </Button>
           ) : null}
           <Button
             type="button"
-            onClick={() => void handleApply()}
-            disabled={busy || reading}
+            onClick={handleSave}
+            disabled={reading}
           >
-            {busy ? (
-              <Loader2
-                className="mr-1.5 h-4 w-4 animate-spin"
-                aria-hidden="true"
-              />
-            ) : (
-              <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            )}
-            {live ? '下发参考图' : '保存参考图'}
+            <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            保存参考图
           </Button>
         </DialogFooter>
 

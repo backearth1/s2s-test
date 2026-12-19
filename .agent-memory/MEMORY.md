@@ -19,7 +19,8 @@
 - 表 `s2s_action_library` / `s2s_action`（library_id 外键级联删除）；接口 `/api/s2s/action-libraries*`、`/api/s2s/avatar-live`（仅创建 Vidu 会话，不要求 Qwen）。
 - `ActionTestEngine` 不接麦克风、音频、Qwen 与 type10，只连 Vidu WS + ARTC，并按可调间隔（默认 5s）循环发送 `type=9`；支持暂停/继续、下发下一条，以及点击任意动作行的「下发」立即发送该条（手动发送后游标移到下一位并重置自动计时）；页面卸载/挂断必须发 type5 并释放 ARTC。
 - 动作测试与体验台顶部均可切换 Vidu 模型 S2 / S3（默认取全局配置 `viduModel`，开始前生效，会话中禁用）；创建会话/动作测试请求带 `viduModel` 覆盖，后端校验 `vidu-s2` / `vidu-s3` 后传给 `/live/s_avatar/component` 的 `model`。全局配置默认模型为 S2/S3 下拉。
-- 动作测试复用 `ReferenceImagesDialog` 下发 S3 参考图（type11）：直播中应用等待 type12/type104；`referenceBusy` 期间自动计时与手动下发都会跳过/拦截，完成后写「图片」日志，下一次动作在图片生效后执行；开启前选的图在会话建立后先下发再开始动作。
+- 参考图交互（体验台 + 动作测试）：`ReferenceImagesDialog` 只负责选择并保存（「保存参考图」），弹窗内不放下发动作；页面控制栏各有独立「下发参考图」按钮，仅直播中由用户观察画面后手动点击（体验台在舞台下方控制栏，动作测试在控制栏；清空后按钮变「清空参考图」）。开始会话不自动下发；按保存内容与最近下发内容的 key 比较显示待下发/已下发并控制按钮可用。
+- 动作测试复用同一参考图流程下发 S3 参考图（type11）：直播中手动下发等待 type12/type104；`referenceBusy` 期间自动计时与手动下发都会跳过/拦截，完成后写「图片」日志，下一次动作在图片生效后执行。
 - 动作测试直播中（`isLive`）动作库列表会把 `currentActionId` 对应的高亮动作排到首位并滚回顶部，列表编号仍保持原顺序；停止后恢复原顺序。
 - 删除动作库后仍 GET 已删库 actions 404：`invalidateQueries` 默认前缀匹配会连带刷新子查询，且列表 refetch 期间自动选中 effect 会用旧数据把 selectedId 选回已删库。修复：列表 invalidate 加 `exact:true`；actionsQuery 的 enabled 要求 `!librariesQuery.isFetching` 且列表包含 selectedId；自动选中 effect 跳过 `isFetching/isError`。
 

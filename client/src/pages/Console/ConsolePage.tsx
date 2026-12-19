@@ -21,6 +21,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
+import { referenceSetKey } from '@client/src/features/s2s/reference-images';
 import type { S2SReferenceImage } from '@client/src/features/s2s/types';
 import {
   resolveS2SViduModel,
@@ -47,6 +48,8 @@ const ConsolePage = () => {
     useState<S2SViduModel | null>(null);
   const [references, setReferences] = useState<S2SReferenceImage[]>([]);
   const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
+  const [dispatchedReferenceKey, setDispatchedReferenceKey] = useState('');
+  const [referenceDispatching, setReferenceDispatching] = useState(false);
   const configQuery = useQuery({
     queryKey: ['s2s', 'config'],
     queryFn: s2sApi.getConfig,
@@ -79,6 +82,16 @@ const ConsolePage = () => {
 
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
+
+  useEffect(() => {
+    if (!isLive) {
+      setDispatchedReferenceKey('');
+      setReferenceDispatching(false);
+    }
+  }, [isLive]);
+  const referencesKey = referenceSetKey(references);
+  const referenceDirty = referencesKey !== dispatchedReferenceKey;
+  const referenceApplied = dispatchedReferenceKey !== '';
   const canStart =
     !isLive &&
     !isBusy &&
@@ -115,7 +128,6 @@ const ConsolePage = () => {
         viduModel,
         jitterMs: config.jitterMs,
         actionMaxPerReply: config.actionMaxPerReply,
-        references,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '会话启动失败');
@@ -155,22 +167,38 @@ const ConsolePage = () => {
     return sent;
   };
 
-  const handleApplyReferences = async (
-    images: S2SReferenceImage[],
-  ): Promise<boolean> => {
-    if (isLive) {
+  const handleSaveReferences = (images: S2SReferenceImage[]): void => {
+    setReferences(images);
+    toast.success(
+      images.length > 0
+        ? '参考图已保存，可在页面控制栏下发'
+        : '参考图已清空',
+    );
+  };
+
+  const handleDispatchReferences = async (): Promise<void> => {
+    if (!isLive) {
+      toast.error('请先开始会话再下发参考图');
+      return;
+    }
+    if (referenceDispatching) {
+      return;
+    }
+    const images = references;
+    setReferenceDispatching(true);
+    try {
       const ok = await applyReferenceImages(images);
       if (!ok) {
         toast.error('参考图未生效');
-        return false;
+        return;
       }
-      setReferences(images);
+      setDispatchedReferenceKey(referenceSetKey(images));
       toast.success(images.length > 0 ? '参考图已下发' : '参考图已清空');
-      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '参考图下发失败');
+    } finally {
+      setReferenceDispatching(false);
     }
-    setReferences(images);
-    toast.success(images.length > 0 ? '参考图已保存' : '参考图已清空');
-    return true;
   };
 
   if (configQuery.isLoading) {
@@ -222,12 +250,12 @@ const ConsolePage = () => {
         />
         <Button
           variant="outline"
-          disabled={isBusy}
+          disabled={isBusy || referenceDispatching}
           onClick={() => setReferenceDialogOpen(true)}
-          title={isLive ? '选择并下发参考图' : '选择参考图，开始会话后自动下发'}
+          title="选择并保存参考图，直播中在页面控制栏手动下发"
         >
           <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          参考图下发
+          选择参考图
           {references.length > 0 ? (
             <span className="tnum ml-1 text-muted-foreground">
               {references.length}
@@ -261,6 +289,11 @@ const ConsolePage = () => {
           onStop={() => void handleStop()}
           onAsk={handleAsk}
           onActionTest={handleActionTest}
+          referenceCount={references.length}
+          referenceDirty={referenceDirty}
+          referenceApplied={referenceApplied}
+          referenceBusy={referenceDispatching}
+          onDispatchReferences={() => void handleDispatchReferences()}
         />
         <aside className="panel flex h-[560px] flex-col rounded-lg">
           <SessionPanel
@@ -274,9 +307,8 @@ const ConsolePage = () => {
       <ReferenceImagesDialog
         open={referenceDialogOpen}
         value={references}
-        live={isLive}
         onOpenChange={setReferenceDialogOpen}
-        onApply={handleApplyReferences}
+        onSave={handleSaveReferences}
       />
     </div>
   );

@@ -10,6 +10,7 @@ import {
   Radio,
   RefreshCw,
   ScrollText,
+  Upload,
   User,
   Zap,
 } from 'lucide-react';
@@ -49,6 +50,8 @@ interface ActionTestConsoleProps {
   actionCount: number;
   referenceCount: number;
   referenceSummary: string;
+  referenceDirty: boolean;
+  referenceApplied: boolean;
   viduModel: S2SViduModel;
   onViduModelChange: (model: S2SViduModel) => void;
   onSelectAvatar: (avatarId: string) => void;
@@ -60,6 +63,7 @@ interface ActionTestConsoleProps {
   onToggleAuto: () => void;
   onManualDispatch: () => void;
   onOpenReferences: () => void;
+  onDispatchReferences: () => void;
 }
 
 function formatLogTime(iso: string): string {
@@ -93,6 +97,8 @@ export function ActionTestConsole({
   actionCount,
   referenceCount,
   referenceSummary,
+  referenceDirty,
+  referenceApplied,
   viduModel,
   onViduModelChange,
   onSelectAvatar,
@@ -104,6 +110,7 @@ export function ActionTestConsole({
   onToggleAuto,
   onManualDispatch,
   onOpenReferences,
+  onDispatchReferences,
 }: ActionTestConsoleProps) {
   const [needsPlay, setNeedsPlay] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
@@ -135,6 +142,14 @@ export function ActionTestConsole({
             : '';
   const startDisabled =
     isBusy || !configReady || !selectedAvatarId || avatarsLoading;
+  const referenceDispatchLabel =
+    referenceCount === 0 && referenceApplied
+      ? '清空参考图'
+      : referenceDirty || !referenceApplied
+        ? '下发参考图'
+        : '已下发参考图';
+  const referenceCanDispatch =
+    isLive && referenceDirty && !view.referenceBusy;
 
   useEffect(() => {
     if (!view.videoReady) {
@@ -361,15 +376,42 @@ export function ActionTestConsole({
             size="sm"
             onClick={onOpenReferences}
             disabled={isBusy || view.referenceBusy}
-            title={isLive ? '直播中下发参考图' : '选择参考图，开启后自动生效'}
+            title="选择并保存参考图，直播中由「下发参考图」按钮下发"
           >
             <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            参考图下发
+            选择参考图
             {referenceCount > 0 ? (
               <span className="tnum ml-1 text-muted-foreground">
                 {referenceCount}
               </span>
             ) : null}
+          </Button>
+          <Button
+            variant={referenceCanDispatch ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={onDispatchReferences}
+            disabled={!isLive || !referenceDirty || view.referenceBusy}
+            title={
+              !isLive
+                ? '开启 Avatar Live 后可下发参考图'
+                : view.referenceBusy
+                  ? '参考图下发中'
+                  : !referenceDirty
+                    ? referenceCount > 0
+                      ? '参考图与当前会话一致'
+                      : '请先选择并保存参考图'
+                    : '将已保存的参考图下发到当前会话'
+            }
+          >
+            {view.referenceBusy ? (
+              <Loader2
+                className="mr-1.5 h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            )}
+            {view.referenceBusy ? '下发中' : referenceDispatchLabel}
           </Button>
           <Button
             variant={view.autoDispatch ? 'secondary' : 'outline'}
@@ -425,7 +467,12 @@ export function ActionTestConsole({
           </div>
         ) : referenceCount > 0 ? (
           <div className="truncate text-[11px] text-muted-foreground">
-            当前参考图：{referenceSummary}
+            已保存参考图：{referenceSummary}
+            {isLive && referenceDirty
+              ? ' · 待下发'
+              : isLive && referenceApplied
+                ? ' · 已下发'
+                : ''}
           </div>
         ) : null}
 
