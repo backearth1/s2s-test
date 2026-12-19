@@ -384,6 +384,10 @@ export interface CreateS2SActionLibraryRequest {
   name: string;
 }
 
+export interface UpdateS2SActionLibraryRequest {
+  name: string;
+}
+
 export interface DeleteS2SActionLibraryResponse {
   id: string;
 }

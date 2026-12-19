@@ -16,6 +16,7 @@ import {
   type CreateS2SActionLibraryRequest,
   type CreateS2SActionRequest,
   type ImportS2SActionsRequest,
+  type UpdateS2SActionLibraryRequest,
   type UpdateS2SActionEvaluationRequest,
   type UpdateS2SActionRequest,
 } from '@shared/api.interface';
@@ -32,6 +33,16 @@ const trimStringArray = ({ value }: { value: unknown }): unknown =>
 
 export class CreateS2SActionLibraryDto
   implements CreateS2SActionLibraryRequest
+{
+  @Transform(trimString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  name!: string;
+}
+
+export class UpdateS2SActionLibraryDto
+  implements UpdateS2SActionLibraryRequest
 {
   @Transform(trimString)
   @IsString()

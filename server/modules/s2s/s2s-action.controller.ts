@@ -31,6 +31,7 @@ import {
   ImportS2SActionsDto,
   UpdateS2SActionDto,
   UpdateS2SActionEvaluationDto,
+  UpdateS2SActionLibraryDto,
 } from './s2s-action.dto';
 import { S2sActionService } from './s2s-action.service';
 import { S2sConfigService } from './s2s-config.service';
@@ -56,6 +57,15 @@ export class S2sActionController {
     @Req() req: Request,
   ): Promise<S2SActionLibrary> {
     return this.actionService.createLibrary(dto, req.userContext?.userId);
+  }
+
+  @Patch('action-libraries/:id')
+  async updateLibrary(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateS2SActionLibraryDto,
+    @Req() req: Request,
+  ): Promise<S2SActionLibrary> {
+    return this.actionService.updateLibrary(id, dto, req.userContext?.userId);
   }
 
   @Delete('action-libraries/:id')

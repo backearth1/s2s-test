@@ -46,6 +46,7 @@ import {
   type S2SAction,
   type S2SActionEvaluation,
   type S2SActionLibrary,
+  type S2SActionLibraryListResponse,
   type S2SActionListResponse,
   type S2SAvatar,
   type S2SReferenceAsset,
@@ -116,6 +117,9 @@ const ActionTestPage = () => {
   const [dispatchedReferenceKey, setDispatchedReferenceKey] = useState('');
   const [referenceClearing, setReferenceClearing] = useState(false);
   const [libraryDialogOpen, setLibraryDialogOpen] = useState(false);
+  const [renamingLibrary, setRenamingLibrary] = useState<S2SActionLibrary | null>(
+    null,
+  );
   const [actionEditorOpen, setActionEditorOpen] = useState(false);
   const [editingAction, setEditingAction] = useState<S2SAction | null>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -247,6 +251,34 @@ const ActionTestPage = () => {
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, '创建动作库失败'));
+    },
+  });
+
+  const renameLibraryMutation = useMutation({
+    mutationFn: ({ library, name }: { library: S2SActionLibrary; name: string }) =>
+      s2sApi.updateActionLibrary(library.id, { name }),
+    retry: false,
+    onSuccess: (updatedLibrary) => {
+      queryClient.setQueryData<S2SActionLibraryListResponse>(
+        ['s2s', 'action-libraries'],
+        (current) =>
+          current
+            ? {
+                items: current.items.map((item) =>
+                  item.id === updatedLibrary.id ? updatedLibrary : item,
+                ),
+              }
+            : current,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ['s2s', 'action-libraries'],
+        exact: true,
+      });
+      setRenamingLibrary(null);
+      toast.success('动作库已重命名');
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, '重命名动作库失败'));
     },
   });
 
@@ -723,6 +755,7 @@ const ActionTestPage = () => {
               onSelectLibrary={setSelectedLibraryId}
               onRefreshLibraries={() => void librariesQuery.refetch()}
               onCreateLibrary={() => setLibraryDialogOpen(true)}
+              onRenameLibrary={setRenamingLibrary}
               onDeleteLibrary={(library) =>
                 setDeleteTarget({ kind: 'library', library })
               }
@@ -761,6 +794,23 @@ const ActionTestPage = () => {
         pending={createLibraryMutation.isPending}
         onOpenChange={setLibraryDialogOpen}
         onSubmit={(name) => createLibraryMutation.mutate(name)}
+      />
+
+      <LibraryCreateDialog
+        open={Boolean(renamingLibrary)}
+        mode="rename"
+        initialName={renamingLibrary?.name ?? ''}
+        pending={renameLibraryMutation.isPending}
+        onOpenChange={(open) => {
+          if (!open && !renameLibraryMutation.isPending) {
+            setRenamingLibrary(null);
+          }
+        }}
+        onSubmit={(name) => {
+          if (renamingLibrary) {
+            renameLibraryMutation.mutate({ library: renamingLibrary, name });
+          }
+        }}
       />
 
       <ActionEditorDialog

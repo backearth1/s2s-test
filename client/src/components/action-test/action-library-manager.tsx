@@ -38,6 +38,7 @@ interface ActionLibraryManagerProps {
   onSelectLibrary: (id: string) => void;
   onRefreshLibraries: () => void;
   onCreateLibrary: () => void;
+  onRenameLibrary: (library: S2SActionLibrary) => void;
   onDeleteLibrary: (library: S2SActionLibrary) => void;
   onRefreshActions: () => void;
   onAddAction: () => void;
@@ -66,6 +67,7 @@ export function ActionLibraryManager({
   onSelectLibrary,
   onRefreshLibraries,
   onCreateLibrary,
+  onRenameLibrary,
   onDeleteLibrary,
   onRefreshActions,
   onAddAction,
@@ -196,6 +198,15 @@ export function ActionLibraryManager({
                 <Button
                   variant="ghost"
                   size="icon"
+                  className="h-7 w-7 shrink-0 text-muted-foreground"
+                  aria-label={`重命名动作库 ${library.name}`}
+                  onClick={() => onRenameLibrary(library)}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className="h-7 w-7 shrink-0 text-muted-foreground hover:text-status-live"
                   aria-label={`删除动作库 ${library.name}`}
                   onClick={() => onDeleteLibrary(library)}
@@ -213,8 +224,19 @@ export function ActionLibraryManager({
         <>
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[12px] font-medium">
-                {selectedLibrary.name}
+              <div className="flex min-w-0 items-center gap-1">
+                <div className="truncate text-[12px] font-medium">
+                  {selectedLibrary.name}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 shrink-0 text-muted-foreground"
+                  aria-label={`重命名动作库 ${selectedLibrary.name}`}
+                  onClick={() => onRenameLibrary(selectedLibrary)}
+                >
+                  <Pencil className="h-3 w-3" aria-hidden="true" />
+                </Button>
               </div>
               <div className="mt-0.5 text-[10px] text-muted-foreground">
                 <span className="tnum">{actions.length}</span> 条动作

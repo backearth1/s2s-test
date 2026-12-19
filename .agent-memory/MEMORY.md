@@ -16,7 +16,7 @@
 
 ## 动作库测试
 
-- 表 `s2s_action_library` / `s2s_action`（library_id 外键级联删除）；接口 `/api/s2s/action-libraries*`、`/api/s2s/avatar-live`（仅创建 Vidu 会话，不要求 Qwen）。
+- 表 `s2s_action_library` / `s2s_action`（library_id 外键级联删除）；接口 `/api/s2s/action-libraries*`（`PATCH /action-libraries/:id` 重命名，重名 409）、`/api/s2s/avatar-live`（仅创建 Vidu 会话，不要求 Qwen）。动作库重命名入口在列表行与选中库头部（铅笔按钮），复用 `LibraryCreateDialog` 的 rename 模式。
 - `ActionTestEngine` 不接麦克风、音频、Qwen 与 type10，只连 Vidu WS + ARTC；开始会话默认关闭自动下发（`autoDispatch: false`），需手动点击「开启自动」后按可调间隔（默认 5s）循环发送 `type=9`；支持开启/暂停自动、下发下一条，以及点击任意动作行的「下发」立即发送该条（手动发送后游标移到下一位并重置自动计时）；页面卸载/挂断必须发 type5 并释放 ARTC。
 - 动作库测试页与体验台同构：左侧贴顶贴底全高竖屏舞台（`ActionTestStage`，默认 9:16），右侧上方为形象/模型/间隔/会话及参考图、自动/手动下发控制，下方动作库（320px）与下发记录并排；页面标题与说明已移除，新建/刷新动作库入口在动作库面板头部。
 - 动作测试与体验台顶部均可切换 Vidu 模型 S2 / S3；两页各自默认选中 `vidu-s2`，不读全局配置。创建会话/动作测试请求必须显式携带 `viduModel`，后端 DTO 必填且仅接受 `vidu-s2` / `vidu-s3`，直接传给 `/live/s_avatar/component` 的 `model`，不设默认值、不读配置、不回退其他模型；全局配置不再保存模型字段。

@@ -35,6 +35,7 @@ import type {
   S2STestResult,
   S2SVoiceListResponse,
   UpdateS2SActionEvaluationRequest,
+  UpdateS2SActionLibraryRequest,
   UpdateS2SActionRequest,
   UpdateS2SConfigRequest,
   UpdateS2SPersonaRequest,
@@ -135,6 +136,12 @@ export const s2sApi = {
     payload: CreateS2SActionLibraryRequest,
   ): Promise<S2SActionLibrary> =>
     request('POST', '/api/s2s/action-libraries', payload),
+
+  updateActionLibrary: (
+    libraryId: string,
+    payload: UpdateS2SActionLibraryRequest,
+  ): Promise<S2SActionLibrary> =>
+    request('PATCH', `/api/s2s/action-libraries/${libraryId}`, payload),
 
   deleteActionLibrary: (
     libraryId: string,

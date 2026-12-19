@@ -25,6 +25,7 @@ import {
   type S2SActionLibraryListResponse,
   type S2SActionListResponse,
   type UpdateS2SActionEvaluationRequest,
+  type UpdateS2SActionLibraryRequest,
   type UpdateS2SActionRequest,
 } from '@shared/api.interface';
 
@@ -122,6 +123,41 @@ export class S2sActionService {
         .returning();
       return this.toLibraryView(rows[0], 0);
     } catch (error) {
+      if (extractPostgresErrorCode(error) === '23505') {
+        throw new ConflictException('动作库名称已存在');
+      }
+      throw error;
+    }
+  }
+
+  async updateLibrary(
+    id: string,
+    dto: UpdateS2SActionLibraryRequest,
+    userId?: string,
+  ): Promise<S2SActionLibrary> {
+    const name = dto.name.trim();
+    try {
+      const rows = await this.db
+        .update(s2sActionLibrary)
+        .set({
+          name,
+          updatedAt: new Date(),
+          ...(userId ? { updatedBy: userId } : {}),
+        })
+        .where(eq(s2sActionLibrary.id, id))
+        .returning();
+      if (rows.length === 0) {
+        throw new NotFoundException('动作库不存在或已被删除');
+      }
+      const counts = await this.db
+        .select({ total: count() })
+        .from(s2sAction)
+        .where(eq(s2sAction.libraryId, id));
+      return this.toLibraryView(rows[0], Number(counts[0]?.total ?? 0));
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
       if (extractPostgresErrorCode(error) === '23505') {
         throw new ConflictException('动作库名称已存在');
       }
