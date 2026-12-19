@@ -136,6 +136,18 @@ export function PersonaFormDialog({
     }
   }, [form, open, persona]);
 
+  useEffect(() => {
+    if (!open || persona || avatars.length === 0) {
+      return;
+    }
+    if (form.getValues('avatarId')) {
+      return;
+    }
+    const picked = avatars[Math.floor(Math.random() * avatars.length)];
+    form.setValue('avatarId', picked.id, { shouldValidate: true });
+    form.setValue('avatarLabel', picked.name);
+  }, [avatars, form, open, persona]);
+
   const clearVideoMeta = (localId: string): void => {
     setPendingFiles((prev) => {
       if (!(localId in prev)) {
@@ -446,11 +458,12 @@ export function PersonaFormDialog({
                   <AvatarPicker
                     avatars={avatars}
                     selectedId={form.watch('avatarId')}
+                    selectedLabel={form.watch('avatarLabel')}
                     loading={avatarsLoading}
                     error={avatarsError}
                     disabled={saveMutation.isPending}
                     label="人设形象"
-                    hint="每条人设可以使用不同形象；来自 Vidu 资产库。"
+                    hint="每条人设可使用不同形象；默认只展示已选形象，展开形象库可更换。"
                     onSelect={(avatar) => {
                       form.setValue('avatarId', avatar.id, {
                         shouldValidate: true,
