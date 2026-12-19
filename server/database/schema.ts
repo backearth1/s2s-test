@@ -266,7 +266,7 @@ export const s2sConfig = pgTable("s2s_config", {
   configScope: varchar("config_scope", { length: 32 }).notNull().unique().default('default'),
   viduApiKey: text("vidu_api_key"),
   viduHost: varchar("vidu_host", { length: 120 }).notNull().default('api.vidu.cn'),
-  viduModel: varchar("vidu_model", { length: 64 }).notNull().default('vidu-s3'),
+  viduModel: varchar("vidu_model", { length: 64 }).notNull().default('vidu-s2'),
   avatarId: varchar("avatar_id", { length: 160 }),
   avatarLabel: varchar("avatar_label", { length: 120 }),
   qwenApiKey: text("qwen_api_key"),
