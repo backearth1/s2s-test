@@ -7,6 +7,7 @@ import {
   Loader2,
   Mic,
   MicOff,
+  Music2,
   PhoneOff,
   Radio,
   Send,
@@ -14,7 +15,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+
+import { BgmPlayer } from '@client/src/features/s2s/bgm-player';
 
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -46,6 +51,8 @@ export function SessionStage({
   const [actionInput, setActionInput] = useState('');
   const [needsPlay, setNeedsPlay] = useState(false);
   const [cameraBusy, setCameraBusy] = useState(false);
+  const [bgmOn, setBgmOn] = useState(false);
+  const bgmRef = useRef<BgmPlayer | null>(null);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const isLive = view.phase === 'live';
   const isBusy = view.phase === 'starting' || view.phase === 'ending';
@@ -80,6 +87,38 @@ export function SessionStage({
     }
     videoRef.current?.play().catch(() => setNeedsPlay(true));
   }, [view.videoReady, videoRef]);
+
+  useEffect(() => {
+    if (!isLive) {
+      setBgmOn(false);
+      return;
+    }
+    if (!bgmOn) {
+      bgmRef.current?.stop();
+      bgmRef.current = null;
+      return;
+    }
+    const player = new BgmPlayer();
+    bgmRef.current = player;
+    void player.start().catch((error: unknown) => {
+      logger.error('背景音乐启动失败', error);
+      if (bgmRef.current === player) {
+        bgmRef.current = null;
+      }
+      setBgmOn(false);
+      toast.error('背景音乐启动失败');
+    });
+    return () => {
+      player.stop();
+      if (bgmRef.current === player) {
+        bgmRef.current = null;
+      }
+    };
+  }, [isLive, bgmOn]);
+
+  useEffect(() => {
+    bgmRef.current?.setDucked(view.speaking || view.userSpeaking);
+  }, [view.speaking, view.userSpeaking, isLive, bgmOn]);
 
   useEffect(() => {
     const element = cameraVideoRef.current;
@@ -339,6 +378,23 @@ export function SessionStage({
               下发 type9
             </Button>
           </div>
+          <Button
+            variant={bgmOn ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={() => setBgmOn((current) => !current)}
+            disabled={!isLive}
+            aria-pressed={bgmOn}
+            aria-label={bgmOn ? '关闭背景音乐' : '开启背景音乐'}
+          >
+            <Music2
+              className={cn(
+                'mr-1.5 h-4 w-4',
+                bgmOn ? 'text-primary' : 'opacity-60',
+              )}
+              aria-hidden="true"
+            />
+            背景音乐
+          </Button>
         </div>
       </div>
     </section>
