@@ -81,8 +81,9 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   @IsOptional()
   @Transform(trimOptionalString)
   @IsString()
+  @IsIn(S2S_VIDU_MODELS)
   @MaxLength(64)
-  viduModel?: string;
+  viduModel?: 'vidu-s2' | 'vidu-s3';
 
   @IsOptional()
   @Transform(trimOptionalString)
@@ -345,34 +346,11 @@ export class CreateS2SSessionDto implements CreateS2SSessionRequest {
   @IsIn(S2S_AVAILABLE_ENGINES)
   engine!: 'qwen';
 
-  @IsOptional()
   @Transform(trimOptionalString)
   @IsString()
+  @MinLength(1)
   @MaxLength(160)
-  personaId?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(160)
-  avatarId?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(120)
-  avatarLabel?: string;
-
-  @IsOptional()
-  @Transform(trimOptionalString)
-  @IsString()
-  @MaxLength(64)
-  voice?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(12000)
-  persona?: string;
+  personaId!: string;
 
   @IsOptional()
   @Transform(trimOptionalString)

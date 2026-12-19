@@ -18,7 +18,7 @@
 
 - 表 `s2s_action_library` / `s2s_action`（library_id 外键级联删除）；接口 `/api/s2s/action-libraries*`、`/api/s2s/avatar-live`（仅创建 Vidu 会话，不要求 Qwen）。
 - `ActionTestEngine` 不接麦克风、音频、Qwen 与 type10，只连 Vidu WS + ARTC；开始会话默认关闭自动下发（`autoDispatch: false`），需手动点击「开启自动」后按可调间隔（默认 5s）循环发送 `type=9`；支持开启/暂停自动、下发下一条，以及点击任意动作行的「下发」立即发送该条（手动发送后游标移到下一位并重置自动计时）；页面卸载/挂断必须发 type5 并释放 ARTC。
-- 动作测试与体验台顶部均可切换 Vidu 模型 S2 / S3（默认取全局配置 `viduModel`，开始前生效，会话中禁用）；创建会话/动作测试请求带 `viduModel` 覆盖，后端校验 `vidu-s2` / `vidu-s3` 后传给 `/live/s_avatar/component` 的 `model`。全局配置默认模型为 S2/S3 下拉。
+- 动作测试与体验台顶部均可切换 Vidu 模型 S2 / S3（默认取全局配置 `viduModel`，开始前生效，会话中禁用）；创建会话/动作测试请求带 `viduModel` 覆盖，后端严格校验 `vidu-s2` / `vidu-s3` 后传给 `/live/s_avatar/component` 的 `model`。前端与新建配置默认模型改为 `vidu-s2`，不认识的模型值不再静默回退 S3。
 - 参考图交互（动作测试）：`ReferenceImagesDialog` 只负责选择并保存（「保存参考图」），弹窗内不放下发动作；动作测试控制栏保留「下发参考图」「清除参考图」按钮，仅直播中由用户观察画面后手动点击。清除调用 `applyReferenceImages([])` 让引擎发 `op_type=remove`（携带已生效 image_id）并清空页面已保存选择；开始会话不自动下发。体验台已移除选择/下发/清除参考图入口，预设参考图统一在人设里配置。
 - 参考图图集（动作测试）：表 `s2s_reference_image`，接口 `/api/s2s/reference-images`（GET/POST/DELETE，另有 `/:id/data` 返回 data URI）；前端用 `dataloom.storage` 上传，存 bucketId/filePath，服务端用 `FileService.createSignedUrl` 返回 previewUrl；弹窗图集区点击即切换，本地新上传自动入图集，删除时服务端 best-effort 清理存储文件。
 - 动作测试复用同一参考图流程下发 S3 参考图（type11）：直播中手动下发等待 type12/type104；`referenceBusy` 期间自动计时与手动下发都会跳过/拦截，完成后写「图片」日志，下一次动作在图片生效后执行。
@@ -38,15 +38,15 @@
 - 体验台顶部只保留人设选择、模型切换与开始/挂断，全局配置/人设库/会话记录走左侧栏；底部同时有文字提问和「动作测试」，动作测试直接走 `sendActionTest` 发 type9。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
 - 舞台上不要放 `.stage-frame::after` 这类内描边叠框，视频画面只保留外层容器边框。
-- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）、`actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）及 `referenceImageRules`（JSONB：triggerCondition+kind+referenceImageIds，字段 `reference_image_rules`，kind=garment/object/background 对应衣服/手持物品/背景；表单按三类分组，衣服/背景可多选、手持物品仅单选；会话快照按规则返回 `images[]` 候选，触发时浏览器随机选一张下发）；Qwen 注册 `play_offline_video(video_index)` FC（命中后 Vidu 发 `type=16 switch_avatar` 播放对应离线视频）、`trigger_action_library(rule_index)` FC（服务端会话启动时批量解析对应动作库动作快照随响应下发，命中后浏览器从对应动作库随机选一条发 type9）和 `trigger_reference_image(rule_index)` FC（服务端批量解析参考图快照随会话响应下发；命中后浏览器按 imageId 取 `/api/s2s/reference-images/:id/data` 的 data URI 并缓存，经 `applyReferenceImages` 发 type11，等待 type12/104）。两类触发命中后均清空本轮待发 perform_action 队列，同轮抑制 perform_action、其它触发与意图兜底，重复触发只执行一次；动作库触发独立于全局 actionEnabled/actionMaxPerReply。体验台选择后覆盖这些配置，模型、温度、动作、喂流继续读 `s2s_config`，不选走旧全局默认兜底。全局设置只保留凭证、音色、动作与缓冲；默认人设/默认形象仅在人设库维护。
+- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）、`actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）及 `referenceImageRules`（JSONB：triggerCondition+kind+referenceImageIds，字段 `reference_image_rules`，kind=garment/object/background 对应衣服/手持物品/背景；表单按三类分组，衣服/背景可多选、手持物品仅单选；会话快照按规则返回 `images[]` 候选，触发时浏览器随机选一张下发）；Qwen 注册 `play_offline_video(video_index)` FC、`trigger_action_library(rule_index)` FC 与 `trigger_reference_image(rule_index)` FC。两类触发命中后均清空本轮待发 perform_action 队列，同轮抑制 perform_action、其它触发，重复触发只执行一次；动作库触发独立于全局 actionEnabled/actionMaxPerReply。体验台默认选中人设列表第一项，选择人设后形象（缺名称用形象ID）/音色/人设文本/规则只取该人设，不回退全局配置；人设不存在报错。全局设置不再有全局默认人设选项，内置「小夏」已删除；模型、温度、动作、喂流继续读 `s2s_config`。
 
 ## Qwen 只把动作说进语音、不调用 perform_action
 
 - 现象：对话框没有动作卡，会话 `actionCount=0`，日志无 `function call` / `type=9`，但语音字幕含“我慢慢…给你看”这类动作描述。
 - 根因：模型这一轮直接口播动作，没有触发 function call；工具注册、解析与 type9 链路本身可用（历史会话有成功记录）。
-- 修复：FC 优先；prompt 在人设后追加「动作口播禁令」。`response.done` 无 FC 时，若用户文本明确要求动作，按用户意图兜底发 type9 并标「意图兜底」；不读取模型口播，纯口播仍提示「口播动作已拦截」。Qwen Realtime 没有 `tool_choice`，无法强制工具调用；温度降到 0.2 降低随机性。
+- 修复：动作只由 Omni function call 触发，已删除用户文本意图兜底；`actionEnabled=false` 或 `actionMaxPerReply=0` 时不注册 perform_action，提示词也不出现调用要求；开启动作时 prompt 在人设后追加「动作口播禁令」，纯口播仍提示「口播动作已拦截」。Qwen Realtime 没有 `tool_choice`，无法强制工具调用；温度降到 0.2 降低随机性。
 - Qwen Realtime `session.update` 用顶层 `input_audio_format`/`output_audio_format`（QwenCloud 为 `pcm`），不要用 OpenAI 嵌套 `audio.input.format`；格式错会导致 `tools` 整包不生效。
-- 动作提示词：`FORMAT_RULE` 里“不要描述动作”必须豁免 `perform_action`，动作规则放在人设前；否则模型可能只说话不调用工具。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
+- 动作提示词：注册 `perform_action` 时格式规则才豁免动作禁令并追加动作口播禁令；未注册时改为不做也不描述动作。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
 - 舞台按 ARTC `videoWidth/videoHeight` 自适应：竖屏用高度预算限制 `max-height` 并按比例收窄居中，避免 16:9 容器裁切/撑满。
 - 形象封面：`GET /live/v1/avatars` 返回 `image_uri`（S3 签名 URL，24h 有效），不是 `cover_url`；未映射会导致配置页只有名字首字。前端四列缩略图，加载中/失败都保留首字占位。
 - 音色：系统音色用 `QWEN_SYSTEM_VOICES`（仅 Qwen 实时支持的 47 个）；复刻才 Qwen `qwen-voice-enrollment`（`/api/v1/services/audio/tts/customization`，list/create）。试听走 `/api/s2s/voices/preview-sdp` + recvonly WebRTC，`turn_detection:null`、text/audio、`conversation.item.create` + `response.create`，不建 Vidu 会话。

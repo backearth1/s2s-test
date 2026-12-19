@@ -36,23 +36,22 @@ export function PersonaSelect({
         人设
       </span>
       <Select
-        value={value || 'global'}
-        onValueChange={(next) => onChange(next === 'global' ? '' : next)}
+        value={value}
+        onValueChange={onChange}
         disabled={disabled || loading}
       >
         <SelectTrigger
           className="h-9 w-[220px]"
           aria-label="选择人设"
-          title="选择后，本场使用该人设的形象、人设文本与音色，其他参数沿用全局配置"
+          title="选择后，本场使用该人设的形象、人设文本与音色"
         >
           <SelectValue
-            placeholder={loading ? '读取人设库…' : '选择人设'}
+            placeholder={
+              loading ? '读取人设库…' : error ? '人设库读取失败' : '选择人设'
+            }
           />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="global">
-            全局默认{error ? '（人设库读取失败）' : ''}
-          </SelectItem>
           {personas.map((persona) => (
             <SelectItem key={persona.id} value={persona.id}>
               {persona.name}

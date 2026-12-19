@@ -20,7 +20,7 @@ import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import { useS2SSession } from '@client/src/hooks/use-s2s-session';
 import {
-  resolveS2SViduModel,
+  parseS2SViduModel,
   type S2SViduModel,
 } from '@shared/api.interface';
 
@@ -48,7 +48,7 @@ const ConsolePage = () => {
   });
   const config = configQuery.data;
   const viduModel =
-    viduModelOverride ?? resolveS2SViduModel(config?.viduModel);
+    viduModelOverride ?? parseS2SViduModel(config?.viduModel);
   const personasQuery = useQuery({
     queryKey: ['s2s', 'personas'],
     queryFn: s2sApi.listPersonas,
@@ -59,15 +59,16 @@ const ConsolePage = () => {
     personaItems.find((item) => item.id === personaId) ?? null;
 
   useEffect(() => {
-    if (!personaId) {
-      return;
-    }
     const items = personasQuery.data?.items;
     if (!items) {
       return;
     }
-    if (!items.some((item) => item.id === personaId)) {
-      setPersonaId('');
+    if (personaId && items.some((item) => item.id === personaId)) {
+      return;
+    }
+    const nextId = items[0]?.id ?? '';
+    if (nextId !== personaId) {
+      setPersonaId(nextId);
     }
   }, [personaId, personasQuery.data]);
 
@@ -79,7 +80,8 @@ const ConsolePage = () => {
     Boolean(
       config?.ready.vidu &&
         config?.ready.qwen &&
-        (selectedPersona?.avatarId || config.avatarId),
+        selectedPersona?.avatarId &&
+        viduModel,
     );
 
   const handleStart = async (): Promise<void> => {
@@ -91,23 +93,33 @@ const ConsolePage = () => {
       navigate('/settings');
       return;
     }
-    const avatarId = selectedPersona?.avatarId || config.avatarId;
+    if (!selectedPersona) {
+      toast.error('请先选择人设');
+      navigate('/personas');
+      return;
+    }
+    if (!viduModel) {
+      toast.error('全局配置中的数字人模型无效，请重新选择模型');
+      navigate('/settings');
+      return;
+    }
+    const avatarId = selectedPersona.avatarId.trim();
     if (!avatarId) {
-      toast.error('请先在全局配置或人设库选择数字人形象');
-      navigate(selectedPersona ? '/personas' : '/settings');
+      toast.error('所选人设还没有绑定数字人形象，请先到人设库补充');
+      navigate('/personas');
       return;
     }
     try {
       await start({
         engine: 'qwen',
-        personaId: selectedPersona?.id,
+        personaId: selectedPersona.id,
         avatarId,
-        avatarLabel:
-          selectedPersona?.avatarLabel || config.avatarLabel || avatarId,
-        voice: selectedPersona?.voice || config.qwenVoice || 'Tina',
-        persona: selectedPersona?.persona || config.persona.trim() || undefined,
+        avatarLabel: selectedPersona.avatarLabel.trim() || avatarId,
+        voice: selectedPersona.voice.trim() || 'Tina',
+        persona: selectedPersona.persona.trim() || undefined,
         viduModel,
         jitterMs: config.jitterMs,
+        actionEnabled: config.actionEnabled,
         actionMaxPerReply: config.actionMaxPerReply,
       });
     } catch (error) {
@@ -227,7 +239,7 @@ const ConsolePage = () => {
           <SessionPanel
             view={view}
             config={config}
-            avatarId={config.avatarId}
+            avatarId={selectedPersona?.avatarId ?? ''}
           />
         </aside>
       </div>

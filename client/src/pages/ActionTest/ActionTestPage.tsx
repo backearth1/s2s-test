@@ -45,7 +45,7 @@ import { useActionTestSession } from '@client/src/hooks/use-action-test-session'
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import {
   S2S_ACTION_EVALUATION_LABELS,
-  resolveS2SViduModel,
+  parseS2SViduModel,
   type S2SAction,
   type S2SActionEvaluation,
   type S2SActionLibrary,
@@ -159,7 +159,7 @@ const ActionTestPage = () => {
 
   const config = configQuery.data;
   const viduModel =
-    viduModelOverride ?? resolveS2SViduModel(config?.viduModel);
+    viduModelOverride ?? parseS2SViduModel(config?.viduModel);
   const libraries = librariesQuery.data?.items ?? EMPTY_LIBRARIES;
   const referenceAssets =
     referenceAssetsQuery.data?.items ?? EMPTY_REFERENCE_ASSETS;
@@ -430,6 +430,11 @@ const ActionTestPage = () => {
     }
     if (!selectedAvatarId) {
       toast.error('请先选择形象 ID');
+      return;
+    }
+    if (!viduModel) {
+      toast.error('全局配置中的数字人模型无效，请重新选择模型');
+      navigate('/settings');
       return;
     }
     try {

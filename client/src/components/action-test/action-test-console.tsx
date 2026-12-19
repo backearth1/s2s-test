@@ -55,7 +55,7 @@ interface ActionTestConsoleProps {
   referenceDirty: boolean;
   referenceApplied: boolean;
   referenceClearing: boolean;
-  viduModel: S2SViduModel;
+  viduModel: S2SViduModel | null;
   onViduModelChange: (model: S2SViduModel) => void;
   onSelectAvatar: (avatarId: string) => void;
   onRefreshAvatars: () => void;

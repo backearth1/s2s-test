@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Logger,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -167,38 +168,31 @@ export class S2sController {
         '未配置 Qwen API Key，或阿里云百炼缺少业务空间 ID',
       );
     }
-    const avatarId = (dto.avatarId ?? row.avatarId ?? '').trim();
-    if (!avatarId) {
-      throw new BadRequestException('还没有数字人形象，请先从 Vidu 形象库选择一个');
+    const personaId = dto.personaId.trim();
+    const persona = await this.personaService.findRow(personaId);
+    if (!persona) {
+      throw new NotFoundException('所选人设不存在或已被删除，请重新选择人设');
     }
-    const voice = (dto.voice ?? row.qwenVoice).trim() || 'Tina';
+    const avatarId = persona.avatarId.trim();
+    if (!avatarId) {
+      throw new BadRequestException('所选人设还没有绑定数字人形象，请先到人设库补充');
+    }
+    const voice = persona.voice.trim() || 'Tina';
     const voiceError = qwenRealtimeVoiceRejection(voice);
     if (voiceError) {
       throw new BadRequestException(voiceError);
     }
-    const avatarLabel =
-      (dto.avatarLabel ?? '').trim() ||
-      (avatarId === row.avatarId ? (row.avatarLabel ?? '') : '') ||
-      avatarId;
-
-    let offlineVideos: S2SOfflineVideoConfig[] = [];
-    let actionLibraryRules: S2SActionLibraryRuleConfig[] = [];
-    let referenceImageRules: S2SReferenceImageRuleConfig[] = [];
-    const personaId = dto.personaId?.trim();
-    if (personaId) {
-      const persona = await this.personaService.findRow(personaId);
-      if (persona) {
-        offlineVideos = await this.personaService.resolveOfflineVideos(persona);
-        actionLibraryRules =
-          await this.personaService.resolveActionLibraryRules(persona);
-        referenceImageRules =
-          await this.personaService.resolveReferenceImageRules(persona);
-      }
-    }
+    const avatarLabel = persona.avatarLabel.trim() || avatarId;
+    const [offlineVideos, actionLibraryRules, referenceImageRules] =
+      await Promise.all([
+        this.personaService.resolveOfflineVideos(persona),
+        this.personaService.resolveActionLibraryRules(persona),
+        this.personaService.resolveReferenceImageRules(persona),
+      ]);
 
     const qwen = this.qwenService.buildRealtimeConfig(row, {
       voice,
-      persona: dto.persona,
+      persona: persona.persona.trim(),
       offlineVideos,
       actionLibraryRules,
       referenceImageRules,

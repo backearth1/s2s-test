@@ -12,7 +12,6 @@ import { s2sApi } from '@client/src/api/s2s';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 
 import { extractSpokenAction } from './action-fallback';
-import { detectActionIntent } from './action-intent';
 import { ActionTagStream } from './action-stream';
 import { joinArtc, type ArtcSession } from './artc';
 import { PcmFeeder } from './audio-feeder';
@@ -84,13 +83,12 @@ export class S2SSessionEngine {
   private cameraOn = false;
 
   private actsFired = 0;
+  private actionEnabled = true;
   private actionMax = 2;
   private turnHasFunctionAction = false;
   private turnHasOfflineVideo = false;
   private turnHasLibraryAction = false;
   private turnHasReferenceImage = false;
-  private turnIntentFallbackSent = false;
-  private pendingIntentAction: string | null = null;
   private spokenTagActions: string[] = [];
   private lastReplyText = '';
   private fallbackChecked = false;
@@ -134,10 +132,6 @@ export class S2SSessionEngine {
       const response = await s2sApi.createSession({
         engine: input.engine,
         personaId: input.personaId,
-        avatarId: input.avatarId,
-        avatarLabel: input.avatarLabel,
-        voice: input.voice,
-        persona: input.persona,
         viduModel: input.viduModel,
       });
       this.sessionId = response.sessionId;
@@ -341,8 +335,6 @@ export class S2SSessionEngine {
     this.turnHasOfflineVideo = false;
     this.turnHasLibraryAction = false;
     this.turnHasReferenceImage = false;
-    this.turnIntentFallbackSent = false;
-    this.pendingIntentAction = detectActionIntent(value);
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -366,6 +358,7 @@ export class S2SSessionEngine {
     this.referenceImageRules = [];
     this.view.avatarLabel = input.avatarLabel;
     this.view.voice = input.voice;
+    this.actionEnabled = input.actionEnabled;
     this.actionMax = Math.max(0, input.actionMaxPerReply);
     this.sessionId = '';
     this.live = false;
@@ -378,8 +371,6 @@ export class S2SSessionEngine {
     this.turnHasOfflineVideo = false;
     this.turnHasLibraryAction = false;
     this.turnHasReferenceImage = false;
-    this.turnIntentFallbackSent = false;
-    this.pendingIntentAction = null;
     this.spokenTagActions = [];
     this.lastReplyText = '';
     this.fallbackChecked = false;
@@ -627,8 +618,6 @@ export class S2SSessionEngine {
       this.turnHasOfflineVideo = false;
       this.turnHasLibraryAction = false;
       this.turnHasReferenceImage = false;
-      this.turnIntentFallbackSent = false;
-      this.pendingIntentAction = null;
       this.spokenTagActions = [];
       this.lastReplyText = '';
       this.fallbackChecked = true;
@@ -660,11 +649,6 @@ export class S2SSessionEngine {
       const finalText =
         readString(event, 'transcript') || this.userDraft || readString(event, 'text');
       if (finalText.trim()) {
-        const intentAction = detectActionIntent(finalText);
-        if (intentAction) {
-          logger.info(`用户动作意图：${intentAction}`);
-        }
-        this.pendingIntentAction = intentAction;
         this.finalizeDraft('user', finalText);
       }
       this.userDraft = '';
@@ -678,7 +662,6 @@ export class S2SSessionEngine {
       this.turnHasOfflineVideo = false;
       this.turnHasLibraryAction = false;
       this.turnHasReferenceImage = false;
-      this.turnIntentFallbackSent = false;
       this.spokenTagActions = [];
       this.lastReplyText = '';
       this.fallbackChecked = false;
@@ -715,10 +698,7 @@ export class S2SSessionEngine {
         this.finalizeDraft('assistant', this.replyDraft);
         this.replyDraft = '';
       }
-      const intentFallback = this.maybeDispatchIntentAction();
-      if (!intentFallback) {
-        this.maybeWarnSpokenAction(output);
-      }
+      this.maybeWarnSpokenAction(output);
       if (this.pendingResponseCreate) {
         this.pendingResponseCreate = false;
         this.qwen?.sendJson({ type: 'response.create' });
@@ -799,7 +779,6 @@ export class S2SSessionEngine {
     let result = 'skipped';
     if (name === 'perform_action') {
       this.turnHasFunctionAction = true;
-      this.pendingIntentAction = null;
       if (this.turnHasOfflineVideo) {
         result = '本轮已下发离线视频，跳过动作';
       } else if (this.turnHasLibraryAction) {
@@ -826,7 +805,6 @@ export class S2SSessionEngine {
       }
     } else if (name === 'play_offline_video') {
       this.turnHasFunctionAction = true;
-      this.pendingIntentAction = null;
       const rawIndex = args.video_index;
       const parsedIndex =
         typeof rawIndex === 'number'
@@ -873,7 +851,6 @@ export class S2SSessionEngine {
       }
     } else if (name === 'trigger_action_library') {
       this.turnHasFunctionAction = true;
-      this.pendingIntentAction = null;
       const rawIndex = args.rule_index;
       const parsedIndex =
         typeof rawIndex === 'number'
@@ -924,7 +901,6 @@ export class S2SSessionEngine {
       }
     } else if (name === 'trigger_reference_image') {
       this.turnHasFunctionAction = true;
-      this.pendingIntentAction = null;
       const rawIndex = args.rule_index;
       const parsedIndex =
         typeof rawIndex === 'number'
@@ -1020,43 +996,12 @@ export class S2SSessionEngine {
     }
   }
 
-  private maybeDispatchIntentAction(): boolean {
-    if (
-      this.turnHasFunctionAction ||
-      this.turnIntentFallbackSent ||
-      this.actionMax <= 0 ||
-      this.actsFired >= this.actionMax
-    ) {
-      return false;
-    }
-    const action = this.pendingIntentAction;
-    this.pendingIntentAction = null;
-    if (!action) {
-      return false;
-    }
-    if (
-      /(抱歉|不行|不可以|不能|没法|不方便|做不到|拒绝)/u.test(
-        this.lastReplyText,
-      )
-    ) {
-      logger.info(`模型拒绝了动作请求，不做意图兜底：${action}`);
-      return false;
-    }
-    this.turnIntentFallbackSent = true;
-    this.actsFired += 1;
-    this.actions += 1;
-    logger.warn(`模型未调用 perform_action，按用户动作意图兜底：${action}`);
-    this.pushAction(`意图兜底 · ${action}`);
-    this.queueAction(action);
-    return true;
-  }
-
   private maybeWarnSpokenAction(output: unknown[] = []): void {
-    if (this.fallbackChecked || this.turnIntentFallbackSent) {
+    if (this.fallbackChecked) {
       return;
     }
     this.fallbackChecked = true;
-    if (this.turnHasFunctionAction || this.actionMax <= 0) {
+    if (!this.actionEnabled || this.turnHasFunctionAction || this.actionMax <= 0) {
       return;
     }
     const tagAction = this.spokenTagActions.find(

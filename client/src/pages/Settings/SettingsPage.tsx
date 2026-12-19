@@ -39,7 +39,7 @@ const SettingsPage = () => {
     defaultValues: {
       viduApiKey: '',
       viduHost: 'api.vidu.cn',
-      viduModel: 'vidu-s3',
+      viduModel: 'vidu-s2',
       qwenApiKey: '',
       qwenSite: 'qwencloud',
       qwenWorkspace: '',

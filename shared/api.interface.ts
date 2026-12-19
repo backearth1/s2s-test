@@ -7,13 +7,14 @@ export const S2S_VIDU_MODELS = ['vidu-s2', 'vidu-s3'] as const;
 export type S2SViduModel = (typeof S2S_VIDU_MODELS)[number];
 export const isS2SViduModel = (value: string): value is S2SViduModel =>
   (S2S_VIDU_MODELS as readonly string[]).includes(value);
+export const DEFAULT_S2S_VIDU_MODEL: S2SViduModel = 'vidu-s2';
 export const S2S_VIDU_MODEL_LABELS: Record<S2SViduModel, string> = {
   'vidu-s2': 'S2',
   'vidu-s3': 'S3',
 };
-export function resolveS2SViduModel(value?: string): S2SViduModel {
+export function parseS2SViduModel(value?: string): S2SViduModel | null {
   const trimmed = (value ?? '').trim();
-  return isS2SViduModel(trimmed) ? trimmed : 'vidu-s3';
+  return isS2SViduModel(trimmed) ? trimmed : null;
 }
 
 export const S2S_REFERENCE_KINDS = [
@@ -254,7 +255,7 @@ export interface UpdateS2SConfigRequest {
   viduApiKey?: string;
   clearViduApiKey?: boolean;
   viduHost?: string;
-  viduModel?: string;
+  viduModel?: S2SViduModel;
   avatarId?: string;
   avatarLabel?: string;
   qwenApiKey?: string;
@@ -552,11 +553,7 @@ export interface S2SReferenceImageRuleConfig {
 
 export interface CreateS2SSessionRequest {
   engine: 'qwen';
-  personaId?: string;
-  avatarId?: string;
-  avatarLabel?: string;
-  voice?: string;
-  persona?: string;
+  personaId: string;
   viduModel?: S2SViduModel;
 }
 

@@ -23,6 +23,7 @@ import {
   S2S_REFERENCE_DEFAULT_USER_TEXT,
   isS2SReferenceKind,
   qwenRealtimeVoiceRejection,
+  type S2SReferenceKind,
 } from '@shared/api.interface';
 import type {
   CreateS2SPersonaRequest,
@@ -177,13 +178,19 @@ function normalizeReferenceImageRules(
   return result;
 }
 
+interface StoredReferenceImageRule {
+  triggerCondition: string;
+  kind: S2SReferenceKind | null;
+  referenceImageIds: string[];
+}
+
 function parseStoredReferenceImageRules(
   value: unknown,
-): S2SPersonaReferenceRule[] {
+): StoredReferenceImageRule[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  const result: S2SPersonaReferenceRule[] = [];
+  const result: StoredReferenceImageRule[] = [];
   for (const entry of value) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       continue;
@@ -212,7 +219,7 @@ function parseStoredReferenceImageRules(
     const kind =
       typeof record.kind === 'string' && isS2SReferenceKind(record.kind)
         ? record.kind
-        : 'object';
+        : null;
     result.push({
       triggerCondition,
       kind,
@@ -244,7 +251,11 @@ export class S2sPersonaService {
       actionLibraryRules: parseStoredActionLibraryRules(row.actionLibraryRules),
       referenceImageRules: parseStoredReferenceImageRules(
         row.referenceImageRules,
-      ),
+      ).map((rule) => ({
+        triggerCondition: rule.triggerCondition,
+        kind: rule.kind ?? 'object',
+        referenceImageIds: rule.referenceImageIds,
+      })),
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : '',
     };
@@ -364,43 +375,67 @@ export class S2sPersonaService {
     const imageMap = new Map(images.map((image) => [image.id, image]));
     const result: S2SReferenceImageRuleConfig[] = [];
     for (const rule of rules) {
-      const imagesForRule: S2SReferenceImageRuleConfig['images'] = [];
+      const candidates: Array<{
+        imageId: string;
+        fileName: string;
+        sizeBytes: number;
+        kind: S2SReferenceKind;
+        userText: string;
+      }> = [];
       for (const imageId of rule.referenceImageIds) {
         const image = imageMap.get(imageId);
         if (!image) {
           this.logger.warn(`参考图规则引用的参考图不存在：${imageId}`);
           continue;
         }
-        const imageKind = isS2SReferenceKind(image.kind)
-          ? image.kind
-          : rule.kind;
-        if (imageKind !== rule.kind) {
+        if (!isS2SReferenceKind(image.kind)) {
+          this.logger.warn(`参考图分类无效，已跳过：${imageId}`);
+          continue;
+        }
+        if (rule.kind && image.kind !== rule.kind) {
           this.logger.warn(
             `参考图规则分类与图片分类不一致，已跳过：${imageId}`,
           );
           continue;
         }
-        imagesForRule.push({
+        candidates.push({
           imageId: image.id,
           fileName: image.fileName,
           sizeBytes: image.sizeBytes,
-          userText:
-            image.userText.trim() ||
-            S2S_REFERENCE_DEFAULT_USER_TEXT[rule.kind],
+          kind: image.kind,
+          userText: image.userText,
         });
-        if (rule.kind === 'object') {
-          break;
-        }
       }
-      if (imagesForRule.length === 0) {
+      if (candidates.length === 0) {
         this.logger.warn(
           `参考图规则没有可用参考图：${rule.triggerCondition}`,
         );
         continue;
       }
+      const effectiveKind = rule.kind ?? candidates[0].kind;
+      const matching = candidates.filter(
+        (item) => item.kind === effectiveKind,
+      );
+      for (const item of candidates) {
+        if (item.kind !== effectiveKind) {
+          this.logger.warn(
+            `参考图规则混合了不同分类的图片，已跳过：${item.imageId}`,
+          );
+        }
+      }
+      const imagesForRule = (
+        effectiveKind === 'object' ? matching.slice(0, 1) : matching
+      ).map((item) => ({
+        imageId: item.imageId,
+        fileName: item.fileName,
+        sizeBytes: item.sizeBytes,
+        userText:
+          item.userText.trim() ||
+          S2S_REFERENCE_DEFAULT_USER_TEXT[effectiveKind],
+      }));
       result.push({
         triggerCondition: rule.triggerCondition,
-        kind: rule.kind,
+        kind: effectiveKind,
         images: imagesForRule,
       });
     }

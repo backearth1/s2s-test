@@ -1,10 +1,16 @@
-import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 
-import type {
-  S2SAvatar,
-  S2SAvatarListResponse,
-  S2STestResult,
-  ViduSessionCredentials,
+import {
+  isS2SViduModel,
+  type S2SAvatar,
+  type S2SAvatarListResponse,
+  type S2STestResult,
+  type ViduSessionCredentials,
 } from '@shared/api.interface';
 
 import { normalizeHost, type S2SConfigRow } from './s2s-config.service';
@@ -81,8 +87,12 @@ export class ViduService {
     avatarId: string,
     modelOverride?: string,
   ): Promise<ViduSessionCredentials> {
-    const model =
-      modelOverride?.trim() || row.viduModel?.trim() || 'vidu-s3';
+    const model = (modelOverride?.trim() || row.viduModel?.trim() || '').trim();
+    if (!isS2SViduModel(model)) {
+      throw new BadRequestException(
+        '数字人模型无效，请在全局配置重新选择 S2 或 S3',
+      );
+    }
     const body: Record<string, unknown> = {
       model,
       avatar_id: avatarId,

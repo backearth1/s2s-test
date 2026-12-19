@@ -76,13 +76,14 @@ export interface S2SSessionView {
 
 export interface S2SStartInput {
   engine: 'qwen';
-  personaId?: string;
+  personaId: string;
   avatarId: string;
   avatarLabel: string;
   voice: string;
   persona?: string;
   viduModel: S2SViduModel;
   jitterMs: number;
+  actionEnabled: boolean;
   actionMaxPerReply: number;
 }
 
