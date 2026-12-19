@@ -10,6 +10,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 
 import { s2sApi } from '@client/src/api/s2s';
+import { ActionLibraryRuleList } from '@client/src/components/s2s/action-library-rule-list';
 import { AvatarPicker } from '@client/src/components/s2s/avatar-picker';
 import { OfflineVideoRuleList } from '@client/src/components/s2s/offline-video-rule-list';
 import { Button } from '@client/src/components/ui/button';
@@ -48,8 +49,10 @@ import {
 } from '@client/src/features/s2s/persona-schema';
 import type {
   CreateS2SPersonaRequest,
+  S2SActionLibrary,
   S2SAvatar,
   S2SPersona,
+  S2SPersonaActionLibraryRule,
   S2SPersonaOfflineVideo,
   S2SVoice,
 } from '@shared/api.interface';
@@ -82,10 +85,13 @@ interface PersonaFormDialogProps {
   persona: S2SPersona | null;
   avatars: S2SAvatar[];
   voices: S2SVoice[];
+  actionLibraries: S2SActionLibrary[];
   avatarsLoading: boolean;
   avatarsError: boolean;
   voicesLoading: boolean;
   voicesError: boolean;
+  actionLibrariesLoading: boolean;
+  actionLibrariesError: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -94,10 +100,13 @@ export function PersonaFormDialog({
   persona,
   avatars,
   voices,
+  actionLibraries,
   avatarsLoading,
   avatarsError,
   voicesLoading,
   voicesError,
+  actionLibrariesLoading,
+  actionLibrariesError,
   onOpenChange,
 }: PersonaFormDialogProps) {
   const queryClient = useQueryClient();
@@ -252,6 +261,12 @@ export function PersonaFormDialog({
         });
       }
 
+      const actionLibraryRules: S2SPersonaActionLibraryRule[] =
+        values.actionLibraryRules.map((item) => ({
+          triggerCondition: item.triggerCondition,
+          actionLibraryId: item.actionLibraryId,
+        }));
+
       const payload: CreateS2SPersonaRequest = {
         name: values.name,
         avatarId: values.avatarId,
@@ -259,6 +274,7 @@ export function PersonaFormDialog({
         voice: values.voice,
         persona: values.persona,
         offlineVideos,
+        actionLibraryRules,
       };
       if (persona) {
         return s2sApi.updatePersona(persona.id, payload);
@@ -291,7 +307,7 @@ export function PersonaFormDialog({
         <DialogHeader>
           <DialogTitle>{persona ? '编辑人设' : '新建人设'}</DialogTitle>
           <DialogDescription>
-            形象、人设文本、音色与离线视频规则跟随这条人设；模型、动作、温度等其余参数继续使用全局配置。
+            形象、人设文本、音色、离线视频与动作库触发规则跟随这条人设；模型、动作、温度等其余参数继续使用全局配置。
           </DialogDescription>
         </DialogHeader>
 
@@ -457,6 +473,14 @@ export function PersonaFormDialog({
               onSelectFile={handleSelectFile}
               onRemoveVideo={handleRemoveVideo}
               onRemoveRow={handleRemoveRow}
+            />
+
+            <ActionLibraryRuleList
+              form={form}
+              libraries={actionLibraries}
+              librariesLoading={actionLibrariesLoading}
+              librariesError={actionLibrariesError}
+              disabled={saveMutation.isPending}
             />
 
             <DialogFooter>

@@ -4,6 +4,7 @@ import {
   BookUser,
   FileVideo,
   ImageOff,
+  Layers,
   Pencil,
   Plus,
   RefreshCw,
@@ -31,9 +32,12 @@ import { Skeleton } from '@client/src/components/ui/skeleton';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import {
   QWEN_SYSTEM_VOICES,
+  type S2SActionLibrary,
   type S2SAvatar,
   type S2SPersona,
 } from '@shared/api.interface';
+
+const EMPTY_ACTION_LIBRARIES: S2SActionLibrary[] = [];
 
 function PersonaAvatar({
   avatar,
@@ -72,15 +76,19 @@ function PersonaCard({
   persona,
   avatar,
   voiceLabel,
+  actionLibraryMap,
   onEdit,
   onDelete,
 }: {
   persona: S2SPersona;
   avatar: S2SAvatar | undefined;
   voiceLabel: string;
+  actionLibraryMap: Map<string, S2SActionLibrary>;
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const actionLibraryRules = persona.actionLibraryRules ?? [];
+
   return (
     <article className="panel flex min-h-[220px] flex-col rounded-lg p-4">
       <div className="flex items-start gap-3">
@@ -120,6 +128,32 @@ function PersonaCard({
           {persona.offlineVideos.length > 2 ? (
             <p className="text-[10px] text-muted-foreground">
               另有 {persona.offlineVideos.length - 2} 条触发规则
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {actionLibraryRules.length > 0 ? (
+        <div className="mt-2 space-y-1.5">
+          {actionLibraryRules.slice(0, 2).map((rule, index) => {
+            const library = actionLibraryMap.get(rule.actionLibraryId);
+            return (
+              <div key={`${rule.actionLibraryId}-${index}`} className="space-y-0.5">
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    动作库 {index + 1} · {library?.name ?? '已删除的动作库'}
+                  </span>
+                </div>
+                <p className="line-clamp-2 text-[11px] text-muted-foreground">
+                  触发条件：{rule.triggerCondition}
+                </p>
+              </div>
+            );
+          })}
+          {actionLibraryRules.length > 2 ? (
+            <p className="text-[10px] text-muted-foreground">
+              另有 {actionLibraryRules.length - 2} 条动作库规则
             </p>
           ) : null}
         </div>
@@ -166,10 +200,17 @@ const PersonasPage = () => {
     retry: false,
     staleTime: 15000,
   });
+  const actionLibrariesQuery = useQuery({
+    queryKey: ['s2s', 'action-libraries'],
+    queryFn: s2sApi.listActionLibraries,
+    retry: false,
+  });
 
   const personas = personasQuery.data?.items ?? [];
   const avatars = avatarsQuery.data?.items ?? [];
   const voices = voicesQuery.data?.items ?? [];
+  const actionLibraries =
+    actionLibrariesQuery.data?.items ?? EMPTY_ACTION_LIBRARIES;
 
   const avatarMap = useMemo(
     () => new Map(avatars.map((avatar) => [avatar.id, avatar])),
@@ -181,6 +222,10 @@ const PersonasPage = () => {
     voices.forEach((voice) => map.set(voice.id, voice.label));
     return map;
   }, [voices]);
+  const actionLibraryMap = useMemo(
+    () => new Map(actionLibraries.map((library) => [library.id, library])),
+    [actionLibraries],
+  );
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => s2sApi.deletePersona(id),
@@ -223,7 +268,7 @@ const PersonasPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[720px] text-[13px] text-muted-foreground">
-            每条人设保存形象、人设文本、音色，以及可选的多个离线视频触发条件与对应视频。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
+            每条人设保存形象、人设文本、音色，以及可选的离线视频触发条件与动作库触发条件。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -304,6 +349,7 @@ const PersonasPage = () => {
               persona={persona}
               avatar={avatarMap.get(persona.avatarId)}
               voiceLabel={voiceMap.get(persona.voice) ?? persona.voice}
+              actionLibraryMap={actionLibraryMap}
               onEdit={() => openEdit(persona)}
               onDelete={() => setDeleting(persona)}
             />
@@ -320,6 +366,9 @@ const PersonasPage = () => {
         avatarsError={avatarsQuery.isError}
         voicesLoading={voicesQuery.isFetching}
         voicesError={voicesQuery.isError}
+        actionLibraries={actionLibraries}
+        actionLibrariesLoading={actionLibrariesQuery.isFetching}
+        actionLibrariesError={actionLibrariesQuery.isError}
         onOpenChange={handleEditorOpenChange}
       />
 

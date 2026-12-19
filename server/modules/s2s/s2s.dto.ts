@@ -9,6 +9,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -31,6 +32,7 @@ import type {
   CreateS2SPersonaRequest,
   CreateS2SSessionRequest,
   QwenSdpRequest,
+  S2SPersonaActionLibraryRule,
   S2SPersonaOfflineVideo,
   S2STestRequest,
   S2STranscriptItem,
@@ -182,6 +184,20 @@ export class S2SPersonaOfflineVideoDto implements S2SPersonaOfflineVideo {
   fileName!: string;
 }
 
+export class S2SPersonaActionLibraryRuleDto
+  implements S2SPersonaActionLibraryRule
+{
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  triggerCondition!: string;
+
+  @Transform(trimOptionalString)
+  @IsUUID()
+  actionLibraryId!: string;
+}
+
 export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @Transform(trimOptionalString)
   @IsString()
@@ -218,6 +234,13 @@ export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @ValidateNested({ each: true })
   @Type(() => S2SPersonaOfflineVideoDto)
   offlineVideos?: S2SPersonaOfflineVideoDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => S2SPersonaActionLibraryRuleDto)
+  actionLibraryRules?: S2SPersonaActionLibraryRuleDto[];
 }
 
 export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
@@ -261,6 +284,13 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
   @ValidateNested({ each: true })
   @Type(() => S2SPersonaOfflineVideoDto)
   offlineVideos?: S2SPersonaOfflineVideoDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => S2SPersonaActionLibraryRuleDto)
+  actionLibraryRules?: S2SPersonaActionLibraryRuleDto[];
 }
 
 export class S2STestDto implements S2STestRequest {

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import type { S2SPersona, S2SPersonaOfflineVideo } from '@shared/api.interface';
+import type {
+  S2SPersona,
+  S2SPersonaActionLibraryRule,
+  S2SPersonaOfflineVideo,
+} from '@shared/api.interface';
 
 export const personaOfflineVideoSchema = z.object({
   localId: z.string(),
@@ -17,6 +21,16 @@ export const personaOfflineVideoSchema = z.object({
     .max(255, '文件名最多 255 个字符'),
 });
 
+export const personaActionLibraryRuleSchema = z.object({
+  localId: z.string(),
+  triggerCondition: z
+    .string()
+    .trim()
+    .min(1, '请输入触发条件')
+    .max(1000, '最多 1000 个字符'),
+  actionLibraryId: z.string().min(1, '请选择动作库'),
+});
+
 export const personaSchema = z.object({
   name: z.string().trim().min(1, '请输入人设名称').max(80, '最多 80 个字符'),
   avatarId: z.string().min(1, '请选择形象'),
@@ -28,15 +42,25 @@ export const personaSchema = z.object({
     .min(1, '请输入人设文本')
     .max(12000, '最多 12000 个字符'),
   offlineVideos: z.array(personaOfflineVideoSchema),
+  actionLibraryRules: z.array(personaActionLibraryRuleSchema),
 });
 
 export type PersonaOfflineVideoFormValues = z.infer<
   typeof personaOfflineVideoSchema
 >;
+export type PersonaActionLibraryRuleFormValues = z.infer<
+  typeof personaActionLibraryRuleSchema
+>;
 export type PersonaFormValues = z.infer<typeof personaSchema>;
 
 export function createVideoLocalId(): string {
   return `video-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+export function createActionLibraryRuleLocalId(): string {
+  return `action-rule-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 8)}`;
 }
@@ -53,6 +77,16 @@ function toOfflineVideoFormValue(
   };
 }
 
+function toActionLibraryRuleFormValue(
+  rule: S2SPersonaActionLibraryRule,
+): PersonaActionLibraryRuleFormValues {
+  return {
+    localId: createActionLibraryRuleLocalId(),
+    triggerCondition: rule.triggerCondition,
+    actionLibraryId: rule.actionLibraryId,
+  };
+}
+
 export const emptyPersonaForm: PersonaFormValues = {
   name: '',
   avatarId: '',
@@ -60,13 +94,18 @@ export const emptyPersonaForm: PersonaFormValues = {
   voice: 'Tina',
   persona: '',
   offlineVideos: [],
+  actionLibraryRules: [],
 };
 
 export function toPersonaFormValues(
   persona: S2SPersona | null,
 ): PersonaFormValues {
   if (!persona) {
-    return { ...emptyPersonaForm, offlineVideos: [] };
+    return {
+      ...emptyPersonaForm,
+      offlineVideos: [],
+      actionLibraryRules: [],
+    };
   }
   return {
     name: persona.name,
@@ -75,5 +114,8 @@ export function toPersonaFormValues(
     voice: persona.voice,
     persona: persona.persona,
     offlineVideos: persona.offlineVideos.map(toOfflineVideoFormValue),
+    actionLibraryRules: (persona.actionLibraryRules ?? []).map(
+      toActionLibraryRuleFormValue,
+    ),
   };
 }

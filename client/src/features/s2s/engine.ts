@@ -3,6 +3,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import type {
   CreateS2SSessionResponse,
   QwenRealtimeConfig,
+  S2SActionLibraryRuleConfig,
   S2SOfflineVideoConfig,
 } from '@shared/api.interface';
 
@@ -48,6 +49,7 @@ export class S2SSessionEngine {
   private sessionId = '';
   private avatarId = '';
   private offlineVideos: S2SOfflineVideoConfig[] = [];
+  private actionLibraryRules: S2SActionLibraryRuleConfig[] = [];
   private live = false;
   private starting = false;
   private failing = false;
@@ -82,6 +84,7 @@ export class S2SSessionEngine {
   private actionMax = 2;
   private turnHasFunctionAction = false;
   private turnHasOfflineVideo = false;
+  private turnHasLibraryAction = false;
   private turnIntentFallbackSent = false;
   private pendingIntentAction: string | null = null;
   private spokenTagActions: string[] = [];
@@ -135,6 +138,7 @@ export class S2SSessionEngine {
       });
       this.sessionId = response.sessionId;
       this.offlineVideos = response.offlineVideos ?? [];
+      this.actionLibraryRules = response.actionLibraryRules ?? [];
       this.patch({ sessionId: response.sessionId, liveId: response.liveId });
       this.setLink('vidu', 'ok', `live ${response.liveId.slice(0, 10)}…`);
 
@@ -152,6 +156,11 @@ export class S2SSessionEngine {
       if (this.offlineVideos.length > 0) {
         this.pushSystem(
           `离线视频已启用 · ${this.offlineVideos.length} 条触发规则`,
+        );
+      }
+      if (this.actionLibraryRules.length > 0) {
+        this.pushSystem(
+          `动作库触发已启用 · ${this.actionLibraryRules.length} 条触发规则`,
         );
       }
       if (this.initialReferences.length > 0) {
@@ -325,6 +334,7 @@ export class S2SSessionEngine {
     }
     this.turnHasFunctionAction = false;
     this.turnHasOfflineVideo = false;
+    this.turnHasLibraryAction = false;
     this.turnIntentFallbackSent = false;
     this.pendingIntentAction = detectActionIntent(value);
     this.spokenTagActions = [];
@@ -346,6 +356,7 @@ export class S2SSessionEngine {
     this.view = createInitialView();
     this.avatarId = input.avatarId;
     this.offlineVideos = [];
+    this.actionLibraryRules = [];
     this.view.avatarLabel = input.avatarLabel;
     this.view.voice = input.voice;
     this.actionMax = Math.max(0, input.actionMaxPerReply);
@@ -358,6 +369,7 @@ export class S2SSessionEngine {
     this.actsFired = 0;
     this.turnHasFunctionAction = false;
     this.turnHasOfflineVideo = false;
+    this.turnHasLibraryAction = false;
     this.turnIntentFallbackSent = false;
     this.pendingIntentAction = null;
     this.spokenTagActions = [];
@@ -606,6 +618,7 @@ export class S2SSessionEngine {
       this.clearActionTimer();
       this.turnHasFunctionAction = false;
       this.turnHasOfflineVideo = false;
+      this.turnHasLibraryAction = false;
       this.turnIntentFallbackSent = false;
       this.pendingIntentAction = null;
       this.spokenTagActions = [];
@@ -655,6 +668,7 @@ export class S2SSessionEngine {
       this.actsFired = 0;
       this.audioSeen = false;
       this.turnHasOfflineVideo = false;
+      this.turnHasLibraryAction = false;
       this.turnIntentFallbackSent = false;
       this.spokenTagActions = [];
       this.lastReplyText = '';
@@ -779,6 +793,8 @@ export class S2SSessionEngine {
       this.pendingIntentAction = null;
       if (this.turnHasOfflineVideo) {
         result = '本轮已下发离线视频，跳过动作';
+      } else if (this.turnHasLibraryAction) {
+        result = '本轮已触发动作库，跳过动作';
       } else {
         const raw = rawArgs;
         const description = readString(args, 'description').trim();
@@ -841,6 +857,55 @@ export class S2SSessionEngine {
           this.pushSystem('离线视频下发失败 · Vidu 信令异常');
           result = '离线视频下发失败';
         }
+      }
+    } else if (name === 'trigger_action_library') {
+      this.turnHasFunctionAction = true;
+      this.pendingIntentAction = null;
+      const rawIndex = args.rule_index;
+      const parsedIndex =
+        typeof rawIndex === 'number'
+          ? Math.trunc(rawIndex)
+          : typeof rawIndex === 'string' && rawIndex.trim() !== ''
+            ? Number(rawIndex)
+            : NaN;
+      const ruleIndex =
+        !Number.isFinite(parsedIndex) && this.actionLibraryRules.length === 1
+          ? 1
+          : parsedIndex;
+      const selected =
+        Number.isInteger(ruleIndex) &&
+        ruleIndex >= 1 &&
+        ruleIndex <= this.actionLibraryRules.length
+          ? this.actionLibraryRules[ruleIndex - 1]
+          : null;
+      if (this.turnHasLibraryAction) {
+        result = '本轮已触发动作库，跳过重复触发';
+      } else if (this.turnHasOfflineVideo) {
+        result = '本轮已下发离线视频，跳过动作库动作';
+      } else if (this.actionLibraryRules.length === 0) {
+        result = '当前人设未配置动作库触发规则';
+      } else if (!selected) {
+        result = `动作库触发规则编号无效，应为 1 到 ${this.actionLibraryRules.length}`;
+      } else if (selected.actions.length === 0) {
+        result = '对应动作库暂无可用动作';
+      } else if (!this.vidu) {
+        result = 'Vidu 信令未连接，无法下发动作库动作';
+      } else {
+        const action =
+          selected.actions[Math.floor(Math.random() * selected.actions.length)];
+        this.turnHasLibraryAction = true;
+        this.pendingActions = [];
+        this.clearActionTimer();
+        this.markActivity();
+        this.actions += 1;
+        logger.info(
+          `动作库触发 → 规则 ${ruleIndex} · ${selected.libraryName} → ${action}`,
+        );
+        this.pushAction(
+          `动作库已触发 · ${selected.libraryName} → ${action}`,
+        );
+        this.queueAction(action);
+        result = 'done';
       }
     } else if (name) {
       this.pushSystem(`未知工具调用 · ${name}`);

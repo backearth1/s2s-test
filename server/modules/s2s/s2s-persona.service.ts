@@ -10,14 +10,20 @@ import {
   PG_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
 
-import { s2sPersona } from '@server/database/schema';
+import {
+  s2sAction,
+  s2sActionLibrary,
+  s2sPersona,
+} from '@server/database/schema';
 import type {
   CreateS2SPersonaRequest,
   DeleteS2SPersonaResponse,
+  S2SActionLibraryRuleConfig,
   S2SOfflineVideoConfig,
   S2SPersona,
+  S2SPersonaActionLibraryRule,
   S2SPersonaListResponse,
   S2SPersonaOfflineVideo,
   UpdateS2SPersonaRequest,
@@ -73,6 +79,52 @@ function parseStoredOfflineVideos(value: unknown): S2SPersonaOfflineVideo[] {
   return result;
 }
 
+function normalizeActionLibraryRules(
+  items: S2SPersonaActionLibraryRule[] | undefined,
+): S2SPersonaActionLibraryRule[] {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+  const result: S2SPersonaActionLibraryRule[] = [];
+  for (const item of items) {
+    const triggerCondition = item.triggerCondition.trim();
+    const actionLibraryId = item.actionLibraryId.trim();
+    if (!triggerCondition || !actionLibraryId) {
+      continue;
+    }
+    result.push({ triggerCondition, actionLibraryId });
+  }
+  return result;
+}
+
+function parseStoredActionLibraryRules(
+  value: unknown,
+): S2SPersonaActionLibraryRule[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const result: S2SPersonaActionLibraryRule[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      continue;
+    }
+    const record = entry as Record<string, unknown>;
+    const triggerCondition =
+      typeof record.triggerCondition === 'string'
+        ? record.triggerCondition.trim()
+        : '';
+    const actionLibraryId =
+      typeof record.actionLibraryId === 'string'
+        ? record.actionLibraryId.trim()
+        : '';
+    if (!triggerCondition || !actionLibraryId) {
+      continue;
+    }
+    result.push({ triggerCondition, actionLibraryId });
+  }
+  return result;
+}
+
 @Injectable()
 export class S2sPersonaService {
   private readonly logger = new Logger(S2sPersonaService.name);
@@ -91,6 +143,7 @@ export class S2sPersonaService {
       voice: row.voice,
       persona: row.persona,
       offlineVideos: parseStoredOfflineVideos(row.offlineVideos),
+      actionLibraryRules: parseStoredActionLibraryRules(row.actionLibraryRules),
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : '',
     };
@@ -131,6 +184,62 @@ export class S2sPersonaService {
     }
   }
 
+  async resolveActionLibraryRules(
+    row: S2SPersonaRow,
+  ): Promise<S2SActionLibraryRuleConfig[]> {
+    const rules = parseStoredActionLibraryRules(row.actionLibraryRules);
+    if (rules.length === 0) {
+      return [];
+    }
+    const libraryIds = Array.from(
+      new Set(rules.map((rule) => rule.actionLibraryId)),
+    );
+    const [libraries, actions] = await Promise.all([
+      this.db
+        .select({ id: s2sActionLibrary.id, name: s2sActionLibrary.name })
+        .from(s2sActionLibrary)
+        .where(inArray(s2sActionLibrary.id, libraryIds)),
+      this.db
+        .select({ libraryId: s2sAction.libraryId, content: s2sAction.content })
+        .from(s2sAction)
+        .where(inArray(s2sAction.libraryId, libraryIds))
+        .orderBy(asc(s2sAction.createdAt), asc(s2sAction.id)),
+    ]);
+    const libraryMap = new Map(
+      libraries.map((library) => [library.id, library.name]),
+    );
+    const actionMap = new Map<string, string[]>();
+    for (const action of actions) {
+      const content = action.content.trim();
+      if (!content) {
+        continue;
+      }
+      const list = actionMap.get(action.libraryId) ?? [];
+      list.push(content);
+      actionMap.set(action.libraryId, list);
+    }
+    const result: S2SActionLibraryRuleConfig[] = [];
+    for (const rule of rules) {
+      const libraryName = libraryMap.get(rule.actionLibraryId);
+      if (!libraryName) {
+        this.logger.warn(`动作库规则引用的动作库不存在：${rule.actionLibraryId}`);
+        continue;
+      }
+      const contents = actionMap.get(rule.actionLibraryId) ?? [];
+      if (contents.length === 0) {
+        this.logger.warn(`动作库暂无可执行动作：${libraryName}`);
+        continue;
+      }
+      result.push({
+        triggerCondition: rule.triggerCondition,
+        libraryId: rule.actionLibraryId,
+        libraryName,
+        actions: contents,
+      });
+    }
+    return result;
+  }
+
   async list(): Promise<S2SPersonaListResponse> {
     const rows = await this.db
       .select()
@@ -153,6 +262,7 @@ export class S2sPersonaService {
         persona: dto.persona.trim(),
         triggerCondition: '',
         offlineVideos: normalizeOfflineVideos(dto.offlineVideos),
+        actionLibraryRules: normalizeActionLibraryRules(dto.actionLibraryRules),
         ...(userId ? { createdBy: userId, updatedBy: userId } : {}),
       })
       .returning();
@@ -184,6 +294,11 @@ export class S2sPersonaService {
     }
     if (dto.offlineVideos !== undefined) {
       patch.offlineVideos = normalizeOfflineVideos(dto.offlineVideos);
+    }
+    if (dto.actionLibraryRules !== undefined) {
+      patch.actionLibraryRules = normalizeActionLibraryRules(
+        dto.actionLibraryRules,
+      );
     }
     if (userId) {
       patch.updatedBy = userId;
