@@ -66,6 +66,7 @@ export function AvatarPicker({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Button
+            type="button"
             variant="outline"
             size="sm"
             aria-expanded={expanded}
@@ -81,6 +82,7 @@ export function AvatarPicker({
             {expanded ? '收起形象库' : '展开形象库'}
           </Button>
           <Button
+            type="button"
             variant="ghost"
             size="icon"
             aria-label="刷新形象库"

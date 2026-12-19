@@ -41,6 +41,7 @@
 - 体验台左侧为贴顶贴底全高竖屏舞台；右侧自上而下为人设/模型/开始挂断栏、字幕链路面板、底部控制区（文字提问 +「动作测试」，动作测试直接走 `sendActionTest` 发 type9）；全局配置/人设库/会话记录走左侧栏。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
 - 舞台上不要放 `.stage-frame::after` 这类内描边叠框，视频画面只保留外层容器边框。
+- 人设编辑弹窗的表单内非提交按钮（如 AvatarPicker 的展开形象库/刷新）必须显式 `type="button"`；缺省会默认 submit 触发表单提交并关闭弹窗。
 - 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、`intentActionEnabled`/`intentActionDescription`、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）、`actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）及 `referenceImageRules`（JSONB：triggerCondition+kind+referenceImageIds，字段 `reference_image_rules`，kind=garment/object/background 对应衣服/手持物品/背景；表单按三类分组，衣服/背景可多选、手持物品仅单选；会话快照按规则返回 `images[]` 候选，触发时浏览器随机选一张下发）；Qwen 注册 `play_offline_video(video_index)` FC、`trigger_action_library(rule_index)` FC 与 `trigger_reference_image(rule_index)` FC。两类触发命中后均清空本轮待发 perform_action 队列，同轮抑制 perform_action、其它触发，重复触发只执行一次；动作库触发独立于意图动作开关与全局 actionMaxPerReply。体验台默认选中人设列表第一项，选择人设后形象（缺名称用形象ID）/音色/人设文本/规则只取该人设，不回退全局配置；人设不存在报错。全局设置不再有全局默认人设选项，内置「小夏」已删除；温度、动作、喂流继续读 `s2s_config`（数字人模型除外）。
 
 ## Qwen 只把动作说进语音、不调用 perform_action
