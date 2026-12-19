@@ -277,6 +277,16 @@ export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @ValidateNested({ each: true })
   @Type(() => S2SPersonaReferenceRuleDto)
   referenceImageRules?: S2SPersonaReferenceRuleDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  intentActionEnabled?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(2000)
+  intentActionDescription?: string;
 }
 
 export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
@@ -334,6 +344,16 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
   @ValidateNested({ each: true })
   @Type(() => S2SPersonaReferenceRuleDto)
   referenceImageRules?: S2SPersonaReferenceRuleDto[];
+
+  @IsOptional()
+  @IsBoolean()
+  intentActionEnabled?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(2000)
+  intentActionDescription?: string;
 }
 
 export class S2STestDto implements S2STestRequest {

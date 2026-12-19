@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
-import { Switch } from '@client/src/components/ui/switch';
 import {
   QWEN_MODELS,
   S2S_VIDU_MODELS,
@@ -311,27 +310,10 @@ export function ActionSettingsSection({ control }: SectionProps) {
       <SectionHeader
         icon={SlidersHorizontal}
         title="动作与缓冲"
-        description="动作通过 perform_action 下发到数字人；人设和形象改由「人设库」维护。"
+        description="意图动作是否注册 perform_action 由人设里的开关和描述控制；这里只配置每轮上限与缓冲。"
       />
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField
-            control={control}
-            name="actionEnabled"
-            render={({ field }) => (
-              <FormItem className="flex items-center justify-between gap-4 rounded-md border border-border/70 px-3 py-2.5">
-                <div>
-                  <FormLabel>允许模型触发动作</FormLabel>
-                  <FormDescription className="mt-1">
-                    开启后注入 perform_action 工具。
-                  </FormDescription>
-                </div>
-                <FormControl>
-                  <Switch checked={field.value} onCheckedChange={field.onChange} />
-                </FormControl>
-              </FormItem>
-            )}
-          />
           <FormField
             control={control}
             name="actionMaxPerReply"

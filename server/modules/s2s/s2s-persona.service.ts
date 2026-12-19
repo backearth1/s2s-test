@@ -247,6 +247,8 @@ export class S2sPersonaService {
       avatarLabel: row.avatarLabel,
       voice: row.voice,
       persona: row.persona,
+      intentActionEnabled: Boolean(row.intentActionEnabled),
+      intentActionDescription: row.intentActionDescription ?? '',
       offlineVideos: parseStoredOfflineVideos(row.offlineVideos),
       actionLibraryRules: parseStoredActionLibraryRules(row.actionLibraryRules),
       referenceImageRules: parseStoredReferenceImageRules(
@@ -463,6 +465,8 @@ export class S2sPersonaService {
         voice: assertRealtimeVoice(dto.voice),
         persona: dto.persona.trim(),
         triggerCondition: '',
+        intentActionEnabled: dto.intentActionEnabled === true,
+        intentActionDescription: (dto.intentActionDescription ?? '').trim(),
         offlineVideos: normalizeOfflineVideos(dto.offlineVideos),
         actionLibraryRules: normalizeActionLibraryRules(dto.actionLibraryRules),
         referenceImageRules: normalizeReferenceImageRules(
@@ -496,6 +500,12 @@ export class S2sPersonaService {
     }
     if (dto.persona !== undefined) {
       patch.persona = dto.persona.trim();
+    }
+    if (dto.intentActionEnabled !== undefined) {
+      patch.intentActionEnabled = dto.intentActionEnabled;
+    }
+    if (dto.intentActionDescription !== undefined) {
+      patch.intentActionDescription = dto.intentActionDescription.trim();
     }
     if (dto.offlineVideos !== undefined) {
       patch.offlineVideos = normalizeOfflineVideos(dto.offlineVideos);

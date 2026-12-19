@@ -119,7 +119,9 @@ const ConsolePage = () => {
         persona: selectedPersona.persona.trim() || undefined,
         viduModel,
         jitterMs: config.jitterMs,
-        actionEnabled: config.actionEnabled,
+        actionEnabled:
+          selectedPersona.intentActionEnabled &&
+          selectedPersona.intentActionDescription.trim().length > 0,
         actionMaxPerReply: config.actionMaxPerReply,
       });
     } catch (error) {

@@ -24,7 +24,6 @@ export const settingsSchema = z.object({
   qwenModel: z.string().min(1, '请填写模型'),
   qwenVoice: z.string().min(1, '请填写音色'),
   qwenTemperature: boundedNumber(0, 1.5, '请输入 0 到 1.5 之间的数值'),
-  actionEnabled: z.boolean(),
   actionMaxPerReply: z.enum(['0', '1', '2', '3', '4']),
   jitterMs: boundedNumber(0, 1500, '请输入 0 到 1500 毫秒'),
 });
@@ -43,7 +42,6 @@ export function toFormValues(config: S2SConfigView): SettingsFormValues {
     qwenModel: config.qwenModel,
     qwenVoice: config.qwenVoice,
     qwenTemperature: String(config.qwenTemperature),
-    actionEnabled: config.actionEnabled,
     actionMaxPerReply: String(
       Math.min(4, Math.max(0, config.actionMaxPerReply)),
     ) as SettingsFormValues['actionMaxPerReply'],
@@ -62,7 +60,6 @@ export function toUpdateRequest(values: SettingsFormValues): UpdateS2SConfigRequ
     qwenModel: values.qwenModel.trim(),
     qwenVoice: values.qwenVoice.trim(),
     qwenTemperature: Number(values.qwenTemperature),
-    actionEnabled: values.actionEnabled,
     actionMaxPerReply: Number(values.actionMaxPerReply),
     jitterMs: Number(values.jitterMs),
   };

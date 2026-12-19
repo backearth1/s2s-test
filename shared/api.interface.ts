@@ -322,6 +322,8 @@ export interface S2SPersona {
   avatarLabel: string;
   voice: string;
   persona: string;
+  intentActionEnabled: boolean;
+  intentActionDescription: string;
   offlineVideos: S2SPersonaOfflineVideo[];
   actionLibraryRules: S2SPersonaActionLibraryRule[];
   referenceImageRules: S2SPersonaReferenceRule[];
@@ -339,6 +341,8 @@ export interface CreateS2SPersonaRequest {
   avatarLabel: string;
   voice: string;
   persona: string;
+  intentActionEnabled?: boolean;
+  intentActionDescription?: string;
   offlineVideos?: S2SPersonaOfflineVideo[];
   actionLibraryRules?: S2SPersonaActionLibraryRule[];
   referenceImageRules?: S2SPersonaReferenceRule[];
@@ -350,6 +354,8 @@ export interface UpdateS2SPersonaRequest {
   avatarLabel?: string;
   voice?: string;
   persona?: string;
+  intentActionEnabled?: boolean;
+  intentActionDescription?: string;
   offlineVideos?: S2SPersonaOfflineVideo[];
   actionLibraryRules?: S2SPersonaActionLibraryRule[];
   referenceImageRules?: S2SPersonaReferenceRule[];

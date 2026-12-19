@@ -66,10 +66,22 @@ export const personaSchema = z.object({
     .trim()
     .min(1, '请输入人设文本')
     .max(12000, '最多 12000 个字符'),
+  intentActionEnabled: z.boolean(),
+  intentActionDescription: z
+    .string()
+    .trim()
+    .max(2000, '最多 2000 个字符'),
   offlineVideos: z.array(personaOfflineVideoSchema),
   actionLibraryRules: z.array(personaActionLibraryRuleSchema),
   referenceImageRules: z.array(personaReferenceRuleSchema),
-});
+}).refine(
+  (values) =>
+    !values.intentActionEnabled || values.intentActionDescription.length > 0,
+  {
+    message: '开启意图动作后请填写 Function 描述',
+    path: ['intentActionDescription'],
+  },
+);
 
 export type PersonaOfflineVideoFormValues = z.infer<
   typeof personaOfflineVideoSchema
@@ -141,6 +153,8 @@ export const emptyPersonaForm: PersonaFormValues = {
   avatarLabel: '',
   voice: 'Tina',
   persona: '',
+  intentActionEnabled: false,
+  intentActionDescription: '',
   offlineVideos: [],
   actionLibraryRules: [],
   referenceImageRules: [],
@@ -163,6 +177,8 @@ export function toPersonaFormValues(
     avatarLabel: persona.avatarLabel,
     voice: persona.voice,
     persona: persona.persona,
+    intentActionEnabled: Boolean(persona.intentActionEnabled),
+    intentActionDescription: persona.intentActionDescription ?? '',
     offlineVideos: persona.offlineVideos.map(toOfflineVideoFormValue),
     actionLibraryRules: (persona.actionLibraryRules ?? []).map(
       toActionLibraryRuleFormValue,

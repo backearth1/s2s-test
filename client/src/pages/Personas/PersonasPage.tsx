@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -116,6 +117,15 @@ function PersonaCard({
       <p className="mt-3 line-clamp-4 flex-1 whitespace-pre-wrap text-[12px] leading-relaxed text-muted-foreground">
         {persona.persona}
       </p>
+
+      {persona.intentActionEnabled ? (
+        <div className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="line-clamp-2">
+            意图动作 · {persona.intentActionDescription || '未填写描述'}
+          </span>
+        </div>
+      ) : null}
 
       {persona.offlineVideos.length > 0 ? (
         <div className="mt-2 space-y-1.5">
@@ -329,7 +339,7 @@ const PersonasPage = () => {
             </Badge>
           </div>
           <p className="mt-1 max-w-[720px] text-[13px] text-muted-foreground">
-            每条人设保存形象、人设文本、音色，以及可选的离线视频、动作库与参考图触发条件。体验台选择人设后，本场覆盖这些配置，模型、动作、温度等其余参数继续使用全局配置。
+            每条人设保存形象、人设文本、音色，以及可选的意图动作 function call、离线视频、动作库与参考图触发条件。体验台选择人设后，本场覆盖这些配置，模型、温度等其余参数继续使用全局配置。
           </p>
         </div>
         <div className="flex items-center gap-2">

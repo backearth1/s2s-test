@@ -193,6 +193,8 @@ export class S2sController {
     const qwen = this.qwenService.buildRealtimeConfig(row, {
       voice,
       persona: persona.persona.trim(),
+      intentActionEnabled: persona.intentActionEnabled,
+      intentActionDescription: (persona.intentActionDescription ?? '').trim(),
       offlineVideos,
       actionLibraryRules,
       referenceImageRules,

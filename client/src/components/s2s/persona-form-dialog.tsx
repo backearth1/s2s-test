@@ -12,6 +12,7 @@ import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 import { s2sApi } from '@client/src/api/s2s';
 import { ActionLibraryRuleList } from '@client/src/components/s2s/action-library-rule-list';
 import { AvatarPicker } from '@client/src/components/s2s/avatar-picker';
+import { IntentActionSection } from '@client/src/components/s2s/intent-action-section';
 import { OfflineVideoRuleList } from '@client/src/components/s2s/offline-video-rule-list';
 import { ReferenceImageRuleList } from '@client/src/components/s2s/reference-image-rule-list';
 import { Button } from '@client/src/components/ui/button';
@@ -289,6 +290,8 @@ export function PersonaFormDialog({
         avatarLabel: values.avatarLabel,
         voice: values.voice,
         persona: values.persona,
+        intentActionEnabled: values.intentActionEnabled,
+        intentActionDescription: values.intentActionDescription,
         offlineVideos,
         actionLibraryRules,
         referenceImageRules,
@@ -325,7 +328,7 @@ export function PersonaFormDialog({
         <DialogHeader>
           <DialogTitle>{persona ? '编辑人设' : '新建人设'}</DialogTitle>
           <DialogDescription>
-            形象、人设文本、音色、离线视频、动作库与参考图触发规则跟随这条人设；模型、动作、温度等其余参数继续使用全局配置。
+            形象、人设文本、音色、意图动作 function call、离线视频、动作库与参考图触发规则跟随这条人设；模型、温度等其余参数继续使用全局配置。
           </DialogDescription>
         </DialogHeader>
 
@@ -488,6 +491,11 @@ export function PersonaFormDialog({
                   <FormMessage />
                 </FormItem>
               )}
+            />
+
+            <IntentActionSection
+              form={form}
+              disabled={saveMutation.isPending}
             />
 
             <OfflineVideoRuleList
