@@ -364,7 +364,7 @@ export function ActionTestConsole({
             title={isLive ? '直播中下发参考图' : '选择参考图，开启后自动生效'}
           >
             <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            参考图
+            参考图下发
             {referenceCount > 0 ? (
               <span className="tnum ml-1 text-muted-foreground">
                 {referenceCount}

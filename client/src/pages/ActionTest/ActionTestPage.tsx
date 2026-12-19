@@ -460,7 +460,7 @@ const ActionTestPage = () => {
         return false;
       }
       setReferences(images);
-      toast.success(images.length > 0 ? '参考图已应用' : '参考图已清空');
+      toast.success(images.length > 0 ? '参考图已下发' : '参考图已清空');
       return true;
     }
     setReferences(images);
@@ -634,6 +634,7 @@ const ActionTestPage = () => {
       <ReferenceImagesDialog
         open={referenceDialogOpen}
         value={references}
+        live={view.phase === 'live'}
         onOpenChange={setReferenceDialogOpen}
         onApply={handleApplyReferences}
       />

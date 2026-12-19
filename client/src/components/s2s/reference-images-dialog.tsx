@@ -45,6 +45,7 @@ const SLOTS: ReadonlyArray<{
 interface ReferenceImagesDialogProps {
   open: boolean;
   value: S2SReferenceImage[];
+  live?: boolean;
   onOpenChange: (open: boolean) => void;
   onApply: (images: S2SReferenceImage[]) => Promise<boolean>;
 }
@@ -67,6 +68,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
 export function ReferenceImagesDialog({
   open,
   value,
+  live = false,
   onOpenChange,
   onApply,
 }: ReferenceImagesDialogProps) {
@@ -333,7 +335,7 @@ export function ReferenceImagesDialog({
             ) : (
               <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />
             )}
-            应用
+            {live ? '下发参考图' : '保存参考图'}
           </Button>
         </DialogFooter>
 

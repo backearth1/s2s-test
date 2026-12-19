@@ -165,7 +165,7 @@ const ConsolePage = () => {
         return false;
       }
       setReferences(images);
-      toast.success(images.length > 0 ? '参考图已应用' : '参考图已清空');
+      toast.success(images.length > 0 ? '参考图已下发' : '参考图已清空');
       return true;
     }
     setReferences(images);
@@ -224,9 +224,10 @@ const ConsolePage = () => {
           variant="outline"
           disabled={isBusy}
           onClick={() => setReferenceDialogOpen(true)}
+          title={isLive ? '选择并下发参考图' : '选择参考图，开始会话后自动下发'}
         >
           <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          参考图
+          参考图下发
           {references.length > 0 ? (
             <span className="tnum ml-1 text-muted-foreground">
               {references.length}
@@ -273,6 +274,7 @@ const ConsolePage = () => {
       <ReferenceImagesDialog
         open={referenceDialogOpen}
         value={references}
+        live={isLive}
         onOpenChange={setReferenceDialogOpen}
         onApply={handleApplyReferences}
       />
