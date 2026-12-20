@@ -8,6 +8,7 @@ import ConsolePage from './pages/Console/ConsolePage';
 import NotFound from './pages/NotFound/NotFound';
 
 const ActionTestPage = lazy(() => import('@client/src/pages/ActionTest/ActionTestPage'));
+const ArchitecturePage = lazy(() => import('@client/src/pages/Architecture/ArchitecturePage'));
 const LlmTtsPage = lazy(() => import('@client/src/pages/LlmTts/LlmTtsPage'));
 const PersonasPage = lazy(() => import('@client/src/pages/Personas/PersonasPage'));
 const SessionsPage = lazy(() => import('@client/src/pages/Sessions/SessionsPage'));
@@ -37,6 +38,7 @@ const RoutesComponent = () => {
         <Route path="action-test" element={page(<ActionTestPage />)} />
         <Route path="personas" element={page(<PersonasPage />)} />
         <Route path="sessions" element={page(<SessionsPage />)} />
+        <Route path="architecture" element={page(<ArchitecturePage />)} />
         <Route path="settings" element={page(<SettingsPage />)} />
       </Route>
       <Route path="*" element={<NotFound />} />

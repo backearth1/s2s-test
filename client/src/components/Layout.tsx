@@ -5,6 +5,7 @@ import {
   ScrollText,
   SlidersHorizontal,
   Users,
+  Workflow,
 } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 
@@ -23,6 +24,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/action-test', label: '动作库测试', icon: ListChecks },
   { to: '/personas', label: '人设库', icon: Users },
   { to: '/sessions', label: '会话记录', icon: ScrollText },
+  { to: '/architecture', label: '流程架构', icon: Workflow },
   { to: '/settings', label: '全局配置', icon: SlidersHorizontal },
 ];
 

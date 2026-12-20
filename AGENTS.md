@@ -37,7 +37,8 @@
 
 - `server/modules/s2s/`：配置、人设库、动作库、Vidu 客户端、Qwen SDP、LLM/TTS 代理（`llm-tts.service.ts`）、会话记录、自检接口。
 - `client/src/features/s2s/`：Vidu 信令 WS、ARTC、Qwen RTC、音频喂流、动作与字幕、动作库测试引擎、LLM+TTS 引擎（`llm-tts-engine.ts`）。
-- `client/src/pages/Console|LlmTts|ActionTest|Personas|Sessions|Settings/`：Omini 体验台 / LLM+TTS 体验台 / 动作库测试 / 人设库 / 会话记录 / 配置。
+- `client/src/pages/Console|LlmTts|ActionTest|Personas|Sessions|Architecture|Settings/`：Omini 体验台 / LLM+TTS 体验台 / 动作库测试 / 人设库 / 会话记录 / 流程架构 / 配置。
+- `client/src/features/architecture/`：流程架构页的数据、SVG 交互流程图与 HTML/Markdown/SVG 导出。
 - `client/src/components/action-test/`：动作库管理面板、动作编辑/导入/新建动作库弹窗、Avatar Live 测试控制台。
 - `shared/api.interface.ts`：前后端契约。
 
@@ -58,7 +59,7 @@
 - 使用者与场合：售前 / 技术支持，在笔记本或投屏上做演示与排障，长时间盯字幕与状态灯。
 - 视觉主角：数字人画面与链路状态；页面其余部分围绕这两者服务。
 - 信息密度：高；一屏内同时看到画面、字幕、链路指标与关键操作。
-- 页面结构：全局左侧栏（Omini / LLM+TTS / 动作库测试 / 人设库 / 会话记录 / 全局配置）；模块需要频繁切换，且演示时需快速跳配置。
+- 页面结构：全局左侧栏（Omini / LLM+TTS / 动作库测试 / 人设库 / 会话记录 / 流程架构 / 全局配置）；模块需要频繁切换，且演示时需快速跳配置。
 - 工作面板：两个体验台左侧均为贴顶贴底的全高竖屏舞台；右侧工作区自上而下为人设选择/模型切换/开始挂断栏、「字幕 / 链路」面板、底部控制区，不放标题、状态和只读配置摘要，把高度留给舞台与字幕。Omini 支持麦克风、摄像头与文字输入；LLM+TTS 仅支持文字输入，不展示麦克风电平与摄像头开关，其余（字幕、链路、动作测试、背景音乐、动作/离线视频/动作库/参考图触发、会话记录）与 Omini 一致。动作库测试同样左侧为贴顶贴底全高竖屏舞台；右侧上方为形象/模型/间隔/会话与参考图、动作下发控制，下方下发记录与动作库并排（下发记录紧邻舞台 320px，动作库在右侧自适应），便于对照指令与画面。
 - 用户风格原话：无。
 - 应用身份：不展示平台品牌；界面只出现产品名「S2S测试」。理由：单一内部测试工具，产品名即任务名。
