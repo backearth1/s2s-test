@@ -200,6 +200,7 @@ export class S2sController {
       throw new BadRequestException('所选人设还没有绑定数字人形象，请先到人设库补充');
     }
     const avatarLabel = persona.avatarLabel.trim() || avatarId;
+    const idleMotions = this.personaService.resolveIdleMotions(persona);
     const agentOverrides = {
       persona: persona.persona.trim(),
       intentActionEnabled: persona.intentActionEnabled,
@@ -237,6 +238,7 @@ export class S2sController {
         row,
         avatarId,
         dto.viduModel,
+        { idleMotions },
       );
       const sessionId = await this.sessionService.create({
         engine: 'llm-tts',
@@ -296,6 +298,7 @@ export class S2sController {
       row,
       avatarId,
       dto.viduModel,
+      { idleMotions },
     );
     const sessionId = await this.sessionService.create({
       engine: 'qwen',

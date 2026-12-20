@@ -299,6 +299,14 @@ export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @MaxLength(200)
   minimaxVoiceId?: string;
 
+  @IsOptional()
+  @Transform(trimStringArray)
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  idleMotions?: string[];
+
   @Transform(trimOptionalString)
   @IsString()
   @MinLength(1)
@@ -370,6 +378,14 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
   @IsString()
   @MaxLength(200)
   minimaxVoiceId?: string;
+
+  @IsOptional()
+  @Transform(trimStringArray)
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  idleMotions?: string[];
 
   @IsOptional()
   @Transform(trimOptionalString)

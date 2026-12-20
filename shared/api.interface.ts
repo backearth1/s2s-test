@@ -350,6 +350,7 @@ export interface S2SPersona {
   avatarLabel: string;
   voice: string;
   minimaxVoiceId: string;
+  idleMotions: string[];
   persona: string;
   intentActionEnabled: boolean;
   intentActionDescription: string;
@@ -370,6 +371,7 @@ export interface CreateS2SPersonaRequest {
   avatarLabel: string;
   voice: string;
   minimaxVoiceId?: string;
+  idleMotions?: string[];
   persona: string;
   intentActionEnabled?: boolean;
   intentActionDescription?: string;
@@ -384,6 +386,7 @@ export interface UpdateS2SPersonaRequest {
   avatarLabel?: string;
   voice?: string;
   minimaxVoiceId?: string;
+  idleMotions?: string[];
   persona?: string;
   intentActionEnabled?: boolean;
   intentActionDescription?: string;

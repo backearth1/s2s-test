@@ -58,12 +58,36 @@ export const personaReferenceRuleSchema = z.object({
   },
 );
 
+export const IDLE_MOTION_MAX_COUNT = 50;
+export const IDLE_MOTION_MAX_LENGTH = 200;
+
+export function parseIdleMotionLines(text: string): string[] {
+  return text
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
 export const personaSchema = z.object({
   name: z.string().trim().min(1, '请输入人设名称').max(80, '最多 80 个字符'),
   avatarId: z.string().min(1, '请选择形象'),
   avatarLabel: z.string().max(120),
   voice: z.string().min(1, '请选择音色').max(64),
   minimaxVoiceId: z.string().trim().max(200, '最多 200 个字符'),
+  idleMotionsText: z
+    .string()
+    .max(12000, '最多 12000 个字符')
+    .refine(
+      (text) => parseIdleMotionLines(text).length <= IDLE_MOTION_MAX_COUNT,
+      `最多 ${IDLE_MOTION_MAX_COUNT} 条空闲动作`,
+    )
+    .refine(
+      (text) =>
+        parseIdleMotionLines(text).every(
+          (line) => line.length <= IDLE_MOTION_MAX_LENGTH,
+        ),
+      `每条空闲动作最多 ${IDLE_MOTION_MAX_LENGTH} 个字符`,
+    ),
   persona: z
     .string()
     .trim()
@@ -156,6 +180,7 @@ export const emptyPersonaForm: PersonaFormValues = {
   avatarLabel: '',
   voice: 'Tina',
   minimaxVoiceId: '',
+  idleMotionsText: '',
   persona: '',
   intentActionEnabled: S2S_DEFAULT_INTENT_ACTION_ENABLED,
   intentActionDescription: S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
@@ -181,6 +206,7 @@ export function toPersonaFormValues(
     avatarLabel: persona.avatarLabel,
     voice: persona.voice,
     minimaxVoiceId: persona.minimaxVoiceId ?? '',
+    idleMotionsText: (persona.idleMotions ?? []).join('\n'),
     persona: persona.persona,
     intentActionEnabled: Boolean(persona.intentActionEnabled),
     intentActionDescription:

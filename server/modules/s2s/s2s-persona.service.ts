@@ -100,6 +100,25 @@ function parseStoredOfflineVideos(value: unknown): S2SPersonaOfflineVideo[] {
   return result;
 }
 
+function normalizeIdleMotions(items: string[] | undefined): string[] {
+  if (!Array.isArray(items)) {
+    return [];
+  }
+  return items
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0 && item.length <= 200)
+    .slice(0, 50);
+}
+
+function parseStoredIdleMotions(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return normalizeIdleMotions(
+    value.filter((item): item is string => typeof item === 'string'),
+  );
+}
+
 function normalizeActionLibraryRules(
   items: S2SPersonaActionLibraryRule[] | undefined,
 ): S2SPersonaActionLibraryRule[] {
@@ -249,6 +268,7 @@ export class S2sPersonaService {
       avatarLabel: row.avatarLabel,
       voice: row.voice,
       minimaxVoiceId: row.minimaxVoiceId ?? '',
+      idleMotions: parseStoredIdleMotions(row.idleMotions),
       persona: row.persona,
       intentActionEnabled: Boolean(row.intentActionEnabled),
       intentActionDescription: row.intentActionDescription ?? '',
@@ -273,6 +293,10 @@ export class S2sPersonaService {
       .where(eq(s2sPersona.id, id))
       .limit(1);
     return rows[0] ?? null;
+  }
+
+  resolveIdleMotions(row: S2SPersonaRow): string[] {
+    return parseStoredIdleMotions(row.idleMotions);
   }
 
   async resolveOfflineVideos(
@@ -475,6 +499,7 @@ export class S2sPersonaService {
         avatarLabel: dto.avatarLabel.trim(),
         voice: assertRealtimeVoice(dto.voice),
         minimaxVoiceId: (dto.minimaxVoiceId ?? '').trim(),
+        idleMotions: normalizeIdleMotions(dto.idleMotions),
         persona: dto.persona.trim(),
         triggerCondition: '',
         intentActionEnabled,
@@ -512,6 +537,9 @@ export class S2sPersonaService {
     }
     if (dto.minimaxVoiceId !== undefined) {
       patch.minimaxVoiceId = dto.minimaxVoiceId.trim();
+    }
+    if (dto.idleMotions !== undefined) {
+      patch.idleMotions = normalizeIdleMotions(dto.idleMotions);
     }
     if (dto.persona !== undefined) {
       patch.persona = dto.persona.trim();

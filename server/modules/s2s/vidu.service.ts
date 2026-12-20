@@ -87,6 +87,7 @@ export class ViduService {
     row: S2SConfigRow,
     avatarId: string,
     model: S2SViduModel,
+    options: { idleMotions?: string[] } = {},
   ): Promise<ViduSessionCredentials> {
     const selectedModel = model.trim();
     if (!isS2SViduModel(selectedModel)) {
@@ -94,12 +95,25 @@ export class ViduService {
         '数字人模型无效，请在页面重新选择 S2 或 S3',
       );
     }
+    const idleMotions = (options.idleMotions ?? [])
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0 && item.length <= 200)
+      .slice(0, 50);
     const body: Record<string, unknown> = {
       model: selectedModel,
       avatar_id: avatarId,
       moderation: 'disabled',
       managed_rtc: { provider: 'artc' },
     };
+    if (idleMotions.length > 0) {
+      body.idle_motion = {
+        enabled: true,
+        source: 'custom',
+        recommend: 'random',
+        motions: idleMotions.map((content) => ({ content })),
+        scheduling: { motion_interval: 10, rest_after_motion: 5 },
+      };
+    }
     const payload = await this.request(
       row,
       '/live/s_avatar/component',

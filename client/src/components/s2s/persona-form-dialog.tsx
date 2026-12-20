@@ -46,6 +46,7 @@ import {
 import { Textarea } from '@client/src/components/ui/textarea';
 import { getApiErrorMessage } from '@client/src/lib/api-error';
 import {
+  parseIdleMotionLines,
   personaSchema,
   toPersonaFormValues,
   type PersonaFormValues,
@@ -303,6 +304,7 @@ export function PersonaFormDialog({
         avatarLabel: values.avatarLabel,
         voice: values.voice,
         minimaxVoiceId: values.minimaxVoiceId.trim(),
+        idleMotions: parseIdleMotionLines(values.idleMotionsText),
         persona: values.persona,
         intentActionEnabled: values.intentActionEnabled,
         intentActionDescription: values.intentActionDescription,
@@ -461,6 +463,29 @@ export function PersonaFormDialog({
                   </FormControl>
                   <FormDescription>
                     供 LLM+TTS 体验台使用；填写 MiniMax 控制台的 voice_id，留空时无法启动 LLM+TTS 体验台。
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="idleMotionsText"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>空闲状态动作库</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      {...field}
+                      rows={5}
+                      placeholder={'轻轻点头\n缓慢眨眼\n微微歪头'}
+                      className="min-h-[120px] resize-y"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    每行一条自定义动作（1~200 字，最多 50 条）。创建会话时按 Vidu
+                    idle_motion 的 source=custom 自定义动作集下发，留空使用平台默认小动作库。
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

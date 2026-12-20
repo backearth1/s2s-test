@@ -14,6 +14,12 @@
 - 新引擎工具循环最多 4 轮；TTS PCM 本地用 AudioBuffer 播放同时 push 给 `PcmFeeder` 喂 Vidu，播放前按句发 type10，首帧音频/type10 后 flush 待发 type9；打断/挂断清播放源、feeder 并给 Vidu 发 type7。
 - 坑：MiniMax 当前 `/v1/t2a_v2` 只认 `Authorization: Bearer <API Key>`（接口密钥页的密钥字符串）；19 位纯数字是 GroupId，直接当 Key 会返回 `login fail: Please carry the API secret key in the 'Authorization' field`。
 
+## 人设空闲状态动作库（Vidu idle_motion）
+
+- `s2s_persona.idle_motions` 为 JSONB `string[]`；人设编辑「空闲状态动作库」文本域按每行一条解析（1~200 字、最多 50 条，`persona-schema.ts` 的 `parseIdleMotionLines` 校验）；`GET/POST/PUT /api/s2s/personas` 读写 `idleMotions`。
+- 创建会话时 `s2s.controller.ts` 解析所选人设 `idleMotions` 传给 `ViduService.createComponent(row, avatarId, model, { idleMotions })`；非空则在 `/live/s_avatar/component` body 加 `idle_motion: { enabled:true, source:'custom', recommend:'random', motions:[{content}], scheduling:{motion_interval:10,rest_after_motion:5} }`；为空则整个字段不传，沿用平台默认小动作库。Omini 与 LLM+TTS 都生效；动作库测试（avatar-live）无关联人设，不传 `idle_motion`。
+- 文档：`idle_motion` 创建时写入，会话中不可热更新；`source=custom` 只用请求列表、`mixed` 合并、`default` 平台默认；`motions[].content` 必填 1~200 字，`name`/`weight`/`description` 可选，`motion_interval` 范围 5~60s 默认 10，`rest_after_motion` 1~60s 默认 5。
+
 ## Vidu 组件版数字人接入
 
 - `POST /live/s_avatar/component`：body 需 `avatar_id` + `managed_rtc:{provider:'artc'}` + `moderation:'disabled'`；响应取 `live.id`、`client_secret`、`rtc`（或 `managed_rtc`），`render_uid` 用于 ARTC 订阅画面。
