@@ -4,6 +4,12 @@ export interface ArchitectureInput {
   lines: string[];
 }
 
+export interface ArchitecturePersonaField {
+  title: string;
+  lines: string[];
+  target: string;
+}
+
 export interface ArchitectureFcSpec {
   id: string;
   name: string;
@@ -30,28 +36,54 @@ export interface ViduMessageType {
 export const ARCHITECTURE_TITLE = 'S2 + Omini 流程架构';
 
 export const ARCHITECTURE_SUBTITLE =
-  'S2 + Omini 的真实交互流程、四类 function call 的业务逻辑，以及它们如何进入并控制 Vidu。案例全部取自当前项目的人设、动作库与历史会话。';
+  'S2 + Omini 的真实交互流程、人设如何装配会话、四类 function call 的业务逻辑，以及它们如何进入并控制 Vidu。案例全部取自当前项目的人设、动作库与历史会话。';
+
+export const ARCHITECTURE_PERSONA_SUMMARY =
+  '人设 s2s_persona 定义数字人是谁、怎么说话、有哪些动作能力、什么时候触发。它不是用户输入，而是会话启动时由服务端读取并装配进 Omini 与 Vidu 的配置源。';
+
+export const ARCHITECTURE_PERSONA_FIELDS: ArchitecturePersonaField[] = [
+  {
+    title: '身份与形象',
+    lines: ['name / avatarId / avatarLabel', 'voice / minimaxVoiceId'],
+    target: '→ Vidu 会话形象与音色',
+  },
+  {
+    title: '人设文本',
+    lines: ['persona（角色设定 / 语气 / 边界）'],
+    target: '→ Omini 系统指令',
+  },
+  {
+    title: '意图动作',
+    lines: ['intentActionEnabled', 'intentActionDescription'],
+    target: '→ perform_action 注册与工具描述',
+  },
+  {
+    title: '触发规则',
+    lines: ['offlineVideos / actionLibraryRules', 'referenceImageRules'],
+    target: '→ 三类触发 FC 与规则快照',
+  },
+  {
+    title: '空闲动作',
+    lines: ['idleMotions（动作清单）'],
+    target: '→ Vidu idle_motion',
+  },
+];
 
 export const ARCHITECTURE_INPUTS: ArchitectureInput[] = [
   {
     index: '①',
-    title: '系统指令',
-    lines: ['人设 persona + 行为规则', '+ 已注册 FC schema'],
+    title: '系统指令（来自人设）',
+    lines: ['persona + 行为规则 + 已注册 FC schema', '会话启动时由服务端装配，不是用户输入'],
   },
   {
     index: '②',
-    title: '用户语音',
+    title: '用户语音（原始输入）',
     lines: ['麦克风 → WebRTC 音频流'],
   },
   {
     index: '③',
-    title: '可选视频',
+    title: '可选视频（原始输入）',
     lines: ['摄像头帧 → WebRTC 视频轨', '默认关闭，会话中可开关'],
-  },
-  {
-    index: '④',
-    title: 'FC 工具结果',
-    lines: ['function_call_output', '未播报时才 response.create'],
   },
 ];
 
@@ -122,6 +154,11 @@ export const ARCHITECTURE_FC_SPECS: ArchitectureFcSpec[] = [
 
 export const ARCHITECTURE_MECHANISMS: ArchitectureMechanism[] = [
   {
+    title: '人设是配置源',
+    detail:
+      '会话启动时读取人设：persona → 系统指令；intentActionDescription 与三类规则 → 注册 FC 与规则快照；avatarId / voice / idleMotions → Vidu。',
+  },
+  {
     title: '单轮动作锁',
     detail:
       '四类动作 FC 共用 turnActionTriggered。本轮首个成功后，同轮其他动作类 FC 直接返回 skipped；下一次用户语音或文字才重置。',
@@ -137,15 +174,15 @@ export const ARCHITECTURE_MECHANISMS: ArchitectureMechanism[] = [
       'type=10 仅用于对话文本记录，可不传；动作看 type=9，离线视频走 type=16，参考图走 type=11。',
   },
   {
-    title: 'FC 回执续答',
+    title: 'FC 结果是中间产物',
     detail:
-      '处理完 FC 回传 function_call_output；本轮已有语音或文本输出时不再 response.create，避免数字人重复播报。',
+      'function_call_output 在 FC 执行后通过 conversation.item.create 回传 Omini，不是原始用户输入；本轮已播报时不再 response.create。',
   },
 ];
 
 export const ARCHITECTURE_STARTUP_STEPS: string[] = [
   'POST /api/s2s/sessions',
-  '读取人设 + 规则 + 全局配置',
+  '读取人设：系统指令 / FC 注册 / Vidu 参数',
   '创建 Vidu 组件会话',
   '浏览器 Vidu WS conn_init',
   'ARTC 订阅数字人画面',

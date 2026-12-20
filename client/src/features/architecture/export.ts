@@ -2,6 +2,8 @@ import {
   ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_INPUTS,
   ARCHITECTURE_MECHANISMS,
+  ARCHITECTURE_PERSONA_FIELDS,
+  ARCHITECTURE_PERSONA_SUMMARY,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
   ARCHITECTURE_TITLE,
@@ -9,6 +11,7 @@ import {
   type ArchitectureFcSpec,
   type ArchitectureInput,
   type ArchitectureMechanism,
+  type ArchitecturePersonaField,
   type ViduMessageType,
 } from './architecture-data';
 
@@ -45,18 +48,26 @@ export function serializeArchitectureSvg(svg: SVGSVGElement | null): string {
   }
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', '1500');
-  clone.setAttribute('height', '1680');
+  clone.setAttribute('height', '1925');
   clone.removeAttribute('style');
   return new XMLSerializer().serializeToString(clone);
 }
 
 const MERMAID_DIAGRAM = `flowchart LR
-  subgraph IN["Omini 输入"]
+  subgraph PERSONA["人设 s2s_persona（配置源，不是用户输入）"]
     direction TB
-    I1["① 系统指令<br/>人设 persona + 行为规则<br/>+ 已注册 FC schema"]
-    I2["② 用户语音<br/>麦克风 → WebRTC 音频"]
-    I3["③ 可选视频<br/>摄像头帧 → WebRTC 视频轨"]
-    I4["④ FC 工具结果<br/>function_call_output"]
+    P1["身份与形象<br/>avatarId / voice / minimaxVoiceId"]
+    P2["人设文本<br/>persona"]
+    P3["意图动作<br/>intentActionEnabled / intentActionDescription"]
+    P4["触发规则<br/>offlineVideos / actionLibraryRules / referenceImageRules"]
+    P5["空闲动作<br/>idleMotions"]
+  end
+
+  subgraph IN["Omini 输入（原始输入与会话上下文）"]
+    direction TB
+    I1["① 系统指令（来自人设）<br/>persona + 行为规则 + 已注册 FC schema"]
+    I2["② 用户语音（原始输入）<br/>麦克风 → WebRTC 音频"]
+    I3["③ 可选视频（原始输入）<br/>摄像头帧 → WebRTC 视频轨"]
   end
 
   O["Qwen-Omni Realtime<br/>VAD / ASR / 理解 / 生成 / FC 决策"]
@@ -78,7 +89,7 @@ const MERMAID_DIAGRAM = `flowchart LR
     IMM["立即下发<br/>清空待发动作"]
     RAND["随机选动作<br/>从动作库取一条"]
     IMG["随机选图<br/>取 data URI<br/>等 type=12 / type=104"]
-    FB["回传 function_call_output<br/>未播报时才 response.create"]
+    FB["回传 function_call_output<br/>中间产物，不是用户输入<br/>未播报时才 response.create"]
   end
 
   subgraph FCS["四类 FC（当前项目真实案例）"]
@@ -98,13 +109,19 @@ const MERMAID_DIAGRAM = `flowchart LR
   end
 
   V0["Vidu WebSocket 信令<br/>type=1 conn_init / 5 / 7<br/>type=9 / 11 / 12 / 16 / 104"]
-  R["Vidu 数字人组件<br/>口型 / 动作 / 离线视频 / 参考图"]
+  R["Vidu 数字人组件<br/>形象 / 音色 / 口型 / 动作 / 离线视频 / 参考图 / 空闲动作"]
   A["ARTC 主舞台<br/>画面 + 声音"]
 
+  P2 --> I1
+  P3 --> F1
+  P4 --> F2
+  P4 --> F3
+  P4 --> F4
+  P1 --> V0
+  P5 --> V0
   I1 --> O
   I2 --> O
   I3 --> O
-  I4 --> O
 
   O --> O1 --> FEED --> V0
   O --> O3 --> LOCK
@@ -128,9 +145,18 @@ const MERMAID_DIAGRAM = `flowchart LR
   F2 --> FB
   F3 --> FB
   F4 --> FB
-  FB --> I4`;
+  FB --> O`;
 
 export function buildArchitectureHtml(svgMarkup: string): string {
+  const personaCards: string = ARCHITECTURE_PERSONA_FIELDS.map(
+    (field: ArchitecturePersonaField) => `
+      <div class="mini-card">
+        <div class="mini-title">${escapeHtml(field.title)}</div>
+        ${field.lines.map((line: string) => `<div class="mini-line"><code>${escapeHtml(line)}</code></div>`).join('')}
+        <div class="mini-target">${escapeHtml(field.target)}</div>
+      </div>`,
+  ).join('');
+
   const inputItems: string = ARCHITECTURE_INPUTS.map(
     (input: ArchitectureInput) => `
       <div class="mini-card">
@@ -222,7 +248,10 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     .diagram svg { display: block; width: 100%; height: auto; min-width: 0 !important; }
     .grid { display: grid; gap: 14px; }
     .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .note { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .mini-target { margin-top: 6px; color: #a65a72; font-size: 12px; font-weight: 600; }
     .mini-card, .mechanism-card, .fc-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -288,11 +317,11 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     tr:last-child td { border-bottom: 0; }
     footer { margin-top: 36px; color: var(--muted); font-size: 12px; }
     @media (max-width: 900px) {
-      .grid-4, .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 620px) {
       .page { padding: 24px 16px 48px; }
-      .grid-4, .grid-2 { grid-template-columns: 1fr; }
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
       h1 { font-size: 28px; }
     }
     @media print {
@@ -312,8 +341,13 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     <h2>交互流程图</h2>
     <div class="diagram">${svgMarkup}</div>
 
+    <h2>人设定义与流程关系</h2>
+    <p class="note">${escapeHtml(ARCHITECTURE_PERSONA_SUMMARY)}</p>
+    <div class="grid grid-3">${personaCards}</div>
+
     <h2>Omini 输入</h2>
-    <div class="grid grid-4">${inputItems}</div>
+    <p class="note">原始输入只有用户语音与可选视频；系统指令来自人设。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。</p>
+    <div class="grid grid-3">${inputItems}</div>
 
     <h2>四类 FC 业务逻辑（真实案例）</h2>
     <div class="grid grid-2">${fcCards}</div>
@@ -341,11 +375,17 @@ export function buildArchitectureMarkdown(): string {
   lines.push(`# ${ARCHITECTURE_TITLE}`, '', ARCHITECTURE_SUBTITLE, '');
   lines.push('## 交互流程图', '', `${MARKDOWN_FENCE}mermaid`, MERMAID_DIAGRAM, MARKDOWN_FENCE, '');
 
+  lines.push('## 人设定义与流程关系', '', ARCHITECTURE_PERSONA_SUMMARY, '');
+  ARCHITECTURE_PERSONA_FIELDS.forEach((field: ArchitecturePersonaField) => {
+    lines.push(`- **${field.title}**：${field.lines.join('；')} ${field.target}`);
+  });
+  lines.push('');
+
   lines.push('## Omini 输入', '');
   ARCHITECTURE_INPUTS.forEach((input: ArchitectureInput) => {
     lines.push(`- **${input.index} ${input.title}**：${input.lines.join('；')}`);
   });
-  lines.push('');
+  lines.push('', '> 原始输入只有用户语音与可选视频；系统指令来自人设。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。', '');
 
   lines.push('## 四类 FC 业务逻辑（真实案例）', '');
   ARCHITECTURE_FC_SPECS.forEach((spec: ArchitectureFcSpec, index: number) => {

@@ -3,8 +3,10 @@ import type { RefObject } from 'react';
 import {
   ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_INPUTS,
+  ARCHITECTURE_PERSONA_FIELDS,
   type ArchitectureFcSpec,
   type ArchitectureInput,
+  type ArchitecturePersonaField,
 } from './architecture-data';
 
 const SANS_FONT = 'Noto Sans SC, Noto Sans, sans-serif';
@@ -16,6 +18,8 @@ const COLOR = {
   muted: '#5f6b63',
   border: '#d8d4c8',
   arrow: '#6f7b73',
+  personaFill: '#fbeef2',
+  personaStroke: '#a65a72',
   inputFill: '#eef6ff',
   inputStroke: '#5b86c5',
   omniFill: '#fff4dc',
@@ -99,20 +103,82 @@ const NodeBox = ({
   );
 };
 
+interface PersonaCardProps {
+  x: number;
+  y: number;
+  field: ArchitecturePersonaField;
+}
+
+const PersonaCard = ({ x, y, field }: PersonaCardProps) => {
+  return (
+    <g>
+      <rect
+        x={x}
+        y={y}
+        width={270}
+        height={128}
+        rx={12}
+        fill={COLOR.personaFill}
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.6}
+      />
+      <text
+        x={x + 16}
+        y={y + 27}
+        fill={COLOR.ink}
+        fontFamily={SANS_FONT}
+        fontSize={15}
+        fontWeight={650}
+      >
+        {field.title}
+      </text>
+      {field.lines.map((line: string, index: number) => (
+        <text
+          key={`${field.title}-${index}`}
+          x={x + 16}
+          y={y + 51 + index * 19}
+          fill={COLOR.muted}
+          fontFamily={MONO_FONT}
+          fontSize={11.5}
+        >
+          {line}
+        </text>
+      ))}
+      <text
+        x={x + 16}
+        y={y + 51 + field.lines.length * 19 + 4}
+        fill={COLOR.personaStroke}
+        fontFamily={SANS_FONT}
+        fontSize={12}
+        fontWeight={600}
+      >
+        {field.target}
+      </text>
+    </g>
+  );
+};
+
 interface ArrowLabelProps {
   x: number;
   y: number;
   text: string;
+  fill?: string;
   anchor?: 'start' | 'middle' | 'end';
 }
 
-const ArrowLabel = ({ x, y, text, anchor = 'start' }: ArrowLabelProps) => (
+const ArrowLabel = ({
+  x,
+  y,
+  text,
+  fill = COLOR.muted,
+  anchor = 'start',
+}: ArrowLabelProps) => (
   <text
     x={x}
     y={y}
-    fill={COLOR.muted}
+    fill={fill}
     fontFamily={SANS_FONT}
-    fontSize={13}
+    fontSize={12}
     textAnchor={anchor}
   >
     {text}
@@ -124,14 +190,15 @@ interface ArchitectureDiagramProps {
 }
 
 const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
-  const inputXs: number[] = [48, 406, 764, 1122];
-  const rowYs: number[] = [704, 839, 974, 1109];
+  const personaXs: number[] = [48, 334, 620, 906, 1192];
+  const inputXs: number[] = [48, 520, 992];
+  const rowYs: number[] = [974, 1109, 1244, 1379];
   const rowCenters: number[] = rowYs.map((y: number) => y + 60);
 
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 1500 1680"
+      viewBox="0 0 1500 1925"
       width="100%"
       role="img"
       aria-labelledby="architecture-diagram-title architecture-diagram-desc"
@@ -140,7 +207,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
     >
       <title id="architecture-diagram-title">S2 + Omini 流程架构图</title>
       <desc id="architecture-diagram-desc">
-        Omini 的输入、语音输出、四类 function call 的真实业务案例，以及它们如何控制 Vidu 数字人。
+        人设定义如何装配系统指令、FC 注册与 Vidu 参数；Omini 原始输入、语音输出、四类 function call 的真实业务案例，以及 FC 工具结果如何作为中间产物回传 Omini。
       </desc>
 
       <defs>
@@ -157,13 +224,13 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         </marker>
       </defs>
 
-      <rect x="0" y="0" width="1500" height="1680" fill={COLOR.paper} />
+      <rect x="0" y="0" width="1500" height="1925" fill={COLOR.paper} />
 
       <rect
         x="32"
         y="32"
         width="1436"
-        height="164"
+        height="218"
         rx="18"
         fill="#ffffff"
         stroke={COLOR.border}
@@ -177,27 +244,90 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={20}
         fontWeight={700}
       >
-        Omini 输入
+        人设 s2s_persona：定义什么、如何进入流程
+      </text>
+      <text
+        x="48"
+        y="84"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={13}
+      >
+        人设不是用户输入，而是会话启动时的配置源；服务端读取后装配系统指令、FC 注册与 Vidu 参数。
+      </text>
+      {ARCHITECTURE_PERSONA_FIELDS.map(
+        (field: ArchitecturePersonaField, index: number) => (
+          <PersonaCard
+            key={field.title}
+            x={personaXs[index]}
+            y={98}
+            field={field}
+          />
+        ),
+      )}
+
+      <path
+        d="M 160 250 L 160 282"
+        fill="none"
+        stroke={COLOR.personaStroke}
+        strokeWidth={2}
+        markerEnd="url(#arch-arrow)"
+      />
+      <ArrowLabel
+        x={172}
+        y={272}
+        text="persona + FC 规则 → 系统指令"
+        fill={COLOR.personaStroke}
+      />
+
+      <rect
+        x="32"
+        y="282"
+        width="1436"
+        height="184"
+        rx="18"
+        fill="#ffffff"
+        stroke={COLOR.border}
+        strokeWidth={1.5}
+      />
+      <text
+        x="48"
+        y="312"
+        fill={COLOR.ink}
+        fontFamily={SANS_FONT}
+        fontSize={20}
+        fontWeight={700}
+      >
+        Omini 输入（原始输入与会话上下文）
+      </text>
+      <text
+        x="48"
+        y="334"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={13}
+      >
+        FC 工具结果是交互中间产物，不在这里；它在引擎处理完 FC 后回传 Omini。
       </text>
       {ARCHITECTURE_INPUTS.map((input: ArchitectureInput, index: number) => (
         <NodeBox
           key={input.title}
           x={inputXs[index]}
-          y={72}
-          w={330}
-          h={104}
+          y={350}
+          w={456}
+          h={100}
           title={`${input.index} ${input.title}`}
           lines={input.lines}
           fill={COLOR.inputFill}
           stroke={COLOR.inputStroke}
-          titleSize={19}
+          titleSize={18}
           lineSize={14}
         />
       ))}
 
       <NodeBox
         x={450}
-        y={244}
+        y={520}
         w={600}
         h={128}
         title="Qwen-Omni Realtime"
@@ -209,7 +339,25 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 750 196 L 750 244"
+        d="M 276 450 L 276 492 L 750 492"
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={2.2}
+      />
+      <path
+        d="M 750 450 L 750 492"
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={2.2}
+      />
+      <path
+        d="M 1220 450 L 1220 492 L 750 492"
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={2.2}
+      />
+      <path
+        d="M 750 492 L 750 520"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -218,7 +366,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <text
         x="48"
-        y="420"
+        y="690"
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
         fontSize={20}
@@ -229,7 +377,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <NodeBox
         x={48}
-        y={438}
+        y={708}
         w={320}
         h={112}
         title="语音输出"
@@ -240,7 +388,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <NodeBox
         x={420}
-        y={438}
+        y={708}
         w={1032}
         h={112}
         title="function_call 输出"
@@ -255,14 +403,14 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 750 372 L 750 405 L 208 405 L 208 438"
+        d="M 750 648 L 750 678 L 208 678 L 208 708"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
         markerEnd="url(#arch-arrow)"
       />
       <path
-        d="M 750 405 L 936 405 L 936 438"
+        d="M 750 678 L 936 678 L 936 708"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -271,7 +419,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <NodeBox
         x={48}
-        y={616}
+        y={888}
         w={320}
         h={92}
         title="PcmFeeder"
@@ -282,7 +430,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         lineSize={14}
       />
       <path
-        d="M 208 550 L 208 616"
+        d="M 208 820 L 208 888"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -292,7 +440,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       <g>
         <rect
           x={420}
-          y={586}
+          y={856}
           width={1032}
           height={84}
           rx={14}
@@ -302,7 +450,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         />
         <text
           x={440}
-          y={618}
+          y={888}
           fill={COLOR.ink}
           fontFamily={SANS_FONT}
           fontSize={19}
@@ -312,7 +460,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         </text>
         <text
           x={440}
-          y={646}
+          y={916}
           fill={COLOR.muted}
           fontFamily={SANS_FONT}
           fontSize={15}
@@ -321,7 +469,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         </text>
       </g>
       <path
-        d="M 936 550 L 936 586"
+        d="M 936 820 L 936 856"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -329,7 +477,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 420 628 L 388 628 L 388 1169"
+        d="M 420 898 L 400 898 L 400 1439"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -337,7 +485,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       {rowCenters.map((center: number) => (
         <path
           key={`dispatch-${center}`}
-          d={`M 388 ${center} L 420 ${center}`}
+          d={`M 400 ${center} L 420 ${center}`}
           fill="none"
           stroke={COLOR.arrow}
           strokeWidth={2.2}
@@ -383,7 +531,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
               mono
             />
             <path
-              d={`M 1452 ${rowCenters[index]} L 1474 ${rowCenters[index]}`}
+              d={`M 1452 ${rowCenters[index]} L 1470 ${rowCenters[index]}`}
               fill="none"
               stroke={COLOR.arrow}
               strokeWidth={2.2}
@@ -393,7 +541,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       })}
 
       <path
-        d="M 1474 764 L 1474 1320 L 1452 1320"
+        d="M 1470 1034 L 1470 1578 L 1452 1578"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -401,20 +549,56 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 208 708 L 208 728 L 24 728 L 24 1320 L 48 1320"
+        d="M 1468 141 L 1490 141 L 1490 1600"
+        fill="none"
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.8}
+        strokeDasharray="6 5"
+      />
+      <path
+        d="M 1490 764 L 1452 764"
+        fill="none"
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.8}
+        strokeDasharray="6 5"
+        markerEnd="url(#arch-arrow)"
+      />
+      <path
+        d="M 1490 1600 L 1452 1600"
+        fill="none"
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.8}
+        strokeDasharray="6 5"
+        markerEnd="url(#arch-arrow)"
+      />
+      <ArrowLabel
+        x={1100}
+        y={698}
+        text="人设规则 → FC 注册与规则快照"
+        fill={COLOR.personaStroke}
+      />
+      <ArrowLabel
+        x={1080}
+        y={1526}
+        text="形象 / 音色 / 空闲动作 → Vidu"
+        fill={COLOR.personaStroke}
+      />
+
+      <path
+        d="M 208 980 L 208 1000 L 24 1000 L 24 1578 L 48 1578"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
         markerEnd="url(#arch-arrow)"
       />
-      <ArrowLabel x={36} y={1030} text="音频" />
+      <ArrowLabel x={34} y={1300} text="音频" />
 
       <g>
         <rect
           x={48}
-          y={780}
+          y={1010}
           width={320}
-          height={150}
+          height={172}
           rx={14}
           fill="#fffdf6"
           stroke={COLOR.border}
@@ -423,7 +607,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         />
         <text
           x={68}
-          y={812}
+          y={1042}
           fill={COLOR.ink}
           fontFamily={SANS_FONT}
           fontSize={18}
@@ -431,31 +615,42 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         >
           FC 回执闭环
         </text>
-        <text x={68} y={840} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
+        <text x={68} y={1070} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
           处理完 FC → function_call_output
         </text>
-        <text x={68} y={862} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          → 回传 Omini 输入④
+        <text x={68} y={1092} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
+          conversation.item.create 回传 Omini
         </text>
-        <text x={68} y={884} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
+        <text x={68} y={1114} fill={COLOR.warnStroke} fontFamily={SANS_FONT} fontSize={14}>
+          这是交互中间产物，不是用户输入
+        </text>
+        <text x={68} y={1136} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
           已播报：不再 response.create
         </text>
-        <text x={68} y={906} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
+        <text x={68} y={1158} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
           未播报：response.create 续答
         </text>
       </g>
       <path
-        d="M 388 764 L 378 764 L 378 850 L 368 850"
+        d="M 400 1034 L 380 1034 L 380 1096 L 368 1096"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={1.8}
         strokeDasharray="6 6"
         markerEnd="url(#arch-arrow)"
       />
+      <path
+        d="M 368 1130 L 384 1130 L 384 584 L 450 584"
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={1.8}
+        strokeDasharray="4 4"
+        markerEnd="url(#arch-arrow)"
+      />
 
       <NodeBox
         x={48}
-        y={1276}
+        y={1534}
         w={1404}
         h={88}
         title="Vidu WebSocket 信令"
@@ -470,7 +665,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 750 1364 L 750 1404"
+        d="M 750 1622 L 750 1662"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -478,18 +673,18 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <NodeBox
         x={360}
-        y={1404}
+        y={1662}
         w={780}
         h={84}
         title="Vidu 数字人组件"
-        lines={['口型 / 动作 / 离线视频 / 参考图']}
+        lines={['形象 / 音色 / 口型 / 动作 / 离线视频 / 参考图 / 空闲动作']}
         fill={COLOR.viduFill}
         stroke={COLOR.viduStroke}
         titleSize={21}
         lineSize={15}
       />
       <path
-        d="M 750 1488 L 750 1528"
+        d="M 750 1746 L 750 1786"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -497,7 +692,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <NodeBox
         x={360}
-        y={1528}
+        y={1786}
         w={780}
         h={78}
         title="ARTC 主舞台（浏览器播放）"
@@ -509,20 +704,22 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <g>
-        <rect x="48" y="1638" width="16" height="16" rx="4" fill={COLOR.inputFill} stroke={COLOR.inputStroke} />
-        <text x="72" y="1651" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini 输入</text>
-        <rect x="176" y="1638" width="16" height="16" rx="4" fill={COLOR.omniFill} stroke={COLOR.omniStroke} />
-        <text x="200" y="1651" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini</text>
-        <rect x="276" y="1638" width="16" height="16" rx="4" fill={COLOR.outputFill} stroke={COLOR.outputStroke} />
-        <text x="300" y="1651" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>输出</text>
-        <rect x="366" y="1638" width="16" height="16" rx="4" fill={COLOR.fcFill} stroke={COLOR.fcStroke} />
-        <text x="390" y="1651" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>FC</text>
-        <rect x="446" y="1638" width="16" height="16" rx="4" fill={COLOR.engineFill} stroke={COLOR.engineStroke} />
-        <text x="470" y="1651" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>浏览器引擎</text>
-        <rect x="576" y="1638" width="16" height="16" rx="4" fill={COLOR.viduFill} stroke={COLOR.viduStroke} />
-        <text x="600" y="1651" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Vidu 控制 / 渲染</text>
-        <rect x="746" y="1638" width="16" height="16" rx="4" fill={COLOR.stageFill} stroke={COLOR.stageStroke} />
-        <text x="770" y="1651" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>ARTC 主舞台</text>
+        <rect x="48" y="1887" width="16" height="16" rx="4" fill={COLOR.personaFill} stroke={COLOR.personaStroke} />
+        <text x="72" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>人设</text>
+        <rect x="156" y="1887" width="16" height="16" rx="4" fill={COLOR.inputFill} stroke={COLOR.inputStroke} />
+        <text x="180" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini 输入</text>
+        <rect x="284" y="1887" width="16" height="16" rx="4" fill={COLOR.omniFill} stroke={COLOR.omniStroke} />
+        <text x="308" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini</text>
+        <rect x="384" y="1887" width="16" height="16" rx="4" fill={COLOR.outputFill} stroke={COLOR.outputStroke} />
+        <text x="408" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>输出</text>
+        <rect x="474" y="1887" width="16" height="16" rx="4" fill={COLOR.fcFill} stroke={COLOR.fcStroke} />
+        <text x="498" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>FC</text>
+        <rect x="554" y="1887" width="16" height="16" rx="4" fill={COLOR.engineFill} stroke={COLOR.engineStroke} />
+        <text x="578" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>浏览器引擎</text>
+        <rect x="684" y="1887" width="16" height="16" rx="4" fill={COLOR.viduFill} stroke={COLOR.viduStroke} />
+        <text x="708" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Vidu 控制 / 渲染</text>
+        <rect x="854" y="1887" width="16" height="16" rx="4" fill={COLOR.stageFill} stroke={COLOR.stageStroke} />
+        <text x="878" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>ARTC 主舞台</text>
       </g>
     </svg>
   );

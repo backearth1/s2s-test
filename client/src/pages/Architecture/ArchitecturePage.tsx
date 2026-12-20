@@ -12,6 +12,8 @@ import {
   ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_INPUTS,
   ARCHITECTURE_MECHANISMS,
+  ARCHITECTURE_PERSONA_FIELDS,
+  ARCHITECTURE_PERSONA_SUMMARY,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
   ARCHITECTURE_TITLE,
@@ -19,6 +21,7 @@ import {
   type ArchitectureFcSpec,
   type ArchitectureInput,
   type ArchitectureMechanism,
+  type ArchitecturePersonaField,
   type ViduMessageType,
 } from '@client/src/features/architecture/architecture-data';
 import {
@@ -107,7 +110,7 @@ const ArchitecturePage = () => {
           <div>
             <div className="text-[14px] font-medium">交互流程图</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">
-              Omini 输入 → 语音 / 四类 FC → 浏览器引擎 → Vidu 控制 → 数字人渲染
+              人设配置 → Omini 输入 → 语音 / 四类 FC → 浏览器引擎 → Vidu 控制 → 数字人渲染
             </div>
           </div>
           <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
@@ -117,6 +120,32 @@ const ArchitecturePage = () => {
         </div>
         <div className="overflow-x-auto bg-[#fbfaf6] p-2">
           <ArchitectureDiagram svgRef={svgRef} />
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-3">
+          <h2 className="font-display text-[18px] font-semibold">
+            人设定义与流程关系
+          </h2>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            {ARCHITECTURE_PERSONA_SUMMARY}
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {ARCHITECTURE_PERSONA_FIELDS.map((field: ArchitecturePersonaField) => (
+            <div key={field.title} className="panel rounded-lg p-4">
+              <div className="text-[13px] font-medium">{field.title}</div>
+              <div className="mt-2 space-y-0.5 font-mono text-[11px] text-muted-foreground">
+                {field.lines.map((line: string) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </div>
+              <div className="mt-2 text-[12px] font-medium text-foreground/80">
+                {field.target}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -177,10 +206,10 @@ const ArchitecturePage = () => {
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">Omini 输入</h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            会话开始时注入系统指令，运行中接收语音、可选视频和 FC 工具结果。
+            原始输入只有用户语音与可选视频；系统指令来自人设。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-3">
           {ARCHITECTURE_INPUTS.map((input: ArchitectureInput) => (
             <div key={input.title} className="panel rounded-lg p-4">
               <div className="flex items-center gap-2 text-[13px] font-medium">
@@ -201,7 +230,7 @@ const ArchitecturePage = () => {
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">关键机制</h2>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {ARCHITECTURE_MECHANISMS.map((item: ArchitectureMechanism) => (
             <div key={item.title} className="panel rounded-lg p-4">
               <div className="text-[13px] font-medium">{item.title}</div>
