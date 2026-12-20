@@ -1,17 +1,15 @@
 import {
   ARCHITECTURE_FC_SPECS,
-  ARCHITECTURE_INPUTS,
   ARCHITECTURE_MECHANISMS,
-  ARCHITECTURE_PERSONA_DRIVEN_PORTS,
-  ARCHITECTURE_PERSONA_SUMMARY,
+  ARCHITECTURE_PERSONA_CARDS,
+  ARCHITECTURE_SCENARIO,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
   ARCHITECTURE_TITLE,
   ARCHITECTURE_VIDU_MESSAGE_TYPES,
   type ArchitectureFcSpec,
-  type ArchitectureInput,
   type ArchitectureMechanism,
-  type ArchitecturePersonaDrivenPort,
+  type ArchitecturePersonaCard,
   type ViduMessageType,
 } from './architecture-data';
 
@@ -48,86 +46,79 @@ export function serializeArchitectureSvg(svg: SVGSVGElement | null): string {
   }
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', '1500');
-  clone.setAttribute('height', '1570');
+  clone.setAttribute('height', '1050');
   clone.removeAttribute('style');
   return new XMLSerializer().serializeToString(clone);
 }
 
-const MERMAID_DIAGRAM = `flowchart LR
-  subgraph IN["用户输入（原始输入）"]
+const MERMAID_DIAGRAM = `flowchart TB
+  subgraph INPUT["用户输入"]
     direction TB
-    I1["① 用户语音<br/>麦克风 → WebRTC 音频"]
-    I2["② 用户文字（可选）<br/>文字提问 → 同一 Omini 会话"]
-    I3["③ 可选视频<br/>摄像头帧 → WebRTC 视频轨"]
+    I1["① 说话<br/>麦克风实时收音"]
+    I2["② 打字<br/>文字提问进同一会话"]
+    I3["③ 摄像头（可选）<br/>默认关闭，可中途打开"]
   end
 
-  subgraph OMINI["Omini（Qwen-Omni Realtime）"]
+  subgraph PERSONA["开播前配置 · 人设 L2-Nancy"]
     direction TB
-    subgraph PERSONA["人设 s2s_persona（Omini 内部，不是用户输入）"]
-      direction TB
-      P1["人设文本 persona<br/>决定语音内容与表达"]
-      P2["动作 FC perform_action<br/>intent：每轮动作<br/>library：动作库随机 1 条"]
-      P3["离线视频规则 offlineVideos<br/>特殊要求 → 播放完整视频"]
-      P4["参考图规则 referenceImageRules<br/>特定物品 / 服装 → 参考图"]
-    end
-    DECIDE["Qwen-Omni 决策<br/>语音回复 + FC 调用（三类互不互斥）"]
-    FBRES["FC 工具结果（中间产物）<br/>function_call_output 回传 Omini<br/>不是用户输入"]
+    P1["说什么 · 人设文本<br/>站在卧室、面向镜头、简短爱撒娇"]
+    P2["做什么 · 动作描述<br/>正面站立开始，做完回到正面站立"]
+    P3["何时变化 · 动作库规则<br/>用户要求跳舞 → 随机 1 条"]
+    A1["形象图 ss8<br/>只交给 Vidu 渲染，不写进 Omini"]
   end
 
-  subgraph PORTS["Vidu 数字人端口（三类可同轮同时下发）"]
+  subgraph OMINI["Qwen-Omni Realtime（Omini）"]
     direction TB
-    V1["语音端口 · 24k PCM<br/>PcmFeeder → Vidu WS 音频"]
-    V2["动作端口 · perform_action<br/>type=9 动作：intent / library"]
-    V3["离线视频端口 · play_offline_video<br/>type=16 switch_avatar"]
-    V4["参考图端口 · trigger_reference_image<br/>type=11 prompt_operation"]
+    O1["说什么<br/>按人设文本回复 → 语音 PCM"]
+    O2["做什么<br/>每轮 1 次 perform_action<br/>普通回复=动作描述 / 命中规则=动作库随机"]
+    O3["何时变化<br/>离线视频 type16 / 参考图 type11<br/>人设配了规则才出现"]
   end
 
-  V0["Vidu WebSocket 信令<br/>type=1 conn_init / 5 / 7<br/>type=9 / 11 / 12 / 16 / 104"]
-  R["Vidu 数字人组件<br/>形象 / 音色 / 口型 / 动作 / 离线视频 / 参考图 / 空闲动作"]
-  A["ARTC 主舞台<br/>画面 + 声音"]
+  subgraph VIDU["Vidu 数字人"]
+    direction TB
+    V1["形象图 · ss8"]
+    V2["数字人组件<br/>口型 ← 语音 / 动作 ← type9"]
+    V3["ARTC 主舞台<br/>画面 + 声音"]
+  end
 
-  I1 --> DECIDE
-  I2 --> DECIDE
-  I3 --> DECIDE
+  I1 --> O1
+  I2 --> O1
+  I3 --> O1
+  P1 --> O1
+  P2 --> O2
+  P3 --> O2
+  A1 -. "不进 Omini" .-> V1
+  O1 --> V2
+  O2 --> V2
+  O3 --> V2
+  V1 --> V2
+  V2 --> V3
 
-  P1 --> DECIDE
-  P2 --> DECIDE
-  P3 --> DECIDE
-  P4 --> DECIDE
-
-  DECIDE --> V1
-  DECIDE --> V2
-  DECIDE --> V3
-  DECIDE --> V4
-
-  V1 --> V0
-  V2 --> V0
-  V3 --> V0
-  V4 --> V0
-  V0 --> R --> A
-
-  V1 -. "执行后回传" .-> FBRES
-  V2 -. "执行后回传" .-> FBRES
-  V3 -. "执行后回传" .-> FBRES
-  V4 -. "执行后回传" .-> FBRES
-  FBRES --> DECIDE`;
+  N["同一个请求：Nancy 用户说“跳个舞”<br/>语音：简短撒娇地回一句 → 动作：命中动作库随机 1 条 → 立即发 type9<br/>Vidu 用 ss8 形象同时出声 + 跳舞"]
+  O2 -.-> N
+  N -.-> V2`;
 
 export function buildArchitectureHtml(svgMarkup: string): string {
-  const personaCards: string = ARCHITECTURE_PERSONA_DRIVEN_PORTS.map(
-    (port: ArchitecturePersonaDrivenPort) => `
+  const personaCards: string = ARCHITECTURE_PERSONA_CARDS.map(
+    (card: ArchitecturePersonaCard) => `
       <div class="mini-card">
-        <div class="mini-title">${escapeHtml(port.personaTitle)} <code>${escapeHtml(port.personaField)}</code></div>
-        <div class="mini-line">${escapeHtml(port.defines)}</div>
-        <div class="mini-effect">${escapeHtml(port.effect)}</div>
-        <div class="mini-target">→ ${escapeHtml(port.portTitle)}（${escapeHtml(port.portType)}）</div>
+        <div class="mini-head">
+          <div class="mini-title">${escapeHtml(card.label)} · ${escapeHtml(card.title)}</div>
+          <span class="tag">${escapeHtml(card.target)}</span>
+        </div>
+        <code>${escapeHtml(card.field)}</code>
+        ${card.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
+        <p class="note-line">${escapeHtml(card.note)}</p>
       </div>`,
   ).join('');
 
-  const inputItems: string = ARCHITECTURE_INPUTS.map(
-    (input: ArchitectureInput) => `
+  const scenarioSteps: string = ARCHITECTURE_SCENARIO.steps.map(
+    (step, index: number) => `
       <div class="mini-card">
-        <div class="mini-title">${escapeHtml(input.index)} ${escapeHtml(input.title)}</div>
-        ${input.lines.map((line: string) => `<div class="mini-line">${escapeHtml(line)}</div>`).join('')}
+        <div class="mini-head">
+          <div class="mini-title"><span class="step-index">${index + 1}</span>${escapeHtml(step.label)}</div>
+        </div>
+        <p class="note-line">${escapeHtml(step.detail)}</p>
       </div>`,
   ).join('');
 
@@ -139,10 +130,10 @@ export function buildArchitectureHtml(svgMarkup: string): string {
           <code class="fc-name">${escapeHtml(spec.name)}</code>
         </div>
         <dl>
-          <div><dt>注册条件</dt><dd>${escapeHtml(spec.register)}</dd></div>
-          <div><dt>真实案例</dt><dd>${escapeHtml(spec.example)}</dd></div>
-          <div><dt>业务逻辑</dt><dd>${escapeHtml(spec.logic)}</dd></div>
-          <div><dt>Vidu 控制</dt><dd><code>${escapeHtml(spec.viduTitle)}</code> · ${escapeHtml(spec.viduLines.join('；'))}</dd></div>
+          <div><dt>何时出现</dt><dd>${escapeHtml(spec.when)}</dd></div>
+          <div><dt>例子</dt><dd>${escapeHtml(spec.example)}</dd></div>
+          <div><dt>规则</dt><dd>${escapeHtml(spec.logic)}</dd></div>
+          <div><dt>数字人收到</dt><dd><code>${escapeHtml(spec.viduTitle)}</code> · ${escapeHtml(spec.viduLines.join('；'))}</dd></div>
         </dl>
       </article>`,
   ).join('');
@@ -213,20 +204,28 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     }
     .diagram svg { display: block; width: 100%; height: auto; min-width: 0 !important; }
     .grid { display: grid; gap: 14px; }
-    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .note { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
-    .mini-effect { margin-top: 6px; color: var(--ink); font-size: 13px; }
-    .mini-target { margin-top: 6px; color: #a65a72; font-size: 12px; font-weight: 600; }
     .mini-card, .mechanism-card, .fc-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 16px;
     }
+    .mini-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .mini-title, .mechanism-title { font-weight: 650; margin-bottom: 6px; }
+    .tag {
+      display: inline-block;
+      border: 1px solid rgba(196, 138, 27, 0.35);
+      background: rgba(196, 138, 27, 0.12);
+      color: var(--amber);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 12px;
+    }
     .mini-line { color: var(--muted); font-size: 13px; }
+    .note-line { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
     .fc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .fc-index {
       display: inline-flex;
@@ -277,6 +276,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       color: var(--accent);
       font-size: 11px;
       font-weight: 700;
+      margin-right: 6px;
     }
     table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
     th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
@@ -284,11 +284,11 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     tr:last-child td { border-bottom: 0; }
     footer { margin-top: 36px; color: var(--muted); font-size: 12px; }
     @media (max-width: 900px) {
-      .grid-4, .grid-3, .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3, .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 620px) {
       .page { padding: 24px 16px 48px; }
-      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
       h1 { font-size: 28px; }
     }
     @media print {
@@ -308,21 +308,22 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     <h2>交互流程图</h2>
     <div class="diagram">${svgMarkup}</div>
 
-    <h2>Omini 内部的人设定义</h2>
-    <p class="note">${escapeHtml(ARCHITECTURE_PERSONA_SUMMARY)}</p>
-    <div class="grid grid-3">${personaCards}</div>
+    <h2>人设怎么写：L2-Nancy</h2>
+    <p class="note">人设文本决定说什么，动作描述决定每轮做什么，动作库规则决定何时变化；形象图不写进 Omini，但写文本和动作时要参考它。</p>
+    <div class="grid grid-2">${personaCards}</div>
 
-    <h2>用户输入</h2>
-    <p class="note">Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。</p>
-    <div class="grid grid-3">${inputItems}</div>
+    <h2>同一个请求怎么跑</h2>
+    <p class="note">${escapeHtml(ARCHITECTURE_SCENARIO.title)}</p>
+    <div class="grid grid-3">${scenarioSteps}</div>
 
-    <h2>三类 FC 业务逻辑（真实案例）</h2>
+    <h2>三个动作 FC 怎么分工</h2>
+    <p class="note">动作 FC 每轮固定存在；离线视频和参考图只有人设配置了对应规则才出现。三者可以同轮叠加，互不占用。</p>
     <div class="grid grid-2">${fcCards}</div>
 
-    <h2>关键机制</h2>
-    <div class="grid grid-4">${mechanismCards}</div>
+    <h2>关键点</h2>
+    <div class="grid grid-3">${mechanismCards}</div>
 
-    <h2>从启动到直播</h2>
+    <h2>启动顺序</h2>
     <div class="steps">${startupSteps}</div>
 
     <h2>Vidu 消息类型</h2>
@@ -342,36 +343,38 @@ export function buildArchitectureMarkdown(): string {
   lines.push(`# ${ARCHITECTURE_TITLE}`, '', ARCHITECTURE_SUBTITLE, '');
   lines.push('## 交互流程图', '', `${MARKDOWN_FENCE}mermaid`, MERMAID_DIAGRAM, MARKDOWN_FENCE, '');
 
-  lines.push('## Omini 内部的人设定义', '', ARCHITECTURE_PERSONA_SUMMARY, '');
-  ARCHITECTURE_PERSONA_DRIVEN_PORTS.forEach((port: ArchitecturePersonaDrivenPort) => {
-    lines.push(
-      `- **${port.personaTitle}（\`${port.personaField}\`）**：${port.defines}；${port.effect} → ${port.portTitle}（${port.portType}）`,
-    );
+  lines.push('## 人设怎么写：L2-Nancy', '');
+  lines.push('人设文本决定说什么，动作描述决定每轮做什么，动作库规则决定何时变化；形象图不写进 Omini，但写文本和动作时要参考它。', '');
+  ARCHITECTURE_PERSONA_CARDS.forEach((card: ArchitecturePersonaCard) => {
+    lines.push(`### ${card.label} · ${card.title}（\`${card.field}\`）`, '');
+    lines.push(`- 去向：${card.target}`);
+    card.lines.forEach((line: string) => lines.push(`- ${line}`));
+    lines.push(`- ${card.note}`, '');
+  });
+
+  lines.push('## 同一个请求怎么跑', '', `### ${ARCHITECTURE_SCENARIO.title}`, '');
+  ARCHITECTURE_SCENARIO.steps.forEach((step, index: number) => {
+    lines.push(`${index + 1}. **${step.label}**：${step.detail}`);
   });
   lines.push('');
 
-  lines.push('## 用户输入', '');
-  ARCHITECTURE_INPUTS.forEach((input: ArchitectureInput) => {
-    lines.push(`- **${input.index} ${input.title}**：${input.lines.join('；')}`);
-  });
-  lines.push('', '> Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。', '');
-
-  lines.push('## 三类 FC 业务逻辑（真实案例）', '');
+  lines.push('## 三个动作 FC 怎么分工', '');
+  lines.push('动作 FC 每轮固定存在；离线视频和参考图只有人设配置了对应规则才出现。三者可以同轮叠加，互不占用。', '');
   ARCHITECTURE_FC_SPECS.forEach((spec: ArchitectureFcSpec, index: number) => {
     lines.push(`### ${index + 1}. \`${spec.name}\``, '');
-    lines.push(`- 注册条件：${spec.register}`);
-    lines.push(`- 真实案例：${spec.example}`);
-    lines.push(`- 业务逻辑：${spec.logic}`);
-    lines.push(`- Vidu 控制：\`${spec.viduTitle}\` — ${spec.viduLines.join('；')}`, '');
+    lines.push(`- 何时出现：${spec.when}`);
+    lines.push(`- 例子：${spec.example}`);
+    lines.push(`- 规则：${spec.logic}`);
+    lines.push(`- 数字人收到：\`${spec.viduTitle}\` — ${spec.viduLines.join('；')}`, '');
   });
 
-  lines.push('## 关键机制', '');
+  lines.push('## 关键点', '');
   ARCHITECTURE_MECHANISMS.forEach((item: ArchitectureMechanism) => {
     lines.push(`- **${item.title}**：${item.detail}`);
   });
   lines.push('');
 
-  lines.push('## 从启动到直播', '');
+  lines.push('## 启动顺序', '');
   lines.push(ARCHITECTURE_STARTUP_STEPS.map((step: string, index: number) => `${index + 1}. ${step}`).join('\n'), '');
 
   lines.push('## Vidu 消息类型', '', '| 类型 | 名称 | 说明 |', '|---|---|---|');

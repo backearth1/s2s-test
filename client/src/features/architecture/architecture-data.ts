@@ -1,32 +1,44 @@
 export interface ArchitectureInput {
   index: string;
   title: string;
-  lines: string[];
+  detail: string;
 }
 
-export interface ArchitecturePersonaDrivenPort {
-  id: string;
-  personaTitle: string;
-  personaField: string;
-  defines: string;
-  effect: string;
-  arrowLabel: string;
-  portTitle: string;
-  portType: string;
-  portLines: string[];
-  realCase: string;
+export interface ArchitecturePersonaCard {
+  id: 'voice' | 'action' | 'rules' | 'avatar';
+  label: string;
+  title: string;
+  field: string;
+  target: string;
+  lines: string[];
+  note: string;
+}
+
+export interface ArchitectureFlowRow {
+  id: 'voice' | 'action' | 'special';
+  title: string;
+  badge: string;
+  lines: string[];
 }
 
 export interface ArchitectureFcSpec {
   id: string;
   name: string;
-  register: string;
+  when: string;
   example: string;
   logic: string;
-  diagramCase: string;
-  route: string;
   viduTitle: string;
   viduLines: string[];
+}
+
+export interface ArchitectureScenarioStep {
+  label: string;
+  detail: string;
+}
+
+export interface ArchitectureScenario {
+  title: string;
+  steps: ArchitectureScenarioStep[];
 }
 
 export interface ArchitectureMechanism {
@@ -40,178 +52,207 @@ export interface ViduMessageType {
   detail: string;
 }
 
+export interface ArchitectureViduPanel {
+  imageTitle: string;
+  imageLines: string[];
+  renderTitle: string;
+  renderLines: string[];
+  stageTitle: string;
+  stageLine: string;
+  timingNote: string;
+  timingLines: string[];
+}
+
 export const ARCHITECTURE_TITLE = 'S2 + Omini 流程架构';
 
 export const ARCHITECTURE_SUBTITLE =
-  'S2 + Omini 的真实交互流程：人设定义写在 Omini 内部；动作 FC 合并为 perform_action，每轮必须且只能调用一次；动作 FC、离线视频、参考图互不互斥，可同轮同时下发到 Vidu 的不同端口。';
-
-export const ARCHITECTURE_PERSONA_SUMMARY =
-  '人设不是外部输入，而是写在 Omini 内部的决策配置：persona 文本决定语音内容；perform_action 的 intent 模式生成每轮动作，library 模式命中动作库规则后随机下发；离线视频、参考图规则各自独立触发，与动作 FC 互不互斥。';
-
-export const ARCHITECTURE_PERSONA_DRIVEN_PORTS: ArchitecturePersonaDrivenPort[] = [
-  {
-    id: 'voice',
-    personaTitle: '人设文本',
-    personaField: 'persona',
-    defines: '角色设定 / 语气 / 边界',
-    effect: '决定 Omini 输出语音的内容与表达方式',
-    arrowLabel: '语音内容',
-    portTitle: '语音端口 · 24k PCM',
-    portType: '音频',
-    portLines: ['PcmFeeder → Vidu WS 音频轨', '口型 / 声音统一由 ARTC 输出'],
-    realCase: '由 persona 文本决定说什么、怎么说',
-  },
-  {
-    id: 'perform-action',
-    personaTitle: '动作 FC',
-    personaField: 'intentActionDescription / actionLibraryRules',
-    defines: '每轮必须且只能调用 1 次 perform_action',
-    effect: 'intent：模型生成每轮动作；library：命中动作库规则随机选 1 条',
-    arrowLabel: '动作 FC',
-    portTitle: '动作端口 · perform_action',
-    portType: 'type=9 动作',
-    portLines: ['mode=intent：模型生成每轮动作描述', 'mode=library：动作库随机 1 条'],
-    realCase: '真实：sit 转圈 / L2-Nancy 跳舞随机动作',
-  },
-  {
-    id: 'play-offline-video',
-    personaTitle: '离线视频规则',
-    personaField: 'offlineVideos',
-    defines: '触发条件 + 完整离线视频',
-    effect: '触发特殊要求时播放完整离线视频（如跳一段完整舞蹈）',
-    arrowLabel: '离线视频',
-    portTitle: '离线视频端口 · play_offline_video',
-    portType: 'type=16 switch_avatar',
-    portLines: ['switch_videos:[签名 URL]', '与动作 FC、参考图互不互斥'],
-    realCase: '当前 5 条人设未配置 offlineVideos',
-  },
-  {
-    id: 'trigger-reference-image',
-    personaTitle: '参考图规则',
-    personaField: 'referenceImageRules',
-    defines: '触发条件 + 参考图候选',
-    effect: '触发特定物品 / 服装时下发参考图（如换衣服）',
-    arrowLabel: '参考图',
-    portTitle: '参考图端口 · trigger_reference_image',
-    portType: 'type=11 prompt_operation',
-    portLines: ['kind=object · user_text=拿起并展示…', '仅 Vidu S3；等 type=12 / 104'],
-    realCase: '历史记录：参考图已生效 · 手持物品',
-  },
-];
+  '以 L2-Nancy 为例：人设决定说什么、做什么、何时变化；形象图只交给 Vidu 渲染，不写进 Omini。';
 
 export const ARCHITECTURE_INPUTS: ArchitectureInput[] = [
+  { index: '①', title: '说话', detail: '麦克风实时收音' },
+  { index: '②', title: '打字', detail: '文字提问进同一会话' },
+  { index: '③', title: '摄像头（可选）', detail: '默认关闭，可中途打开' },
+];
+
+export const ARCHITECTURE_PERSONA_CARDS: ArchitecturePersonaCard[] = [
   {
-    index: '①',
-    title: '用户语音',
-    lines: ['麦克风 → WebRTC 音频流'],
+    id: 'voice',
+    label: '说什么',
+    title: '人设文本',
+    field: 'persona',
+    target: '写进 Omini · 决定语音',
+    lines: ['站在卧室，面向镜头', '说话简短、爱撒娇', '会冲镜头打趣、踢腿'],
+    note: 'Omini 按这段文字决定语气和内容，再输出语音让数字人开口。',
   },
   {
-    index: '②',
-    title: '用户文字（可选）',
-    lines: ['文字提问 → 同一 Omini 会话'],
+    id: 'action',
+    label: '做什么',
+    title: '动作描述',
+    field: 'intentActionDescription',
+    target: '写进 perform_action · 每轮 1 次',
+    lines: ['从正面站立开始', '做完回到正面站立', '双手自然下放'],
+    note: '普通回复每轮都按这段描述生成动作；动作要和形象当前的站姿对得上。',
   },
   {
-    index: '③',
-    title: '可选视频',
-    lines: ['摄像头帧 → WebRTC 视频轨', '默认关闭，会话中可开关'],
+    id: 'rules',
+    label: '何时变化',
+    title: '动作库规则',
+    field: 'actionLibraryRules',
+    target: '命中后走 library 分支',
+    lines: ['用户要求跳舞', '可反复要求，每次都触发', '随机 1 条跳舞动作'],
+    note: '没命中动作库时走动作描述；命中后改为从动作库随机选 1 条。',
+  },
+  {
+    id: 'avatar',
+    label: '形象图',
+    title: 'Vidu 形象',
+    field: 'avatarId / avatarLabel',
+    target: '只交给 Vidu · 不进 Omini',
+    lines: ['Nancy 的形象 ss8', '正面站立的卧室画面', '写文本 / 动作时要参考'],
+    note: '形象图不写进 Omini 上下文；但它决定镜头里能看到什么。写人设文本和动作描述时要按这个形象来写，所以动作要求从正面站立开始、回到正面站立。',
   },
 ];
+
+export const ARCHITECTURE_OMINI_ROWS: ArchitectureFlowRow[] = [
+  {
+    id: 'voice',
+    title: '说什么',
+    badge: '语音 PCM',
+    lines: [
+      '按人设文本决定内容与语气',
+      'Nancy：简短、撒娇，会冲镜头打趣',
+      '语音走音频轨，驱动数字人口型',
+    ],
+  },
+  {
+    id: 'action',
+    title: '做什么',
+    badge: 'type9 动作',
+    lines: [
+      '每轮调用 1 次 perform_action',
+      '普通回复：按动作描述生成（正面站立 → 回到正面站立）',
+      '用户要求跳舞：命中动作库规则 → 随机 1 条',
+      'FC 结果返回就发 type9，不等语音',
+    ],
+  },
+  {
+    id: 'special',
+    title: '何时变化',
+    badge: 'type16 / type11',
+    lines: [
+      '离线视频：命中要求 → 播整段视频；Nancy 未配置',
+      '参考图：换衣 / 拿物品 / 换背景 → 下发参考图（仅 S3）；Nancy 未配置',
+    ],
+  },
+];
+
+export const ARCHITECTURE_SCENARIO: ArchitectureScenario = {
+  title: 'L2-Nancy · 用户说“跳个舞”',
+  steps: [
+    {
+      label: '语音',
+      detail: 'Nancy 用简短、撒娇的口吻回一句',
+    },
+    {
+      label: '动作',
+      detail: '命中“要求跳舞” → perform_action 随机 1 条 → 立即发 type9',
+    },
+    {
+      label: '画面',
+      detail: 'Vidu 用 ss8 形象同时出声 + 跳舞',
+    },
+  ],
+};
+
+export const ARCHITECTURE_VIDU_PANEL: ArchitectureViduPanel = {
+  imageTitle: '形象图 · ss8',
+  imageLines: ['来自人设的形象图', '不经过 Omini，只给 Vidu 渲染'],
+  renderTitle: '数字人组件',
+  renderLines: [
+    '口型 ← 语音 PCM',
+    '身体动作 ← type9',
+    '特殊内容 ← type16 / type11',
+    '当前 Nancy 只用到口型 + 动作',
+  ],
+  stageTitle: 'ARTC 主舞台',
+  stageLine: '用户看到 Nancy 边说话边跳舞',
+  timingNote: '动作为什么能先到',
+  timingLines: ['Vidu 动作渲染比声音慢', '所以 FC 返回就直接发 type9'],
+};
 
 export const ARCHITECTURE_FC_SPECS: ArchitectureFcSpec[] = [
   {
     id: 'perform-action',
     name: 'perform_action',
-    register:
-      '人设始终注册动作 FC；intentActionDescription 作为工具描述；actionLibraryRules 非空时启用 library 模式',
+    when: '每轮固定存在',
     example:
-      '真实会话 sit：「从椅子上站起来转了个圈」；L2-Nancy：「跳舞 → 跟着节奏左右摇摆身体，双臂自然摆动，面带微笑」',
+      'Nancy 普通回复：从正面站立开始，做完回到正面站立；用户说“跳个舞”：命中动作库，随机一条跳舞动作',
     logic:
-      '每轮必须且只能调用 1 次；mode=intent 生成 2~40 字动作描述；mode=library 按 rule_index 从动作库随机选 1 条；FC 结果返回后立即发 type9，不等 Omini 音频 / 首句（Vidu 动作渲染时延大于声音，提前下发让动作先到位）。',
-    diagramCase: 'intent：sit 转圈；library：L2-Nancy 跳舞随机动作',
-    route: '每轮 1 次 → FC 结果返回 → 立即下发 type9',
+      '每轮必须且只能调用 1 次。平时按动作描述生成（intent）；命中动作库规则时改为随机选 1 条（library）。FC 结果返回后立即发 type9，不等语音。',
     viduTitle: 'type=9 动作',
-    viduLines: [
-      'content=动作描述 / 动作库随机动作',
-      '每轮只发 1 个动作，与离线视频 / 参考图可同轮共存',
-    ],
+    viduLines: ['动作描述或动作库随机动作', 'Vidu 用 ss8 形象渲染动作'],
   },
   {
     id: 'play-offline-video',
     name: 'play_offline_video',
-    register:
-      '人设 offlineVideos 非空；当前 5 条人设均为空，该类 FC 尚未注册',
-    example: '暂无真实触发案例：当前项目 5 条人设的 offlineVideos 都为空',
+    when: '人设配了离线视频规则才出现；Nancy 未配置',
+    example:
+      '例：用户要求“完整跳一遍这支舞”，人设里配了对应视频 → 直接播放整段视频',
     logic:
-      '命中特殊要求（如跳一段完整舞蹈）时调用；按 video_index 取对应离线视频签名 URL，立即发 type16 switch_avatar；不占用动作锁，也不清空动作队列，可与动作 FC、参考图同轮同时下发。',
-    diagramCase: '当前 5 条人设均未配置 offlineVideos',
-    route: '特殊要求 → 立即播放完整视频',
-    viduTitle: 'type=16 switch_avatar',
-    viduLines: ['avatar_id +', 'switch_videos:[签名 URL]', '当前项目暂无真实视频样例'],
+      '按触发条件命中后，播放人设里保存的完整离线视频；不占用动作，每轮动作仍可同时存在。当前 5 条人设都没有配置。',
+    viduTitle: 'type=16 离线视频',
+    viduLines: ['播放视频签名地址', '播完回到数字人画面'],
   },
   {
     id: 'trigger-reference-image',
     name: 'trigger_reference_image',
-    register:
-      '人设 referenceImageRules 非空；当前 5 条人设未配置，历史会话触发过手持物品',
+    when: '人设配了参考图规则才出现；仅 Vidu S3；Nancy 未配置',
     example:
-      '真实记录（2026-12-18，avatar ss4）：参考图已生效 · 手持物品；图集真实图片 844c3e725c45fe63b0693f969046e5fc.jpeg',
+      '例：用户说“把外套递给我” → 下发图集里的外套图，并带指令“拿起并展示参考图中的物品”；历史会话跑通过手持物品',
     logic:
-      '触发特定物品 / 服装（如换衣服）时，按 rule_index 取规则并随机选 1 张候选图，按 imageId 取 data URI（会话内缓存）；直接发 type11 prompt_operation，等 type12 ack / type104 最终结果；仅 S3 支持。不占用动作锁，也不清空动作队列。',
-    diagramCase: '历史记录（ss4）：参考图已生效 · 手持物品',
-    route: '特定物品 / 服装 → 随机选图 → 直接下发 → 等 12 / 104',
-    viduTitle: 'type=11 prompt_operation',
+      '按触发条件随机选 1 张参考图，带对应指令发给 Vidu，等 Vidu 确认生效；不占用动作。',
+    viduTitle: 'type=11 参考图',
     viduLines: [
-      'kind="object" · op_type="switch"',
-      'user_text="拿起并展示参考图中的物品"',
-      '仅 Vidu S3 支持',
+      '类别：服装 / 手持物品 / 背景',
+      '指令如“换上参考图中的服装”',
+      '仅 Vidu S3，等 Vidu 确认生效',
     ],
   },
 ];
 
 export const ARCHITECTURE_MECHANISMS: ArchitectureMechanism[] = [
   {
-    title: '动作 FC 合并',
+    title: '形象图不写进 Omini',
     detail:
-      'perform_action 一个 FC 两种模式：intent 生成每轮动作，library 命中动作库规则后随机选 1 条；每轮必须且只能调用 1 次。',
+      '人设的形象图只交给 Vidu 渲染；但写人设文本和动作描述时要参考它，否则动作和画面里的站姿、景别会对不上。',
   },
   {
-    title: '三类 FC 互不互斥',
+    title: '动作不等语音',
     detail:
-      '动作 FC、离线视频、参考图没有共享锁，可同轮同时下发；动作锁只约束 perform_action 自身。',
+      'perform_action 返回就发 type9；Vidu 动作渲染执行比声音慢，提前下发让动作先到位。',
   },
   {
-    title: '动作库依赖动作 FC',
+    title: '三类 FC 可以同轮叠加',
     detail:
-      '不存在只配置动作库、不开动作 FC 的人设；动作库规则是 perform_action 的 library 分支，服务端强制动作 FC 始终开启。',
-  },
-  {
-    title: '端口与类型',
-    detail:
-      '语音走 24k PCM；动作 / 动作库走 type=9；离线视频走 type=16；参考图走 type=11（仅 S3）。',
-  },
-  {
-    title: 'FC 结果是中间产物',
-    detail:
-      'function_call_output 在 FC 执行后通过 conversation.item.create 回传 Omini，不是原始用户输入；本轮已播报时不再 response.create。',
+      '动作每轮 1 次；离线视频、参考图命中时各自下发，不互相占用，也不清空动作。',
   },
 ];
 
 export const ARCHITECTURE_STARTUP_STEPS: string[] = [
-  'POST /api/s2s/sessions',
-  '读取人设：动作 FC / 规则快照 / Vidu 参数',
-  '创建 Vidu 组件会话',
-  '浏览器 Vidu WS conn_init',
-  'ARTC 订阅数字人画面',
-  'Qwen WebRTC 建连 → live',
+  '保存人设：形象图 + 人设文本 + 动作描述 + 特殊规则',
+  '创建 Vidu 会话，带入选定形象',
+  '浏览器连 Vidu 信令与 ARTC 主舞台',
+  '把人设写进 Omini：文本进 instructions，动作描述与规则进 tools',
+  '开始对话：说什么、做什么、何时变化同时生效',
 ];
 
 export const ARCHITECTURE_VIDU_MESSAGE_TYPES: ViduMessageType[] = [
-  { type: '1', label: 'conn_init', detail: 'Vidu 信令建连后初始化' },
-  { type: '5', label: '挂断', detail: '用户挂断或 60 秒空闲自动挂断' },
-  { type: '7', label: '打断', detail: '用户重新说话、手动打断' },
-  { type: '9', label: '动作', detail: 'perform_action（intent / library）/ 手动动作测试' },
-  { type: '11', label: '参考图', detail: 'S3 prompt_operation，等 type=12 / 104' },
-  { type: '12', label: '参考图 ack', detail: 'type=11 的中间回执' },
-  { type: '16', label: '离线视频', detail: 'switch_avatar，切换播放离线视频' },
-  { type: '104', label: '最终结果', detail: '离线视频 / 参考图等操作结果' },
+  { type: '1', label: 'conn_init', detail: '建立 Vidu 信令连接' },
+  { type: '5', label: '挂断', detail: '结束会话，释放 ARTC' },
+  { type: '7', label: '打断', detail: '用户重新说话或手动打断' },
+  { type: '9', label: '动作', detail: '每轮动作 / 动作库随机动作' },
+  { type: '11', label: '参考图', detail: '下发服装 / 物品 / 背景图' },
+  { type: '12', label: '参考图回执', detail: 'Vidu 已收到参考图' },
+  { type: '16', label: '离线视频', detail: '切换播放整段离线视频' },
+  { type: '104', label: '最终结果', detail: '离线视频 / 参考图操作完成' },
 ];

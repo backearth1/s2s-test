@@ -10,18 +10,16 @@ import { toast } from 'sonner';
 import ArchitectureDiagram from '@client/src/features/architecture/architecture-diagram';
 import {
   ARCHITECTURE_FC_SPECS,
-  ARCHITECTURE_INPUTS,
   ARCHITECTURE_MECHANISMS,
-  ARCHITECTURE_PERSONA_DRIVEN_PORTS,
-  ARCHITECTURE_PERSONA_SUMMARY,
+  ARCHITECTURE_PERSONA_CARDS,
+  ARCHITECTURE_SCENARIO,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
   ARCHITECTURE_TITLE,
   ARCHITECTURE_VIDU_MESSAGE_TYPES,
   type ArchitectureFcSpec,
-  type ArchitectureInput,
   type ArchitectureMechanism,
-  type ArchitecturePersonaDrivenPort,
+  type ArchitecturePersonaCard,
   type ViduMessageType,
 } from '@client/src/features/architecture/architecture-data';
 import {
@@ -73,7 +71,7 @@ const ArchitecturePage = () => {
             <h1 className="font-display text-[24px] font-semibold">流程架构</h1>
           </div>
           <p className="mt-1 max-w-[760px] text-[13px] text-muted-foreground">
-            {ARCHITECTURE_SUBTITLE} 当前页可直接导出 HTML、Markdown 与 SVG，用于导入飞书文档。
+            {ARCHITECTURE_SUBTITLE} 当前页可直接导出 HTML、Markdown 与 SVG。
           </p>
         </div>
 
@@ -106,16 +104,16 @@ const ArchitecturePage = () => {
       </header>
 
       <section className="panel overflow-hidden rounded-xl" aria-label="S2 与 Omini 交互流程图">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div>
             <div className="text-[14px] font-medium">交互流程图</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">
-              用户输入 → Omini 内部人设决策 → 语音 / 三类 FC 端口 → Vidu 控制 → 数字人渲染
+              用户输入 → 人设决定说什么 / 做什么 / 何时变化 → Vidu 按人设形象渲染
             </div>
           </div>
           <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-status-ok" aria-hidden="true" />
-            动作 FC 每轮 1 次；动作 / 离线视频 / 参考图互不互斥
+            以 L2-Nancy 为例
           </div>
         </div>
         <div className="overflow-x-auto bg-[#fbfaf6] p-2">
@@ -126,33 +124,37 @@ const ArchitecturePage = () => {
       <section>
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">
-            Omini 内部的人设定义
+            人设怎么写：L2-Nancy
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            {ARCHITECTURE_PERSONA_SUMMARY}
+            人设文本决定说什么，动作描述决定每轮做什么，动作库规则决定何时变化；形象图不写进 Omini，但写文本和动作时要参考它。
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {ARCHITECTURE_PERSONA_DRIVEN_PORTS.map((port: ArchitecturePersonaDrivenPort) => (
-            <div key={port.id} className="panel rounded-lg p-4">
-              <div className="flex flex-wrap items-baseline gap-1.5 text-[13px] font-medium">
-                {port.personaTitle}
-                <code className="break-all font-mono text-[11px] text-muted-foreground">
-                  {port.personaField}
-                </code>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {ARCHITECTURE_PERSONA_CARDS.map((card: ArchitecturePersonaCard) => (
+            <div key={card.id} className="panel rounded-lg p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[14px] font-medium">{card.label}</span>
+                  <span className="text-[12px] text-muted-foreground">
+                    {card.title}
+                  </span>
+                </div>
+                <span className="rounded-md border border-status-warn/35 bg-status-warn/10 px-2 py-0.5 text-[11px] font-medium text-status-warn">
+                  {card.target}
+                </span>
               </div>
-              <div className="mt-2 text-[12px] text-muted-foreground">
-                {port.defines}
-              </div>
-              <div className="mt-1.5 text-[12px] text-foreground/90">
-                {port.effect}
-              </div>
-              <div className="mt-2 text-[12px] font-medium text-status-warn">
-                → {port.portTitle}（{port.portType}）
-              </div>
-              <div className="mt-1 text-[11px] text-muted-foreground">
-                真实案例：{port.realCase}
-              </div>
+              <code className="mt-2 block break-all font-mono text-[11px] text-muted-foreground">
+                {card.field}
+              </code>
+              <ul className="mt-2.5 space-y-1 text-[12px] text-foreground/90">
+                {card.lines.map((line: string) => (
+                  <li key={line}>· {line}</li>
+                ))}
+              </ul>
+              <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
+                {card.note}
+              </p>
             </div>
           ))}
         </div>
@@ -161,10 +163,39 @@ const ArchitecturePage = () => {
       <section>
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">
-            三类 FC 业务逻辑（真实案例）
+            同一个请求怎么跑
+          </h2>
+        </div>
+        <div className="panel rounded-lg p-4">
+          <div className="text-[13px] font-medium">{ARCHITECTURE_SCENARIO.title}</div>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            {ARCHITECTURE_SCENARIO.steps.map((step, index: number) => (
+              <div
+                key={step.label}
+                className="rounded-lg border border-border bg-muted/25 p-3"
+              >
+                <div className="flex items-center gap-2 text-[12px] font-medium">
+                  <span className="tnum flex h-5 w-5 items-center justify-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary">
+                    {index + 1}
+                  </span>
+                  {step.label}
+                </div>
+                <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
+                  {step.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-3">
+          <h2 className="font-display text-[18px] font-semibold">
+            三个动作 FC 怎么分工
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            perform_action 已合并意图动作与动作库两种模式，每轮必须且只能调用一次；离线视频、参考图与动作 FC 互不互斥，可同轮同时下发。案例取自当前项目的人设、动作库、图集和历史会话。
+            动作 FC 每轮固定存在；离线视频和参考图只有人设配置了对应规则才出现。三者可以同轮叠加，互不占用。
           </p>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
@@ -182,20 +213,20 @@ const ArchitecturePage = () => {
                 </code>
               </div>
               <dl className="mt-3 grid gap-2 text-[12px]">
-                <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted-foreground">注册条件</dt>
-                  <dd className="break-words text-foreground/90">{spec.register}</dd>
+                <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                  <dt className="text-muted-foreground">何时出现</dt>
+                  <dd className="break-words text-foreground/90">{spec.when}</dd>
                 </div>
-                <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted-foreground">真实案例</dt>
+                <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                  <dt className="text-muted-foreground">例子</dt>
                   <dd className="break-words text-status-warn">{spec.example}</dd>
                 </div>
-                <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted-foreground">业务逻辑</dt>
+                <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                  <dt className="text-muted-foreground">规则</dt>
                   <dd className="break-words text-foreground/90">{spec.logic}</dd>
                 </div>
-                <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted-foreground">Vidu 控制</dt>
+                <div className="grid grid-cols-[68px_minmax(0,1fr)] gap-2">
+                  <dt className="text-muted-foreground">数字人收到</dt>
                   <dd className="break-words text-foreground/90">
                     <code className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] text-primary">
                       {spec.viduTitle}
@@ -213,33 +244,9 @@ const ArchitecturePage = () => {
 
       <section>
         <div className="mb-3">
-          <h2 className="font-display text-[18px] font-semibold">用户输入</h2>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。
-          </p>
+          <h2 className="font-display text-[18px] font-semibold">关键点</h2>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          {ARCHITECTURE_INPUTS.map((input: ArchitectureInput) => (
-            <div key={input.title} className="panel rounded-lg p-4">
-              <div className="flex items-center gap-2 text-[13px] font-medium">
-                <span className="tnum text-status-flow">{input.index}</span>
-                {input.title}
-              </div>
-              <div className="mt-2 space-y-0.5 text-[12px] text-muted-foreground">
-                {input.lines.map((line: string) => (
-                  <div key={line}>{line}</div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        <div className="mb-3">
-          <h2 className="font-display text-[18px] font-semibold">关键机制</h2>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {ARCHITECTURE_MECHANISMS.map((item: ArchitectureMechanism) => (
             <div key={item.title} className="panel rounded-lg p-4">
               <div className="text-[13px] font-medium">{item.title}</div>
@@ -253,7 +260,7 @@ const ArchitecturePage = () => {
 
       <section>
         <div className="mb-3">
-          <h2 className="font-display text-[18px] font-semibold">从启动到直播</h2>
+          <h2 className="font-display text-[18px] font-semibold">启动顺序</h2>
         </div>
         <div className="panel flex flex-wrap items-center gap-2 rounded-lg p-4">
           {ARCHITECTURE_STARTUP_STEPS.map((step: string, index: number) => (
@@ -297,7 +304,7 @@ const ArchitecturePage = () => {
       </section>
 
       <footer className="rounded-lg border border-dashed border-border px-4 py-3 text-[11px] text-muted-foreground">
-        导出文件包含「{ARCHITECTURE_TITLE}」流程图、三类 FC 业务逻辑与真实案例、关键机制、启动链路与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
+        导出文件包含「{ARCHITECTURE_TITLE}」流程图、L2-Nancy 人设示例、请求走查、三个动作 FC、关键点、启动顺序与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
       </footer>
     </div>
   );
