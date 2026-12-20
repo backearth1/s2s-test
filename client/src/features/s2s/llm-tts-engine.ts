@@ -697,8 +697,28 @@ export class LlmTtsSessionEngine {
       result = `本轮已触发动作 function（${this.turnActionToolName}），跳过 ${name}`;
     } else if (name === 'perform_action') {
       this.turnHasFunctionAction = true;
-      const mode = readString(args, 'mode').trim() || 'intent';
-      if (mode === 'library') {
+      const description = readString(args, 'description').trim();
+      if (description.length >= 2 && description.length <= 40) {
+        if (this.actsFired < Math.max(1, this.actionMax)) {
+          this.actsFired += 1;
+          this.actions += 1;
+          this.pushAction(`来自 FC · ${description}`);
+          this.queueAction(description);
+          this.turnActionTriggered = true;
+          this.turnActionToolName = name;
+          result = 'done';
+        } else {
+          result = '本轮动作已达上限，未执行';
+        }
+      } else {
+        this.pushSystem(`函数调用参数无效 · ${rawArgs.slice(0, 80)}`);
+        result = '动作描述无效';
+      }
+    } else if (name === 'trigger_action_library') {
+      if (this.turnActionTriggered) {
+        result = `本轮已触发动作 function（${this.turnActionToolName}），跳过 ${name}`;
+      } else {
+        this.turnHasFunctionAction = true;
         const ruleIndex = resolveRuleIndex(
           args.rule_index,
           this.actionLibraryRules.length,
@@ -733,26 +753,6 @@ export class LlmTtsSessionEngine {
           this.turnActionToolName = name;
           result = 'done';
         }
-      } else if (mode === 'intent') {
-        const description = readString(args, 'description').trim();
-        if (description.length >= 2 && description.length <= 40) {
-          if (this.actsFired < Math.max(1, this.actionMax)) {
-            this.actsFired += 1;
-            this.actions += 1;
-            this.pushAction(`来自 FC · ${description}`);
-            this.queueAction(description);
-            this.turnActionTriggered = true;
-            this.turnActionToolName = name;
-            result = 'done';
-          } else {
-            result = '本轮动作已达上限，未执行';
-          }
-        } else {
-          this.pushSystem(`函数调用参数无效 · ${rawArgs.slice(0, 80)}`);
-          result = '动作描述无效';
-        }
-      } else {
-        result = '动作模式无效，应为 intent 或 library';
       }
     } else if (name === 'play_offline_video') {
       const videoIndex = resolveRuleIndex(

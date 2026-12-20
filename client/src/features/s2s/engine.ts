@@ -58,14 +58,13 @@ function extractTextToolCalls(raw: string): {
 } {
   const calls: TextToolCall[] = [];
   const invokePattern =
-    /<invoke\s+name=["']?([^"'>\s]+)["']?\s*>([\s\S]*?)<\/invoke>/gi;
+    /<invoke(?:\s+name=["']?([^"'>\s]+)["']?)?\s*>([\s\S]*?)<\/invoke>/gi;
   let text = raw.replace(
     invokePattern,
-    (match: string, name: string, body: string) => {
+    (match: string, name: string | undefined, body: string) => {
       void match;
-      if (name.trim()) {
-        calls.push({ name: name.trim(), arguments: body.trim() });
-      }
+      const toolName = (name ?? '').trim() || 'perform_action';
+      calls.push({ name: toolName, arguments: body.trim() });
       return ' ';
     },
   );
@@ -1001,8 +1000,28 @@ export class S2SSessionEngine {
       result = `本轮已触发动作 function（${this.turnActionToolName}），跳过 ${name}`;
     } else if (name === 'perform_action') {
       this.turnHasFunctionAction = true;
-      const mode = readString(args, 'mode').trim() || 'intent';
-      if (mode === 'library') {
+      const description = readString(args, 'description').trim();
+      if (description.length >= 2 && description.length <= 40) {
+        if (this.actsFired < Math.max(1, this.actionMax)) {
+          this.actsFired += 1;
+          this.actions += 1;
+          this.pushAction(`来自 FC · ${description}`);
+          this.queueAction(description);
+          this.turnActionTriggered = true;
+          this.turnActionToolName = name;
+          result = 'done';
+        } else {
+          result = '本轮动作已达上限，未执行';
+        }
+      } else {
+        this.pushSystem(`函数调用参数无效 · ${rawArgs.slice(0, 80)}`);
+        result = '动作描述无效';
+      }
+    } else if (name === 'trigger_action_library') {
+      this.turnHasFunctionAction = true;
+      if (this.turnActionTriggered) {
+        result = `本轮已触发动作 function（${this.turnActionToolName}），跳过 ${name}`;
+      } else {
         const rawIndex = args.rule_index;
         const parsedIndex =
           typeof rawIndex === 'number'
@@ -1036,35 +1055,12 @@ export class S2SSessionEngine {
           logger.info(
             `动作库触发 → 规则 ${ruleIndex} · ${selected.libraryName} → ${action}`,
           );
-          this.pushAction(
-            `动作库已触发 · ${selected.libraryName} → ${action}`,
-          );
+          this.pushAction(`动作库已触发 · ${selected.libraryName} → ${action}`);
           this.queueAction(action);
           this.turnActionTriggered = true;
           this.turnActionToolName = name;
           result = 'done';
         }
-      } else if (mode === 'intent') {
-        const raw = rawArgs;
-        const description = readString(args, 'description').trim();
-        if (description.length >= 2 && description.length <= 40) {
-          if (this.actsFired < Math.max(1, this.actionMax)) {
-            this.actsFired += 1;
-            this.actions += 1;
-            this.pushAction(`来自 FC · ${description}`);
-            this.queueAction(description);
-            this.turnActionTriggered = true;
-            this.turnActionToolName = name;
-            result = 'done';
-          } else {
-            result = '本轮动作已达上限，未执行';
-          }
-        } else {
-          this.pushSystem(`函数调用参数无效 · ${raw.slice(0, 80)}`);
-          result = '动作描述无效';
-        }
-      } else {
-        result = '动作模式无效，应为 intent 或 library';
       }
     } else if (name === 'play_offline_video') {
       const rawIndex = args.video_index;

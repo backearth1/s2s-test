@@ -25,32 +25,30 @@ import {
 import type { S2SConfigRow } from './s2s-config.service';
 
 const FORMAT_RULE_BASE =
-  '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号、尖括号、XML/HTML 标签、函数名或 JSON 参数。严禁在文字或语音里输出 <invoke>、<tool_call>、perform_action、play_offline_video、trigger_reference_image 或任何工具调用语法；工具调用只能通过接口的 function calling 通道完成，绝对不能把调用内容读出来。不要在文字或语音里描述动作或表情。特别禁止用「我慢慢……给你看」这类口播动作代替工具调用。';
+  '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号、尖括号、XML/HTML 标签、函数名或参数 JSON。严禁在文字或语音里输出任何工具调用标签或调用语法；工具调用只能通过接口的 function calling 通道完成，绝对不能把调用内容读出来。不要在文字或语音里描述动作或表情。特别禁止用「我慢慢……给你看」这类口播动作代替工具调用。';
 
 const FORMAT_RULE_ACTION =
-  '每轮回复必须通过接口的 function calling 通道调用一次 perform_action（mode=intent 或 mode=library），不能把调用写成文字或语音，不能用 <invoke> 或 JSON 模拟工具调用；这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
+  '需要动作时唯一方式是调用 perform_action，这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
 
 const ACTION_SPEECH_BAN =
-  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等；也绝对不要朗读工具名、参数 JSON、<invoke> 或 <tool_call> 标签。每轮必须通过真实 function calling 通道调用一次 perform_action；口语只回应内容和情绪，不复述动作。用户要求动作时，必须先调用 perform_action，再说话，禁止用口播代替。';
+  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等；也绝对不要朗读工具名、参数 JSON 或任何工具调用标签。需要动作时只能先调用 perform_action（命中动作库规则时调用 trigger_action_library）；口语只回应内容和情绪，不复述动作。用户要求动作时，必须先调用对应动作工具，再说话，禁止用口播代替。';
 
-const actionRule = (
-  description: string,
-  libraryRules: S2SActionLibraryRuleConfig[],
+const actionRule = (description: string): string =>
+  `【意图动作】${description}
+每轮用户对话最多调用 1 次 perform_action；动作只能通过 perform_action 下发，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；严禁在文字或语音里用括号、星号描述动作。用户明确提出动作请求时，必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。`;
+
+const actionLibraryRule = (
+  rules: S2SActionLibraryRuleConfig[],
 ): string => {
-  const common = `【动作 FC】${description}
-每轮用户对话必须且只能通过接口的 function calling 通道调用 1 次 perform_action；动作只能通过该工具调用下发，禁止在文字或语音里输出工具调用语法、<invoke>、<tool_call>、JSON 参数、括号或星号。用户明确提出动作请求时，必须先实际调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。
-- mode="intent"：普通回复使用，description 填一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；
-- mode="library"：命中动作库触发条件时使用，rule_index 填对应规则编号，系统会从对应动作库随机选择 1 条动作下发。`;
-  if (libraryRules.length === 0) {
-    return `${common}\n当前未配置动作库规则，只能使用 mode="intent"。`;
-  }
-  const summaries = libraryRules
+  const summaries = rules
     .map(
       (rule, index) =>
         `${index + 1}. ${rule.triggerCondition}（动作库：${rule.libraryName}，${rule.actions.length} 条动作）`,
     )
     .join('\n');
-  return `${common}\n【动作库触发规则】\n${summaries}\n当用户问题满足任意一条动作库触发条件时，必须使用 mode="library" 并设置 rule_index；每次只选最匹配的一条。`;
+  return `【动作库触发】你配置了以下动作库触发规则：
+${summaries}
+当用户的问题满足任意一条触发条件时，必须调用 trigger_action_library，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。系统会从对应动作库中随机选择一条动作并下发给数字人；不要再用 perform_action 描述同一个动作。工具返回后，用一句简短口语回应用户即可。`;
 };
 
 const offlineVideoRule = (videos: S2SOfflineVideoConfig[]): string => {
@@ -136,30 +134,6 @@ export class QwenService {
     const tools: QwenToolDefinition[] = [];
     const sections: string[] = [`${FORMAT_RULE_BASE}${FORMAT_RULE_ACTION}`];
 
-    const actionProperties: Record<string, unknown> = {
-      mode: {
-        type: 'string',
-        enum: actionLibraryRules.length > 0 ? ['intent', 'library'] : ['intent'],
-        description:
-          actionLibraryRules.length > 0
-            ? '动作模式：普通回复用 intent；命中动作库触发条件用 library'
-            : '动作模式：固定 intent',
-      },
-      description: {
-        type: 'string',
-        description:
-          'mode=intent 时必填：一句具体的动作描述，10 至 40 字，语言与当前回复一致；明确身体部位和动作，并与这句话的意思对应，如「朝镜头挥挥手」。',
-      },
-    };
-    if (actionLibraryRules.length > 0) {
-      actionProperties.rule_index = {
-        type: 'integer',
-        description:
-          'mode=library 时必填：命中的动作库触发规则编号（从 1 开始），对应动作规则中列出的规则序号。',
-        minimum: 1,
-        maximum: actionLibraryRules.length,
-      };
-    }
     tools.push({
       type: 'function',
       function: {
@@ -167,15 +141,49 @@ export class QwenService {
         description: intentActionDescription,
         parameters: {
           type: 'object',
-          properties: actionProperties,
-          required:
-            actionLibraryRules.length > 0
-              ? ['mode']
-              : ['mode', 'description'],
+          properties: {
+            description: {
+              type: 'string',
+              description:
+                '一句具体的动作描述，10 至 40 字，语言与当前回复一致；明确身体部位和动作，并与这句话的意思对应，如「朝镜头挥挥手」。',
+            },
+          },
+          required: ['description'],
         },
       },
     });
-    sections.push(actionRule(intentActionDescription, actionLibraryRules));
+    sections.push(actionRule(intentActionDescription));
+
+    if (actionLibraryRules.length > 0) {
+      sections.push(actionLibraryRule(actionLibraryRules));
+      const ruleSummary = actionLibraryRules
+        .map(
+          (rule, index) =>
+            `${index + 1}. ${rule.triggerCondition}（${rule.libraryName}）`,
+        )
+        .join('；');
+      tools.push({
+        type: 'function',
+        function: {
+          name: 'trigger_action_library',
+          description:
+            `当用户的问题满足以下任一触发条件时调用，从对应动作库随机下发一条动作：${ruleSummary}。触发后不要再用 perform_action 描述同一个动作。`,
+          parameters: {
+            type: 'object',
+            properties: {
+              rule_index: {
+                type: 'integer',
+                description:
+                  '命中的触发规则编号（从 1 开始），对应工具描述中列出的规则序号。',
+                minimum: 1,
+                maximum: actionLibraryRules.length,
+              },
+            },
+            required: ['rule_index'],
+          },
+        },
+      });
+    }
 
     if (offlineVideos.length > 0) {
       sections.push(offlineVideoRule(offlineVideos));
