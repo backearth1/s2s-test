@@ -293,6 +293,10 @@ export const s2sConfig = pgTable("s2s_config", {
   minimaxApiKey: text("minimax_api_key"),
   minimaxBaseUrl: varchar("minimax_base_url", { length: 240 }).notNull().default('https://api.minimax.cn/v1'),
   minimaxTtsModel: varchar("minimax_tts_model", { length: 120 }).notNull().default('speech-2.8-turbo'),
+  idleMotionEnabled: boolean("idle_motion_enabled").notNull().default(true),
+  idleMotionInterval: integer("idle_motion_interval").notNull().default(10),
+  idleMotionRestAfter: integer("idle_motion_rest_after").notNull().default(5),
+  idleMotionSource: varchar("idle_motion_source", { length: 16 }).notNull().default('custom'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

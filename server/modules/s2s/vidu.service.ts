@@ -6,6 +6,15 @@ import {
 } from '@nestjs/common';
 
 import {
+  S2S_IDLE_MOTION_DEFAULT_ENABLED,
+  S2S_IDLE_MOTION_INTERVAL_DEFAULT,
+  S2S_IDLE_MOTION_INTERVAL_MAX,
+  S2S_IDLE_MOTION_INTERVAL_MIN,
+  S2S_IDLE_MOTION_REST_DEFAULT,
+  S2S_IDLE_MOTION_REST_MAX,
+  S2S_IDLE_MOTION_REST_MIN,
+  S2S_IDLE_MOTION_SOURCE_DEFAULT,
+  isS2SIdleMotionSource,
   isS2SViduModel,
   type S2SAvatar,
   type S2SAvatarListResponse,
@@ -26,6 +35,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readString(source: Record<string, unknown>, key: string): string {
   const value = source[key];
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function clampInteger(
+  value: number | undefined,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -87,7 +108,13 @@ export class ViduService {
     row: S2SConfigRow,
     avatarId: string,
     model: S2SViduModel,
-    options: { idleMotions?: string[] } = {},
+    options: {
+      idleMotions?: string[];
+      idleMotionEnabled?: boolean;
+      idleMotionSource?: string;
+      idleMotionInterval?: number;
+      idleMotionRestAfter?: number;
+    } = {},
   ): Promise<ViduSessionCredentials> {
     const selectedModel = model.trim();
     if (!isS2SViduModel(selectedModel)) {
@@ -99,20 +126,61 @@ export class ViduService {
       .map((item) => item.trim())
       .filter((item) => item.length > 0 && item.length <= 200)
       .slice(0, 50);
+    const idleMotionEnabled =
+      options.idleMotionEnabled ?? S2S_IDLE_MOTION_DEFAULT_ENABLED;
+    const requestedSource = isS2SIdleMotionSource(options.idleMotionSource ?? '')
+      ? options.idleMotionSource
+      : S2S_IDLE_MOTION_SOURCE_DEFAULT;
+    const idleMotionSource =
+      requestedSource !== 'default' && idleMotions.length === 0
+        ? 'default'
+        : requestedSource;
+    const motionInterval = clampInteger(
+      options.idleMotionInterval,
+      S2S_IDLE_MOTION_INTERVAL_MIN,
+      S2S_IDLE_MOTION_INTERVAL_MAX,
+      S2S_IDLE_MOTION_INTERVAL_DEFAULT,
+    );
+    const restAfterMotion = clampInteger(
+      options.idleMotionRestAfter,
+      S2S_IDLE_MOTION_REST_MIN,
+      S2S_IDLE_MOTION_REST_MAX,
+      S2S_IDLE_MOTION_REST_DEFAULT,
+    );
+    const scheduling = {
+      motion_interval: motionInterval,
+      rest_after_motion: restAfterMotion,
+    };
+    const hasIdleMotionConfig =
+      options.idleMotionEnabled !== undefined ||
+      options.idleMotionSource !== undefined ||
+      options.idleMotionInterval !== undefined ||
+      options.idleMotionRestAfter !== undefined ||
+      idleMotions.length > 0;
     const body: Record<string, unknown> = {
       model: selectedModel,
       avatar_id: avatarId,
       moderation: 'disabled',
       managed_rtc: { provider: 'artc' },
     };
-    if (idleMotions.length > 0) {
-      body.idle_motion = {
-        enabled: true,
-        source: 'custom',
-        recommend: 'random',
-        motions: idleMotions.map((content) => ({ content })),
-        scheduling: { motion_interval: 10, rest_after_motion: 5 },
-      };
+    if (hasIdleMotionConfig) {
+      if (!idleMotionEnabled) {
+        body.idle_motion = { enabled: false };
+      } else if (idleMotionSource === 'default') {
+        body.idle_motion = {
+          enabled: true,
+          source: 'default',
+          scheduling,
+        };
+      } else {
+        body.idle_motion = {
+          enabled: true,
+          source: idleMotionSource,
+          recommend: 'random',
+          motions: idleMotions.map((content) => ({ content })),
+          scheduling,
+        };
+      }
     }
     const payload = await this.request(
       row,

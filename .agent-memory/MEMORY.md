@@ -16,9 +16,10 @@
 
 ## 人设空闲状态动作库（Vidu idle_motion）
 
-- `s2s_persona.idle_motions` 为 JSONB `string[]`；人设编辑「空闲状态动作库」文本域按每行一条解析（1~200 字、最多 50 条，`persona-schema.ts` 的 `parseIdleMotionLines` 校验）；`GET/POST/PUT /api/s2s/personas` 读写 `idleMotions`。
-- 创建会话时 `s2s.controller.ts` 解析所选人设 `idleMotions` 传给 `ViduService.createComponent(row, avatarId, model, { idleMotions })`；非空则在 `/live/s_avatar/component` body 加 `idle_motion: { enabled:true, source:'custom', recommend:'random', motions:[{content}], scheduling:{motion_interval:10,rest_after_motion:5} }`；为空则整个字段不传，沿用平台默认小动作库。Omini 与 LLM+TTS 都生效；动作库测试（avatar-live）无关联人设，不传 `idle_motion`。
-- 文档：`idle_motion` 创建时写入，会话中不可热更新；`source=custom` 只用请求列表、`mixed` 合并、`default` 平台默认；`motions[].content` 必填 1~200 字，`name`/`weight`/`description` 可选，`motion_interval` 范围 5~60s 默认 10，`rest_after_motion` 1~60s 默认 5。
+- 人设只维护动作清单：`s2s_persona.idle_motions` JSONB `string[]`，人设编辑「空闲状态动作库」按每行一条解析（1~200 字、最多 50 条，`parseIdleMotionLines` 校验）。
+- 所有空闲动作参数在全局配置：`s2s_config.idle_motion_enabled/idle_motion_source/idle_motion_interval/idle_motion_rest_after`（默认 true / custom / 10 / 5，source 支持 default/custom/mixed，范围 interval 5~60、rest 1~60）；`GET/PUT /api/s2s/config` 读写 `idleMotionEnabled/idleMotionSource/idleMotionInterval/idleMotionRestAfter`。
+- 创建会话时 controller 把人设 `idleMotions` + 全局四项传给 `ViduService.createComponent`；关闭下发 `idle_motion:{enabled:false}`；default 下发 `{enabled:true,source:'default',scheduling}`；custom/mixed 且有清单下发 `{enabled:true,source,recommend:'random',motions,scheduling}`；custom/mixed 但清单为空自动回落 default。动作库测试（avatar-live）未传空闲配置时不下发 `idle_motion`。
+- 文档：`idle_motion` 创建时写入，会话中不可热更新；`source=custom` 只用请求列表、`mixed` 合并、`default` 平台默认；`motions[].content` 必填 1~200 字，`motion_interval` 范围 5~60s 默认 10，`rest_after_motion` 1~60s 默认 5。
 
 ## Vidu 组件版数字人接入
 

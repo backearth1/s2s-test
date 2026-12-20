@@ -201,6 +201,13 @@ export class S2sController {
     }
     const avatarLabel = persona.avatarLabel.trim() || avatarId;
     const idleMotions = this.personaService.resolveIdleMotions(persona);
+    const idleMotionOptions = {
+      idleMotions,
+      idleMotionEnabled: row.idleMotionEnabled,
+      idleMotionSource: row.idleMotionSource,
+      idleMotionInterval: row.idleMotionInterval,
+      idleMotionRestAfter: row.idleMotionRestAfter,
+    };
     const agentOverrides = {
       persona: persona.persona.trim(),
       intentActionEnabled: persona.intentActionEnabled,
@@ -238,7 +245,7 @@ export class S2sController {
         row,
         avatarId,
         dto.viduModel,
-        { idleMotions },
+        idleMotionOptions,
       );
       const sessionId = await this.sessionService.create({
         engine: 'llm-tts',
@@ -298,7 +305,7 @@ export class S2sController {
       row,
       avatarId,
       dto.viduModel,
-      { idleMotions },
+      idleMotionOptions,
     );
     const sessionId = await this.sessionService.create({
       engine: 'qwen',

@@ -23,6 +23,11 @@ import {
   QWEN_REGIONS,
   QWEN_SITES,
   S2S_AVAILABLE_ENGINES,
+  S2S_IDLE_MOTION_INTERVAL_MAX,
+  S2S_IDLE_MOTION_INTERVAL_MIN,
+  S2S_IDLE_MOTION_REST_MAX,
+  S2S_IDLE_MOTION_REST_MIN,
+  S2S_IDLE_MOTION_SOURCES,
   S2S_REFERENCE_KINDS,
   S2S_SESSION_STATUSES,
   S2S_TEST_TARGETS,
@@ -200,6 +205,30 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   @Min(0)
   @Max(4)
   actionMaxPerReply?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  idleMotionEnabled?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @IsIn(S2S_IDLE_MOTION_SOURCES)
+  idleMotionSource?: 'default' | 'custom' | 'mixed';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(S2S_IDLE_MOTION_INTERVAL_MIN)
+  @Max(S2S_IDLE_MOTION_INTERVAL_MAX)
+  idleMotionInterval?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(S2S_IDLE_MOTION_REST_MIN)
+  @Max(S2S_IDLE_MOTION_REST_MAX)
+  idleMotionRestAfter?: number;
 
   @IsOptional()
   @Type(() => Number)

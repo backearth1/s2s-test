@@ -11,6 +11,8 @@ import { eq } from 'drizzle-orm';
 
 import { s2sConfig } from '@server/database/schema';
 import {
+  S2S_IDLE_MOTION_SOURCE_DEFAULT,
+  isS2SIdleMotionSource,
   qwenRealtimeVoiceRejection,
   type S2SConfigView,
   type UpdateS2SConfigRequest,
@@ -199,6 +201,12 @@ export class S2sConfigService {
       persona: row.persona ?? '',
       actionEnabled: row.actionEnabled,
       actionMaxPerReply: row.actionMaxPerReply,
+      idleMotionEnabled: row.idleMotionEnabled,
+      idleMotionSource: isS2SIdleMotionSource(row.idleMotionSource)
+        ? row.idleMotionSource
+        : S2S_IDLE_MOTION_SOURCE_DEFAULT,
+      idleMotionInterval: row.idleMotionInterval,
+      idleMotionRestAfter: row.idleMotionRestAfter,
       jitterMs: row.jitterMs,
       ready: {
         vidu: Boolean(row.viduApiKey),
@@ -305,6 +313,18 @@ export class S2sConfigService {
     }
     if (dto.actionMaxPerReply !== undefined) {
       basePatch.actionMaxPerReply = dto.actionMaxPerReply;
+    }
+    if (dto.idleMotionEnabled !== undefined) {
+      basePatch.idleMotionEnabled = dto.idleMotionEnabled;
+    }
+    if (dto.idleMotionSource !== undefined) {
+      basePatch.idleMotionSource = dto.idleMotionSource;
+    }
+    if (dto.idleMotionInterval !== undefined) {
+      basePatch.idleMotionInterval = dto.idleMotionInterval;
+    }
+    if (dto.idleMotionRestAfter !== undefined) {
+      basePatch.idleMotionRestAfter = dto.idleMotionRestAfter;
     }
     if (dto.jitterMs !== undefined) {
       basePatch.jitterMs = dto.jitterMs;

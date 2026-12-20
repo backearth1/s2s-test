@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { s2sApi } from '@client/src/api/s2s';
 import {
   ActionSettingsSection,
+  IdleMotionSettingsSection,
   LlmSettingsSection,
   MinimaxTtsSettingsSection,
   QwenSettingsSection,
@@ -75,6 +76,10 @@ const SettingsPage = () => {
       qwenVoice: 'Tina',
       qwenTemperature: '0.2',
       actionMaxPerReply: '1',
+      idleMotionEnabled: true,
+      idleMotionSource: 'custom',
+      idleMotionInterval: '10',
+      idleMotionRestAfter: '5',
       jitterMs: '400',
     },
   });
@@ -215,7 +220,7 @@ const SettingsPage = () => {
       <header>
         <h1 className="font-display text-[24px] font-semibold">全局配置</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          凭证、音色、动作与缓冲参数统一在这里维护；人设和形象请到「人设库」管理。默认 Key 对所有登录用户可用，填写自己的 Key 只覆盖当前账号。凭证只保存在服务端，页面不会回显明文，保存后立即生效于下一场会话。
+          凭证、音色、空闲动作、动作与缓冲参数统一在这里维护；人设、形象和空闲动作清单请到「人设库」管理。默认 Key 对所有登录用户可用，填写自己的 Key 只覆盖当前账号。凭证只保存在服务端，页面不会回显明文，保存后立即生效于下一场会话。
         </p>
       </header>
 
@@ -254,6 +259,11 @@ const SettingsPage = () => {
             />
             <VoiceSettingsSection
               control={form.control}
+              qwenKeyConfigured={config.qwenApiKeySet}
+            />
+            <IdleMotionSettingsSection
+              control={form.control}
+              viduKeyConfigured={config.viduApiKeySet}
               qwenKeyConfigured={config.qwenApiKeySet}
             />
             <ActionSettingsSection

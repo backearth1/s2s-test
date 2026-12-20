@@ -1,5 +1,6 @@
 import { useWatch, type Control } from 'react-hook-form';
 import {
+  Activity,
   AudioLines,
   KeyRound,
   MessageSquare,
@@ -23,7 +24,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
-import { QWEN_MODELS } from '@shared/api.interface';
+import { Switch } from '@client/src/components/ui/switch';
+import {
+  QWEN_MODELS,
+  S2S_IDLE_MOTION_SOURCES,
+  S2S_IDLE_MOTION_SOURCE_LABELS,
+} from '@shared/api.interface';
 import type { SettingsFormValues } from '@client/src/features/s2s/settings-schema';
 
 interface SectionProps {
@@ -431,6 +437,115 @@ export function MinimaxTtsSettingsSection({
             </FormItem>
           )}
         />
+      </div>
+    </section>
+  );
+}
+
+export function IdleMotionSettingsSection({ control }: SectionProps) {
+  const enabled = useWatch({ control, name: 'idleMotionEnabled' });
+  return (
+    <section className="panel rounded-lg p-5">
+      <SectionHeader
+        icon={Activity}
+        title="空闲动作"
+        description="动作清单由人设库维护；这里统一控制空闲动作开关与调度，保存后在下一场会话生效。人设有自定义清单时使用 custom 动作库，留空使用平台默认动作库。"
+      />
+      <div className="space-y-4">
+        <FormField
+          control={control}
+          name="idleMotionEnabled"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center justify-between gap-4 rounded-md border border-border/70 bg-muted/20 px-3.5 py-3">
+              <div className="space-y-1">
+                <FormLabel>启用空闲动作</FormLabel>
+                <FormDescription>
+                  关闭后创建会话时下发 idle_motion.enabled=false，数字人不会自动执行空闲动作。
+                </FormDescription>
+              </div>
+              <FormControl>
+                <Switch
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  aria-label="启用空闲动作"
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="idleMotionSource"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>动作库来源</FormLabel>
+              <Select
+                value={field.value}
+                onValueChange={field.onChange}
+                disabled={!enabled}
+              >
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择动作库来源" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {S2S_IDLE_MOTION_SOURCES.map((source) => (
+                    <SelectItem key={source} value={source}>
+                      {S2S_IDLE_MOTION_SOURCE_LABELS[source]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                custom 只用该人设的动作清单；mixed 合并平台默认动作；人设清单为空时自动回落平台默认。
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <div className="grid gap-4 md:grid-cols-2">
+          <FormField
+            control={control}
+            name="idleMotionInterval"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>两次动作间隔（秒）</FormLabel>
+                <FormControl>
+                  <Input
+                    inputMode="numeric"
+                    disabled={!enabled}
+                    {...field}
+                  />
+                </FormControl>
+                <FormDescription>
+                  idle_motion.scheduling.motion_interval，范围 5~60，默认 10。
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={control}
+            name="idleMotionRestAfter"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>动作后休息（秒）</FormLabel>
+                <FormControl>
+                  <Input
+                    inputMode="numeric"
+                    disabled={!enabled}
+                    {...field}
+                  />
+                </FormControl>
+                <FormDescription>
+                  idle_motion.scheduling.rest_after_motion，范围 1~60，默认 5。
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
       </div>
     </section>
   );

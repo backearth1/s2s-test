@@ -484,8 +484,7 @@ export function PersonaFormDialog({
                     />
                   </FormControl>
                   <FormDescription>
-                    每行一条自定义动作（1~200 字，最多 50 条）。创建会话时按 Vidu
-                    idle_motion 的 source=custom 自定义动作集下发，留空使用平台默认小动作库。
+                    每行一条自定义动作（1~200 字，最多 50 条）。人设只维护动作清单；开关、两次动作间隔与动作后休息统一在「全局配置 → 空闲动作」调整。留空使用平台默认动作库。
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

@@ -22,6 +22,30 @@ export const S2S_DEFAULT_INTENT_ACTION_DESCRIPTION =
   '回复适合问候、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌等动作时必须调用。' +
   '参数使用与回复相同的语言。禁止用语音描述替代调用；用户要求动作时必须先调用。';
 
+export const S2S_IDLE_MOTION_DEFAULT_ENABLED = true;
+export const S2S_IDLE_MOTION_INTERVAL_MIN = 5;
+export const S2S_IDLE_MOTION_INTERVAL_MAX = 60;
+export const S2S_IDLE_MOTION_INTERVAL_DEFAULT = 10;
+export const S2S_IDLE_MOTION_REST_MIN = 1;
+export const S2S_IDLE_MOTION_REST_MAX = 60;
+export const S2S_IDLE_MOTION_REST_DEFAULT = 5;
+export const S2S_IDLE_MOTION_SOURCES = [
+  'default',
+  'custom',
+  'mixed',
+] as const;
+export type S2SIdleMotionSource = (typeof S2S_IDLE_MOTION_SOURCES)[number];
+export const isS2SIdleMotionSource = (
+  value: string,
+): value is S2SIdleMotionSource =>
+  (S2S_IDLE_MOTION_SOURCES as readonly string[]).includes(value);
+export const S2S_IDLE_MOTION_SOURCE_LABELS: Record<S2SIdleMotionSource, string> = {
+  default: '平台默认动作库',
+  custom: '仅使用人设动作清单',
+  mixed: '人设清单 + 平台默认混合',
+};
+export const S2S_IDLE_MOTION_SOURCE_DEFAULT: S2SIdleMotionSource = 'custom';
+
 export const S2S_REFERENCE_KINDS = [
   'garment',
   'object',
@@ -261,6 +285,10 @@ export interface S2SConfigView {
   persona: string;
   actionEnabled: boolean;
   actionMaxPerReply: number;
+  idleMotionEnabled: boolean;
+  idleMotionSource: S2SIdleMotionSource;
+  idleMotionInterval: number;
+  idleMotionRestAfter: number;
   jitterMs: number;
   ready: {
     vidu: boolean;
@@ -297,6 +325,10 @@ export interface UpdateS2SConfigRequest {
   persona?: string;
   actionEnabled?: boolean;
   actionMaxPerReply?: number;
+  idleMotionEnabled?: boolean;
+  idleMotionSource?: S2SIdleMotionSource;
+  idleMotionInterval?: number;
+  idleMotionRestAfter?: number;
   jitterMs?: number;
 }
 
