@@ -56,6 +56,7 @@
 - `s2s_persona` 的 `intent_action_enabled` / `intent_action_description` 保留兼容，但动作 FC 始终开启；人设编辑表单为「动作 FC（perform_action）」区块，描述为空回落默认；全局设置「每轮动作 function 上限」固定 1 次。
 - 不向 Vidu 发送 type=10；Omini 交互日志用 `audio_transcript.delta/done` + `response.done` 输出文本兜底显示真实回复，`audio_transcript.done` 需读取 `transcript` 字段；动作只看 `type=9`，FC 结果返回后立即下发 type9。
 - 现象：Omini 部分用户问题完全无声、交互日志没有数字人文字与 FC。根因：Vidu WS 1006 重连时 `onDisconnected/onReconnected` 清空 `PcmFeeder`，断线窗口内到达的 Qwen 音频被丢弃；同时 `audio_transcript.done` 未读取 `transcript` 字段、`response.done` 未把 output 文本回填为 assistant。修复：重连不再清空 feeder，成功后 `restartPacing()` 继续按实时节奏喂流；`response.done` 文本兜底写 assistant 并记录 outputTypes/文本/FC/音频字节；`buildMetrics` 同时发送 `fedSeconds`/`upstreamSeconds`（服务端字段名）便于诊断。
+- 现象：Omini 字幕出现 `<invoke name="perform_action"> {"mode":"intent",...} </invoke>` 且 `actionCount=0`，声音把 FC 文本读出来。根因：Qwen 偶发把工具调用写成文本/语音标签而非真实 function_call。修复：prompt 明确禁止 `<invoke>/<tool_call>/函数名/JSON` 进入语音；`extractTextToolCalls` 解析这类标签并从字幕剔除，按 FC 走 type9；流式检测到标签立即 `sendInterrupt` + 清 feeder + 屏蔽本轮后续音频（`toolTextInterrupted`）防止继续朗读。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
 - 体验台左侧为贴顶贴底全高竖屏舞台；右侧自上而下为人设/模型/开始挂断栏、字幕链路面板、底部控制区（文字提问 +「动作测试」，动作测试直接走 `sendActionTest` 发 type9）；全局配置/人设库/会话记录走左侧栏。人设选择器展示形象缩略图，复用 `/api/s2s/avatars` 的 `coverUrl`，封面不可用时回退名称首字。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。

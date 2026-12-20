@@ -47,8 +47,58 @@ function readString(source: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+interface TextToolCall {
+  name: string;
+  arguments: string;
+}
+
+function extractTextToolCalls(raw: string): {
+  text: string;
+  calls: TextToolCall[];
+} {
+  const calls: TextToolCall[] = [];
+  const invokePattern =
+    /<invoke\s+name=["']?([^"'>\s]+)["']?\s*>([\s\S]*?)<\/invoke>/gi;
+  let text = raw.replace(
+    invokePattern,
+    (match: string, name: string, body: string) => {
+      void match;
+      if (name.trim()) {
+        calls.push({ name: name.trim(), arguments: body.trim() });
+      }
+      return ' ';
+    },
+  );
+  const toolCallPattern = /<tool_call>([\s\S]*?)<\/tool_call>/gi;
+  text = text.replace(toolCallPattern, (match: string, body: string) => {
+    void match;
+    try {
+      const parsed: unknown = JSON.parse(body.trim());
+      if (isRecord(parsed)) {
+        const fn = isRecord(parsed.function) ? parsed.function : parsed;
+        const name = readString(fn, 'name');
+        const rawArgs = fn.arguments;
+        const args =
+          typeof rawArgs === 'string'
+            ? rawArgs
+            : rawArgs === undefined
+              ? ''
+              : JSON.stringify(rawArgs);
+        if (name) {
+          calls.push({ name, arguments: args });
+        }
+      }
+    } catch {
+      // ignore malformed tool call text
+    }
+    return ' ';
+  });
+  return { text: text.replace(/\s{2,}/g, ' ').trim(), calls };
+}
+
 const IDLE_TIMEOUT_MS = 60_000;
 const ACTION_TOOL_NAME = 'perform_action';
+const SPOKEN_TOOL_TEXT = /<\s*(invoke|tool_call)\b/i;
 
 export class S2SSessionEngine {
   private view: S2SSessionView = createInitialView();
@@ -109,6 +159,7 @@ export class S2SSessionEngine {
   private toolDeltas = new Map<string, string>();
   private pendingActions: string[] = [];
   private responseFinalized = false;
+  private toolTextInterrupted = false;
 
   private tagStream = new ActionTagStream();
   private replyDraft = '';
@@ -397,6 +448,7 @@ export class S2SSessionEngine {
     this.toolDeltas.clear();
     this.pendingActions = [];
     this.responseFinalized = false;
+    this.toolTextInterrupted = false;
     this.lastActivityAt = 0;
     this.tagStream = new ActionTagStream();
     this.replyDraft = '';
@@ -608,6 +660,9 @@ export class S2SSessionEngine {
         const clamped = Math.max(-1, Math.min(1, input[index]));
         pcm[index] = clamped < 0 ? clamped * 32768 : clamped * 32767;
       }
+      if (this.toolTextInterrupted) {
+        return;
+      }
       this.responseAudioChunks += 1;
       this.responseAudioBytes += pcm.byteLength;
       this.feeder.push(pcm);
@@ -671,6 +726,7 @@ export class S2SSessionEngine {
       this.patch({ userSpeaking: true, speaking: false });
       this.pendingActions = [];
       this.responseFinalized = false;
+      this.toolTextInterrupted = false;
       this.responseAudioChunks = 0;
       this.responseAudioBytes = 0;
     this.turnHasFunctionAction = false;
@@ -720,6 +776,7 @@ export class S2SSessionEngine {
       this.actsFired = 0;
       this.responseSpoken = false;
       this.responseFinalized = false;
+      this.toolTextInterrupted = false;
       this.responseAudioChunks = 0;
       this.responseAudioBytes = 0;
       this.pendingResponseCreate = false;
@@ -773,18 +830,33 @@ export class S2SSessionEngine {
         }),
       );
       const assistantText = this.replyDraft.trim() || responseText;
+      const extracted = extractTextToolCalls(assistantText);
+      const cleanAssistantText = extracted.text;
       const hasSpoken = this.responseSpoken || Boolean(assistantText);
       this.responseSpoken = hasSpoken;
       if (assistantText) {
-        this.lastReplyText = assistantText;
+        this.lastReplyText = cleanAssistantText || assistantText;
       }
+      extracted.calls.forEach((call: TextToolCall) => {
+        void this.handleToolCall({
+          name: call.name,
+          arguments: call.arguments,
+        });
+      });
       output.forEach((item: unknown) => {
         if (isRecord(item) && item.type === 'function_call') {
           void this.handleToolCall(item);
         }
       });
-      if (!this.responseFinalized && assistantText) {
-        this.finalizeDraft('assistant', assistantText);
+      if (
+        !this.responseFinalized &&
+        (cleanAssistantText || extracted.calls.length > 0)
+      ) {
+        if (cleanAssistantText) {
+          this.finalizeDraft('assistant', cleanAssistantText);
+        } else if (this.draftIds.assistant) {
+          this.finalizeDraft('assistant', '');
+        }
         this.responseFinalized = true;
       } else if (this.draftIds.assistant && !this.responseFinalized) {
         this.finalizeDraft('assistant', this.replyDraft);
@@ -825,6 +897,9 @@ export class S2SSessionEngine {
         this.replyDraft += parsed.text;
         this.upsertDraft('assistant', this.replyDraft);
       }
+      if (SPOKEN_TOOL_TEXT.test(this.replyDraft)) {
+        this.suppressSpokenToolText();
+      }
       return;
     }
 
@@ -847,10 +922,22 @@ export class S2SSessionEngine {
         finalText = `${fed.text}${rest.text}`.trim();
       }
       if (finalText && !this.responseFinalized) {
+        const extracted = extractTextToolCalls(finalText);
+        extracted.calls.forEach((call: TextToolCall) => {
+          void this.handleToolCall({
+            name: call.name,
+            arguments: call.arguments,
+          });
+        });
+        const cleanText = extracted.text;
         this.responseSpoken = true;
         this.responseFinalized = true;
-        this.lastReplyText = finalText;
-        this.finalizeDraft('assistant', finalText);
+        this.lastReplyText = cleanText || finalText;
+        if (cleanText) {
+          this.finalizeDraft('assistant', cleanText);
+        } else if (this.draftIds.assistant) {
+          this.finalizeDraft('assistant', '');
+        }
       }
       this.replyDraft = '';
       return;
@@ -866,6 +953,20 @@ export class S2SSessionEngine {
         ? event.item
         : event;
       void this.handleToolCall(item);
+    }
+  }
+
+  private suppressSpokenToolText(): void {
+    if (this.toolTextInterrupted) {
+      return;
+    }
+    this.toolTextInterrupted = true;
+    this.feeder?.clear();
+    try {
+      this.vidu?.sendInterrupt();
+      this.pushSystem('检测到工具调用被读进语音，已打断并按 FC 下发');
+    } catch (error) {
+      logger.warn('打断口播工具调用失败', error);
     }
   }
 

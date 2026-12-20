@@ -25,20 +25,20 @@ import {
 import type { S2SConfigRow } from './s2s-config.service';
 
 const FORMAT_RULE_BASE =
-  '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号。不要在文字或语音里描述动作或表情。特别禁止用「我慢慢……给你看」这类口播动作代替工具调用。';
+  '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号、尖括号、XML/HTML 标签、函数名或 JSON 参数。严禁在文字或语音里输出 <invoke>、<tool_call>、perform_action、play_offline_video、trigger_reference_image 或任何工具调用语法；工具调用只能通过接口的 function calling 通道完成，绝对不能把调用内容读出来。不要在文字或语音里描述动作或表情。特别禁止用「我慢慢……给你看」这类口播动作代替工具调用。';
 
 const FORMAT_RULE_ACTION =
-  '每轮回复必须调用一次 perform_action（mode=intent 或 mode=library），这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
+  '每轮回复必须通过接口的 function calling 通道调用一次 perform_action（mode=intent 或 mode=library），不能把调用写成文字或语音，不能用 <invoke> 或 JSON 模拟工具调用；这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
 
 const ACTION_SPEECH_BAN =
-  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等。每轮必须调用一次 perform_action；口语只回应内容和情绪，不复述动作。用户要求动作时，必须先调用 perform_action，再说话，禁止用口播代替。';
+  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等；也绝对不要朗读工具名、参数 JSON、<invoke> 或 <tool_call> 标签。每轮必须通过真实 function calling 通道调用一次 perform_action；口语只回应内容和情绪，不复述动作。用户要求动作时，必须先调用 perform_action，再说话，禁止用口播代替。';
 
 const actionRule = (
   description: string,
   libraryRules: S2SActionLibraryRuleConfig[],
 ): string => {
   const common = `【动作 FC】${description}
-每轮用户对话必须且只能调用 1 次 perform_action；动作只能通过 perform_action 下发；严禁在文字或语音里用括号、星号描述动作。用户明确提出动作请求时，必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。
+每轮用户对话必须且只能通过接口的 function calling 通道调用 1 次 perform_action；动作只能通过该工具调用下发，禁止在文字或语音里输出工具调用语法、<invoke>、<tool_call>、JSON 参数、括号或星号。用户明确提出动作请求时，必须先实际调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。
 - mode="intent"：普通回复使用，description 填一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；
 - mode="library"：命中动作库触发条件时使用，rule_index 填对应规则编号，系统会从对应动作库随机选择 1 条动作下发。`;
   if (libraryRules.length === 0) {
