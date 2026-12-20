@@ -8,6 +8,7 @@
 
 ## LLM + MiniMax TTS 体验台
 
+- 现象：LLM+TTS 播放两遍声音，但会话记录只有一条回复。根因：本地 `playPcm` 用 AudioBuffer 播放一次 TTS，同时把同一段 PCM 喂给 Vidu，ARTC 主舞台 `<video>` 未静音又把数字人回传音频放出来。修复：`SessionStage` 增加 `muted` prop，`LlmTtsPage` 传 `muted`；Omini 不传，继续靠 ARTC 出声。
 - 页面 `/llm-tts`（导航名 `LLM+TTS`），原体验台 `/` 导航名改为 `Omini`；两页复用 Vidu 会话、ARTC、动作/离线视频/动作库/参考图工具与 `SessionPanel`/`SessionControls`（`mode="llm-tts"`、`textOnly`），新引擎 `LlmTtsSessionEngine` 不申请麦克风/摄像头，只接受文字输入。
 - 服务端：`POST /api/s2s/sessions` 支持 `engine:"llm-tts"`，返回 `llm`（model/instructions/tools/temperature）与 `tts`（model/voiceId/sampleRate）；`POST /api/s2s/llm/chat` 转发 `${llmBaseUrl}/chat/completions`，固定带 `reasoning_effort:"none"`（实测 `reasoningTokens:0`），支持 OpenAI tools 循环；`POST /api/s2s/tts/synthesize` 转发 MiniMax `${minimaxBaseUrl}/t2a_v2`，固定 `speech-2.8-turbo`、`pcm`/24000Hz/单声道/`output_format:"hex"`，后端解码 hex 返回 base64 PCM。
 - 配置表 `s2s_config` 新增 `llm_api_key/llm_base_url/llm_model/minimax_api_key/minimax_base_url/minimax_tts_model`（Key 仍走默认+个人覆盖）；`s2s_persona` 新增 `minimax_voice_id`（人设编辑手动填写，LLM+TTS 启动前必填，为空返回 400）。
