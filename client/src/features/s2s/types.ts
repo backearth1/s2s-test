@@ -60,6 +60,17 @@ export interface S2SMetrics {
   qwenEvents: number;
   videoWidth: number;
   videoHeight: number;
+  disconnectedAt?: string;
+  disconnectCode?: number;
+  disconnectReason?: string;
+  disconnectWasClean?: boolean;
+  disconnectOnline?: boolean;
+  disconnectVisibility?: string;
+  disconnectConnectedMs?: number;
+  disconnectLastMessageAgoMs?: number;
+  disconnectLastSendAgoMs?: number;
+  reconnectAttempts?: number;
+  reconnectResult?: 'recovered' | 'failed';
 }
 
 export interface S2SSessionView {

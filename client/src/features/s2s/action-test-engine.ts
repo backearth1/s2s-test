@@ -9,7 +9,10 @@ import {
   referenceKindSummary,
 } from './reference-images';
 import type { S2SReferenceImage } from './types';
-import { ViduSignaling } from './vidu-signaling';
+import {
+  formatViduDisconnect,
+  ViduSignaling,
+} from './vidu-signaling';
 
 export type ActionTestPhase =
   | 'idle'
@@ -138,6 +141,21 @@ export class ActionTestEngine {
                 videoReady: false,
               });
             }
+          },
+          onDisconnected: (diagnostics) => {
+            this.patch({
+              notice: `${formatViduDisconnect(diagnostics)} · 自动重连中`,
+            });
+          },
+          onReconnecting: (event) => {
+            this.patch({
+              notice: `Vidu 信令重连中 · 第 ${event.attempt} 次`,
+            });
+          },
+          onReconnected: (event) => {
+            this.patch({
+              notice: `Vidu 信令已重连 · 第 ${event.attempt} 次 / ${event.elapsedMs}ms`,
+            });
           },
           onWarning: (message) => {
             this.patch({ notice: message });

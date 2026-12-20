@@ -13,6 +13,13 @@ const TYPE_SWITCH_AVATAR = 16;
 const TYPE_ERROR = 103;
 const TYPE_INSTRUCTION_RESULT = 104;
 const PROMPT_OPERATION_TIMEOUT_MS = 30_000;
+const INITIAL_CONNECT_TIMEOUT_MS = 15_000;
+const INIT_ACK_TIMEOUT_MS = 2_000;
+const RECONNECT_CLOSE_CODE = 1006;
+const RECONNECT_WINDOW_MS = 10_000;
+const RECONNECT_CONNECT_TIMEOUT_MS = 2_000;
+const RECONNECT_INIT_TIMEOUT_MS = 1_500;
+const RECONNECT_INTERVAL_MS = 800;
 
 interface ViduEnvelope {
   type: number;
@@ -46,6 +53,25 @@ export type ViduSwitchAvatarEvent =
   | { stage: 'finished' }
   | { stage: 'failed'; message: string };
 
+export interface ViduDisconnectDiagnostics {
+  code: number;
+  reason: string;
+  wasClean: boolean;
+  disconnectedAt: string;
+  online: boolean;
+  visibility: string;
+  connectedMs: number;
+  lastMessageAgoMs: number | null;
+  lastSendAgoMs: number | null;
+}
+
+export interface ViduReconnectEvent {
+  diagnostics: ViduDisconnectDiagnostics;
+  attempt: number;
+  elapsedMs: number;
+  windowMs: number;
+}
+
 interface PendingPromptOperation {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -54,6 +80,9 @@ interface PendingPromptOperation {
 
 export interface ViduSignalingHandlers {
   onClosed?: (detail: string) => void;
+  onDisconnected?: (diagnostics: ViduDisconnectDiagnostics) => void;
+  onReconnecting?: (event: ViduReconnectEvent) => void;
+  onReconnected?: (event: ViduReconnectEvent) => void;
   onWarning?: (message: string) => void;
   onSwitchAvatar?: (event: ViduSwitchAvatarEvent) => void;
 }
@@ -62,10 +91,50 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function createConnId(): string {
+  return `web-${Date.now().toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function visibilityLabel(visibility: string): string {
+  if (visibility === 'visible') {
+    return '前台';
+  }
+  if (visibility === 'hidden') {
+    return '后台';
+  }
+  return visibility;
+}
+
+function agoLabel(ms: number | null): string {
+  return ms === null ? '未知' : `${Math.round(ms)}ms 前`;
+}
+
+export function formatViduDisconnect(
+  diagnostics: ViduDisconnectDiagnostics,
+): string {
+  return [
+    `Vidu 信令已断开（code ${diagnostics.code}${
+      diagnostics.wasClean ? '' : ' · 异常关闭'
+    }）`,
+    `网络${diagnostics.online ? '在线' : '离线'}`,
+    `页面${visibilityLabel(diagnostics.visibility)}`,
+    `已连接 ${Math.round(diagnostics.connectedMs / 1000)}s`,
+    `上次收消息 ${agoLabel(diagnostics.lastMessageAgoMs)}`,
+    `上次发送 ${agoLabel(diagnostics.lastSendAgoMs)}`,
+  ].join(' · ');
+}
+
 export class ViduSignaling {
   private ws: WebSocket | null = null;
+  private handshakeWs: WebSocket | null = null;
   private seq = 0;
-  private readonly connId: string;
+  private connId: string;
   private ackWaiter: ((ack: { success: boolean; code: string }) => void) | null =
     null;
   private readonly pendingPromptOperations = new Map<
@@ -73,6 +142,13 @@ export class ViduSignaling {
     PendingPromptOperation
   >();
   private closed = false;
+  private initialized = false;
+  private reconnectEnabled = true;
+  private reconnecting = false;
+  private reconnectToken = 0;
+  private connectedAt = 0;
+  private lastMessageAt = 0;
+  private lastSendAt = 0;
 
   constructor(
     private readonly wsUrl: string,
@@ -80,72 +156,39 @@ export class ViduSignaling {
     private readonly liveId: string,
     private readonly handlers: ViduSignalingHandlers = {},
   ) {
-    this.connId = `web-${Date.now().toString(36)}-${Math.random()
-      .toString(36)
-      .slice(2, 8)}`;
+    this.connId = createConnId();
   }
 
   async connectAndInit(): Promise<void> {
-    const url = `${this.wsUrl}?conn_id=${encodeURIComponent(
-      this.connId,
-    )}&client_secret=${encodeURIComponent(this.clientSecret)}`;
-    const ws = new WebSocket(url);
-    ws.binaryType = 'arraybuffer';
+    const connId = this.connId;
+    const ws = this.openSocket(connId);
+    await this.waitOpen(
+      ws,
+      INITIAL_CONNECT_TIMEOUT_MS,
+      'Vidu 信令连接超时（15 秒）',
+      'Vidu 信令连接失败，请检查 client_secret 与网络',
+    );
+    if (ws.readyState !== WebSocket.OPEN) {
+      throw new Error('Vidu 信令连接已关闭');
+    }
     this.ws = ws;
-
-    await new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => {
-        reject(new Error('Vidu 信令连接超时（15 秒）'));
-      }, 15000);
-      ws.onopen = () => {
-        window.clearTimeout(timer);
-        resolve();
-      };
-      ws.onerror = () => {
-        window.clearTimeout(timer);
-        reject(new Error('Vidu 信令连接失败，请检查 client_secret 与网络'));
-      };
-    });
-
-    ws.onmessage = (event) => this.handleMessage(event.data);
-    ws.onclose = (event) => {
-      this.failPendingPromptOperations('Vidu 信令已断开');
-      if (!this.closed) {
-        this.handlers.onClosed?.(
-          `Vidu 信令已断开（code ${event.code}）`,
-        );
-      }
-    };
-    ws.onerror = () => {
-      this.handlers.onWarning?.('Vidu 信令连接异常');
-    };
+    this.attachSocketHandlers(ws);
+    this.seq = 0;
 
     for (let attempt = 0; attempt < 15; attempt += 1) {
-      const ack = await this.requestInit();
+      this.seq += 1;
+      const ack = await this.requestInit(ws, connId, this.seq);
       if (ack.success) {
+        this.initialized = true;
+        this.connectedAt = Date.now();
         return;
       }
       if (ack.code && ack.code !== 'NOT_READY' && ack.code !== 'ack_timeout') {
         throw new Error(`Vidu 会话未就绪：${ack.code}`);
       }
-      await new Promise((resolve) => window.setTimeout(resolve, 1500));
+      await sleep(1500);
     }
     throw new Error('Vidu 会话多次重试仍未就绪');
-  }
-
-  private requestInit(): Promise<{ success: boolean; code: string }> {
-    return new Promise((resolve) => {
-      const timer = window.setTimeout(() => {
-        this.ackWaiter = null;
-        resolve({ success: false, code: 'ack_timeout' });
-      }, 2000);
-      this.ackWaiter = (ack) => {
-        window.clearTimeout(timer);
-        this.ackWaiter = null;
-        resolve(ack);
-      };
-      this.send(TYPE_CONN_INIT, { conn_init: { version: 1 } });
-    });
   }
 
   sendAudio(chunk: Uint8Array): void {
@@ -156,6 +199,7 @@ export class ViduSignaling {
     const payload = new Uint8Array(chunk.length);
     payload.set(chunk);
     ws.send(payload.buffer);
+    this.lastSendAt = Date.now();
   }
 
   sendAction(content: string): void {
@@ -226,14 +270,290 @@ export class ViduSignaling {
 
   close(): void {
     this.closed = true;
+    this.reconnectToken += 1;
     this.failPendingPromptOperations('Vidu 信令已断开');
-    if (this.ws) {
+    this.failInitAck('closed');
+    const sockets = [this.ws, this.handshakeWs];
+    this.ws = null;
+    this.handshakeWs = null;
+    for (const ws of sockets) {
+      if (!ws) {
+        continue;
+      }
       try {
-        this.ws.close();
+        ws.close();
       } catch {
         // ignore
       }
-      this.ws = null;
+    }
+  }
+
+  private openSocket(connId: string): WebSocket {
+    const url = `${this.wsUrl}?conn_id=${encodeURIComponent(
+      connId,
+    )}&client_secret=${encodeURIComponent(this.clientSecret)}`;
+    const ws = new WebSocket(url);
+    ws.binaryType = 'arraybuffer';
+    return ws;
+  }
+
+  private waitOpen(
+    ws: WebSocket,
+    timeoutMs: number,
+    timeoutMessage: string,
+    errorMessage: string,
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: Error): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timer);
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      };
+      const timer = window.setTimeout(() => {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+        finish(new Error(timeoutMessage));
+      }, timeoutMs);
+      ws.onopen = () => finish();
+      ws.onerror = () => finish(new Error(errorMessage));
+      ws.onclose = () => finish(new Error(errorMessage));
+    });
+  }
+
+  private attachSocketHandlers(ws: WebSocket): void {
+    ws.onmessage = (event) => {
+      this.lastMessageAt = Date.now();
+      this.handleMessage(event.data);
+    };
+    ws.onclose = (event) => this.handleSocketClosed(ws, event);
+    ws.onerror = () => {
+      this.handlers.onWarning?.('Vidu 信令连接异常');
+    };
+  }
+
+  private handleSocketClosed(ws: WebSocket, event: CloseEvent): void {
+    if (this.ws !== ws) {
+      return;
+    }
+    this.ws = null;
+    this.failInitAck('closed');
+    this.failPendingPromptOperations('Vidu 信令已断开');
+    if (this.closed) {
+      return;
+    }
+    if (!this.initialized) {
+      this.handlers.onClosed?.(`Vidu 信令已断开（code ${event.code}）`);
+      return;
+    }
+    const diagnostics = this.buildDisconnectDiagnostics(event);
+    if (
+      event.code === RECONNECT_CLOSE_CODE &&
+      this.reconnectEnabled &&
+      !this.reconnecting
+    ) {
+      void this.runReconnect(diagnostics);
+      return;
+    }
+    this.handlers.onClosed?.(`Vidu 信令已断开（code ${event.code}）`);
+  }
+
+  private buildDisconnectDiagnostics(
+    event: CloseEvent,
+  ): ViduDisconnectDiagnostics {
+    const now = Date.now();
+    return {
+      code: event.code,
+      reason: event.reason ?? '',
+      wasClean: event.wasClean,
+      disconnectedAt: new Date(now).toISOString(),
+      online: typeof navigator === 'undefined' ? true : navigator.onLine,
+      visibility:
+        typeof document === 'undefined' ? 'unknown' : document.visibilityState,
+      connectedMs: this.connectedAt ? Math.max(0, now - this.connectedAt) : 0,
+      lastMessageAgoMs: this.lastMessageAt
+        ? Math.max(0, now - this.lastMessageAt)
+        : null,
+      lastSendAgoMs: this.lastSendAt ? Math.max(0, now - this.lastSendAt) : null,
+    };
+  }
+
+  private async runReconnect(
+    diagnostics: ViduDisconnectDiagnostics,
+  ): Promise<void> {
+    this.reconnecting = true;
+    const token = ++this.reconnectToken;
+    const startedAt = Date.now();
+    let attempts = 0;
+    this.handlers.onDisconnected?.(diagnostics);
+
+    while (
+      !this.closed &&
+      token === this.reconnectToken &&
+      Date.now() - startedAt < RECONNECT_WINDOW_MS
+    ) {
+      attempts += 1;
+      const beforeAttempt = Date.now();
+      this.handlers.onReconnecting?.({
+        diagnostics,
+        attempt: attempts,
+        elapsedMs: beforeAttempt - startedAt,
+        windowMs: RECONNECT_WINDOW_MS,
+      });
+      const ok = await this.tryReconnect(
+        createConnId(),
+        startedAt + RECONNECT_WINDOW_MS,
+        token,
+      );
+      if (this.closed || token !== this.reconnectToken) {
+        return;
+      }
+      if (ok) {
+        this.reconnecting = false;
+        this.handlers.onReconnected?.({
+          diagnostics,
+          attempt: attempts,
+          elapsedMs: Date.now() - startedAt,
+          windowMs: RECONNECT_WINDOW_MS,
+        });
+        return;
+      }
+      const remaining = startedAt + RECONNECT_WINDOW_MS - Date.now();
+      if (remaining <= 0) {
+        break;
+      }
+      await sleep(Math.min(RECONNECT_INTERVAL_MS, remaining));
+    }
+
+    if (this.closed || token !== this.reconnectToken) {
+      return;
+    }
+    this.reconnecting = false;
+    this.handlers.onClosed?.(
+      `Vidu 信令已断开（code ${diagnostics.code}），${Math.round(
+        RECONNECT_WINDOW_MS / 1000,
+      )} 秒内自动重连失败（${attempts} 次）`,
+    );
+  }
+
+  private async tryReconnect(
+    connId: string,
+    deadline: number,
+    token: number,
+  ): Promise<boolean> {
+    const ws = this.openSocket(connId);
+    this.handshakeWs = ws;
+    try {
+      const connectBudget = Math.max(
+        300,
+        Math.min(RECONNECT_CONNECT_TIMEOUT_MS, deadline - Date.now()),
+      );
+      await this.waitOpen(
+        ws,
+        connectBudget,
+        'Vidu 信令重连超时',
+        'Vidu 信令重连失败',
+      );
+      if (this.closed || token !== this.reconnectToken) {
+        return false;
+      }
+      if (ws.readyState !== WebSocket.OPEN) {
+        return false;
+      }
+      ws.onmessage = (event) => {
+        this.lastMessageAt = Date.now();
+        this.handleMessage(event.data);
+      };
+      ws.onclose = () => {
+        this.failInitAck('closed');
+      };
+      ws.onerror = () => {
+        this.failInitAck('closed');
+      };
+      const initBudget = Math.max(
+        300,
+        Math.min(RECONNECT_INIT_TIMEOUT_MS, deadline - Date.now()),
+      );
+      const ack = await this.requestInit(ws, connId, 1, initBudget);
+      if (!ack.success || this.closed || token !== this.reconnectToken) {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+        return false;
+      }
+      this.connId = connId;
+      this.seq = 1;
+      this.ws = ws;
+      this.attachSocketHandlers(ws);
+      this.connectedAt = Date.now();
+      return true;
+    } catch {
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+      return false;
+    } finally {
+      if (this.handshakeWs === ws) {
+        this.handshakeWs = null;
+      }
+    }
+  }
+
+  private requestInit(
+    ws: WebSocket,
+    connId: string,
+    seqId: number,
+    timeoutMs = INIT_ACK_TIMEOUT_MS,
+  ): Promise<{ success: boolean; code: string }> {
+    return new Promise((resolve) => {
+      let timer = 0;
+      const waiter = (ack: { success: boolean; code: string }): void => {
+        window.clearTimeout(timer);
+        if (this.ackWaiter === waiter) {
+          this.ackWaiter = null;
+        }
+        resolve(ack);
+      };
+      this.ackWaiter = waiter;
+      timer = window.setTimeout(() => {
+        if (this.ackWaiter === waiter) {
+          this.ackWaiter = null;
+        }
+        resolve({ success: false, code: 'ack_timeout' });
+      }, timeoutMs);
+      try {
+        this.sendEnvelope(ws, connId, seqId, TYPE_CONN_INIT, {
+          conn_init: { version: 1 },
+        });
+      } catch {
+        window.clearTimeout(timer);
+        if (this.ackWaiter === waiter) {
+          this.ackWaiter = null;
+        }
+        resolve({ success: false, code: 'send_failed' });
+      }
+    });
+  }
+
+  private failInitAck(code: string): void {
+    const waiter = this.ackWaiter;
+    if (waiter) {
+      this.ackWaiter = null;
+      waiter({ success: false, code });
     }
   }
 
@@ -243,15 +563,29 @@ export class ViduSignaling {
       throw new Error('Vidu 信令未连接');
     }
     this.seq += 1;
+    this.sendEnvelope(ws, this.connId, this.seq, type, payload);
+    return this.seq;
+  }
+
+  private sendEnvelope(
+    ws: WebSocket,
+    connId: string,
+    seqId: number,
+    type: number,
+    payload: Record<string, unknown>,
+  ): void {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      throw new Error('Vidu 信令未连接');
+    }
     const envelope: ViduEnvelope = {
       type,
       live_id: this.liveId,
-      conn_id: this.connId,
-      seq_id: this.seq,
+      conn_id: connId,
+      seq_id: seqId,
       payload,
     };
     ws.send(JSON.stringify(envelope));
-    return this.seq;
+    this.lastSendAt = Date.now();
   }
 
   private settlePromptOperation(seqId: number, error?: Error): void {
@@ -307,9 +641,9 @@ export class ViduSignaling {
       const ack = isRecord(payload.prompt_operation_ack)
         ? payload.prompt_operation_ack
         : {};
+      const code = typeof ack.error_code === 'string' ? ack.error_code : '';
+      const message = typeof ack.error_msg === 'string' ? ack.error_msg : '';
       if (!ack.success) {
-        const code = typeof ack.error_code === 'string' ? ack.error_code : '';
-        const message = typeof ack.error_msg === 'string' ? ack.error_msg : '';
         this.settlePromptOperation(
           seqId,
           new Error(message || code || '参考图操作失败'),
@@ -364,6 +698,7 @@ export class ViduSignaling {
       return;
     }
     if (type === TYPE_FORCE_HANGUP) {
+      this.reconnectEnabled = false;
       this.handlers.onClosed?.('Vidu 服务端结束了这场会话');
       return;
     }

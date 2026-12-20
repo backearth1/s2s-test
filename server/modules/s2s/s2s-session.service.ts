@@ -25,12 +25,38 @@ function readNumber(source: Record<string, unknown>, key: string): number | unde
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+function readText(source: Record<string, unknown>, key: string): string | undefined {
+  const value = source[key];
+  return typeof value === 'string' ? value.slice(0, 200) : undefined;
+}
+
+function readBoolean(
+  source: Record<string, unknown>,
+  key: string,
+): boolean | undefined {
+  const value = source[key];
+  return typeof value === 'boolean' ? value : undefined;
+}
+
 function normalizeMetrics(value: unknown): S2SSessionMetrics {
   if (!isRecord(value)) {
     return {};
   }
   const metrics: S2SSessionMetrics = {};
-  const numericKeys: (keyof S2SSessionMetrics)[] = [
+  const numericKeys: (
+    | 'fedSeconds'
+    | 'upstreamSeconds'
+    | 'underruns'
+    | 'actions'
+    | 'qwenEvents'
+    | 'artcVideoWidth'
+    | 'artcVideoHeight'
+    | 'disconnectCode'
+    | 'disconnectConnectedMs'
+    | 'disconnectLastMessageAgoMs'
+    | 'disconnectLastSendAgoMs'
+    | 'reconnectAttempts'
+  )[] = [
     'fedSeconds',
     'upstreamSeconds',
     'underruns',
@@ -38,12 +64,39 @@ function normalizeMetrics(value: unknown): S2SSessionMetrics {
     'qwenEvents',
     'artcVideoWidth',
     'artcVideoHeight',
+    'disconnectCode',
+    'disconnectConnectedMs',
+    'disconnectLastMessageAgoMs',
+    'disconnectLastSendAgoMs',
+    'reconnectAttempts',
   ];
   for (const key of numericKeys) {
     const parsed = readNumber(value, key);
     if (parsed !== undefined) {
       metrics[key] = parsed;
     }
+  }
+  const textKeys: ('disconnectedAt' | 'disconnectReason' | 'disconnectVisibility')[] =
+    ['disconnectedAt', 'disconnectReason', 'disconnectVisibility'];
+  for (const key of textKeys) {
+    const parsed = readText(value, key);
+    if (parsed !== undefined) {
+      metrics[key] = parsed;
+    }
+  }
+  const boolKeys: ('disconnectWasClean' | 'disconnectOnline')[] = [
+    'disconnectWasClean',
+    'disconnectOnline',
+  ];
+  for (const key of boolKeys) {
+    const parsed = readBoolean(value, key);
+    if (parsed !== undefined) {
+      metrics[key] = parsed;
+    }
+  }
+  const reconnectResult = readText(value, 'reconnectResult');
+  if (reconnectResult === 'recovered' || reconnectResult === 'failed') {
+    metrics.reconnectResult = reconnectResult;
   }
   return metrics;
 }

@@ -31,7 +31,11 @@ import {
   type S2SSessionView,
   type S2SStartInput,
 } from './types';
-import { ViduSignaling } from './vidu-signaling';
+import {
+  formatViduDisconnect,
+  ViduSignaling,
+  type ViduDisconnectDiagnostics,
+} from './vidu-signaling';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -76,6 +80,9 @@ export class S2SSessionEngine {
   private feeder: PcmFeeder | null = null;
 
   private vidu: ViduSignaling | null = null;
+  private viduDisconnect: ViduDisconnectDiagnostics | null = null;
+  private reconnectAttempts = 0;
+  private reconnectResult: 'recovered' | 'failed' | '' = '';
   private artc: ArtcSession | null = null;
   private qwen: QwenRtcClient | null = null;
 
@@ -407,6 +414,9 @@ export class S2SSessionEngine {
     this.cameraOn = false;
     this.activeReferences = [];
     this.referenceQueue = Promise.resolve();
+    this.viduDisconnect = null;
+    this.reconnectAttempts = 0;
+    this.reconnectResult = '';
     this.stopCameraStream();
   }
 
@@ -466,10 +476,40 @@ export class S2SSessionEngine {
       response.vidu.liveId,
       {
         onClosed: (detail) => {
+          if (this.viduDisconnect && this.reconnectResult === '') {
+            this.reconnectResult = 'failed';
+          }
           if (this.live) {
             this.pushSystem(detail);
             void this.stop('remote_closed');
           }
+        },
+        onDisconnected: (diagnostics) => {
+          this.viduDisconnect = diagnostics;
+          this.reconnectAttempts = 0;
+          this.reconnectResult = '';
+          this.feeder?.clear();
+          this.setLink('vidu', 'connecting', '信令重连中');
+          this.pushSystem(
+            `${formatViduDisconnect(diagnostics)} · 自动重连中`,
+          );
+        },
+        onReconnecting: (event) => {
+          this.reconnectAttempts = event.attempt;
+          this.setLink(
+            'vidu',
+            'connecting',
+            `信令重连中 · 第 ${event.attempt} 次`,
+          );
+        },
+        onReconnected: (event) => {
+          this.reconnectAttempts = event.attempt;
+          this.reconnectResult = 'recovered';
+          this.feeder?.clear();
+          this.setLink('vidu', 'ok', '信令已重连');
+          this.pushSystem(
+            `Vidu 信令已重连 · 第 ${event.attempt} 次 / ${event.elapsedMs}ms`,
+          );
         },
         onWarning: (message) => this.pushSystem(message),
         onSwitchAvatar: (event) => {
@@ -1359,8 +1399,34 @@ export class S2SSessionEngine {
 
   private buildMetrics(): S2SMetrics {
     const stats = this.feeder?.stats();
+    const disconnect = this.viduDisconnect;
+    const disconnectMetrics: Partial<S2SMetrics> =
+      disconnect === null
+        ? {}
+        : {
+            disconnectedAt: disconnect.disconnectedAt,
+            disconnectCode: disconnect.code,
+            ...(disconnect.reason
+              ? { disconnectReason: disconnect.reason }
+              : {}),
+            disconnectWasClean: disconnect.wasClean,
+            disconnectOnline: disconnect.online,
+            disconnectVisibility: disconnect.visibility,
+            disconnectConnectedMs: disconnect.connectedMs,
+            ...(disconnect.lastMessageAgoMs === null
+              ? {}
+              : { disconnectLastMessageAgoMs: disconnect.lastMessageAgoMs }),
+            ...(disconnect.lastSendAgoMs === null
+              ? {}
+              : { disconnectLastSendAgoMs: disconnect.lastSendAgoMs }),
+            reconnectAttempts: this.reconnectAttempts,
+            ...(this.reconnectResult
+              ? { reconnectResult: this.reconnectResult }
+              : {}),
+          };
     return {
       ...this.view.metrics,
+      ...disconnectMetrics,
       durationSec: this.duration(),
       upstreamSec: this.upstreamSec,
       fedSec: Math.round(stats?.fedSeconds ?? this.view.metrics.fedSec),

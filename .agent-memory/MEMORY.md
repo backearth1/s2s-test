@@ -25,6 +25,7 @@
 
 - `POST /live/s_avatar/component`：body 需 `avatar_id` + `managed_rtc:{provider:'artc'}` + `moderation:'disabled'`；响应取 `live.id`、`client_secret`、`rtc`（或 `managed_rtc`），`render_uid` 用于 ARTC 订阅画面。
 - 浏览器 WS：`wss://{host}/live/v1/external-lives/{live_id}/stream?conn_id=&client_secret=`；`conn_init` 为 type1，音频 s16le/24k 按 48B/ms 喂，type7 打断、type9 动作、type5 挂断。
+- Vidu 信令 1006 自动重连：会话进行中 `ViduSignaling` 收到 1006 后在 10 秒窗口内用新 `conn_id` 重连并重新 `conn_init`，期间清空音频 feeder、保持 ARTC/Qwen；成功提示已重连，超时失败或非 1006 才 `onClosed` 收尾；`TYPE_FORCE_HANGUP` 与主动挂断不重连。断连现场写入 `s2s_session.metrics`（`disconnectedAt`、`disconnectCode`、在线/页面可见性、连接/收发时间、重连次数/结果；JSONB 无新列）。浏览器无法观察 Ping/Pong，仅记录 `onclose` 快照。
 - S3 参考图：仅 `vidu-s3` 支持，`conn_init` 成功后才可发 `type=11` `prompt_operation`（`op_type=switch`，1~3 张；`images[]` 带 `image_uri` data URI + `image_id` + `kind=garment|object|background` + 可选 `user_text`；清空用 `op_type=remove` + `image_id`）。回执 `type=12` ack，最终结果 `type=104`（`payload.msg.source=prompt_operation`，`success`）；体验台限制三类各一张、合计 16MB。
 - `images[].user_text` 为随参考图下发的文本指令：弹窗按类型预填默认值（衣服「换上参考图中的服装」、手持物品「拿起并展示参考图中的物品」、背景「把背景换成参考图中的背景」），可编辑/清空；清空不传字段；比较参考图是否变化时把 user_text 算进 key，只改指令也会发 switch。
 - ARTC 用 npm `aliyun-rtc-sdk` 动态 import；`interactive_live` + `live` 角色，`setRemoteViewConfig` 绑定 `render_uid`。

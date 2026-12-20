@@ -133,6 +133,17 @@ export interface S2SSessionMetrics {
   qwenEvents?: number;
   artcVideoWidth?: number;
   artcVideoHeight?: number;
+  disconnectedAt?: string;
+  disconnectCode?: number;
+  disconnectReason?: string;
+  disconnectWasClean?: boolean;
+  disconnectOnline?: boolean;
+  disconnectVisibility?: string;
+  disconnectConnectedMs?: number;
+  disconnectLastMessageAgoMs?: number;
+  disconnectLastSendAgoMs?: number;
+  reconnectAttempts?: number;
+  reconnectResult?: 'recovered' | 'failed';
 }
 
 export const QWEN_REGIONS = ['cn-beijing', 'ap-southeast-1'] as const;
