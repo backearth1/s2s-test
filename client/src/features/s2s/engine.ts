@@ -159,6 +159,7 @@ export class S2SSessionEngine {
   private pendingActions: string[] = [];
   private responseFinalized = false;
   private toolTextInterrupted = false;
+  private viduModel: S2SStartInput['viduModel'] = 'vidu-s2';
 
   private tagStream = new ActionTagStream();
   private replyDraft = '';
@@ -216,6 +217,7 @@ export class S2SSessionEngine {
       this.startTimers();
       this.patch({ phase: 'live' });
       this.pushSystem('会话已开始，直接说话即可。');
+      this.pushSystem(`Vidu 模型 · ${this.viduModel}`);
       if (this.offlineVideos.length > 0) {
         this.pushSystem(
           `离线视频已启用 · ${this.offlineVideos.length} 条触发规则`,
@@ -418,6 +420,7 @@ export class S2SSessionEngine {
   private reset(input: S2SStartInput): void {
     this.view = createInitialView();
     this.avatarId = input.avatarId;
+    this.viduModel = input.viduModel;
     this.offlineVideos = [];
     this.actionLibraryRules = [];
     this.referenceImageRules = [];
@@ -1284,6 +1287,17 @@ export class S2SSessionEngine {
       return true;
     }
     try {
+      const summary = (operation.images ?? [])
+        .map(
+          (item) =>
+            `${item.kind ?? '-'}:${item.image_id}:${item.user_text ?? ''}:${
+              item.image_uri ? `dataUri(${item.image_uri.length})` : 'no-uri'
+            }`,
+        )
+        .join(' | ');
+      logger.info(
+        `参考图 → Vidu type=11 · ${operation.op_type} · ${summary}`,
+      );
       await this.vidu.sendPromptOperation(operation);
       this.activeReferences = [...images];
       this.markActivity();

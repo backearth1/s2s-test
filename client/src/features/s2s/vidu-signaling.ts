@@ -1,3 +1,5 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
+
 import type {
   S2SReconnectAttemptDiagnostic,
   S2SReconnectAttemptOutcome,
@@ -756,10 +758,15 @@ export class ViduSignaling {
       const code = typeof ack.error_code === 'string' ? ack.error_code : '';
       const message = typeof ack.error_msg === 'string' ? ack.error_msg : '';
       if (!ack.success) {
+        logger.warn(
+          `Vidu type=12 参考图 ack 失败 · ${code || message || 'unknown'}`,
+        );
         this.settlePromptOperation(
           seqId,
           new Error(message || code || '参考图操作失败'),
         );
+      } else {
+        logger.info(`Vidu type=12 参考图 ack 成功 · seq=${seqId}`);
       }
       return;
     }
@@ -798,10 +805,14 @@ export class ViduSignaling {
         return;
       }
       if (msg.success === true) {
+        logger.info(`Vidu type=104 参考图完成 · seq=${seqId}`);
         this.settlePromptOperation(seqId);
       } else {
         const code = typeof msg.code === 'string' ? msg.code : '';
         const message = typeof msg.message === 'string' ? msg.message : '';
+        logger.warn(
+          `Vidu type=104 参考图失败 · ${message || code || 'unknown'}`,
+        );
         this.settlePromptOperation(
           seqId,
           new Error(message || code || '参考图操作失败'),
