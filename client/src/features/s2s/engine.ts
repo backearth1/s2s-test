@@ -151,6 +151,9 @@ export class S2SSessionEngine {
 
       await this.connectVidu(response, input.jitterMs);
       await this.connectArtc(response);
+      if (!response.qwen) {
+        throw new Error('Qwen 实时会话配置缺失');
+      }
       await this.connectQwen(response.qwen);
 
       this.live = true;

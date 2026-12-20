@@ -1,5 +1,11 @@
 import { useWatch, type Control } from 'react-hook-form';
-import { KeyRound, Radio, SlidersHorizontal } from 'lucide-react';
+import {
+  AudioLines,
+  KeyRound,
+  MessageSquare,
+  Radio,
+  SlidersHorizontal,
+} from 'lucide-react';
 
 import {
   FormControl,
@@ -26,6 +32,10 @@ interface SectionProps {
   qwenKeyConfigured: boolean;
   viduKeyOwn?: boolean;
   qwenKeyOwn?: boolean;
+  llmKeyConfigured?: boolean;
+  llmKeyOwn?: boolean;
+  minimaxKeyConfigured?: boolean;
+  minimaxKeyOwn?: boolean;
 }
 
 function SectionHeader({
@@ -264,6 +274,159 @@ export function QwenSettingsSection({
                 <Input inputMode="decimal" placeholder="0.4" {...field} />
               </FormControl>
               <FormDescription>越低越稳定，默认 0.4。</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+    </section>
+  );
+}
+
+export function LlmSettingsSection({
+  control,
+  llmKeyConfigured = false,
+  llmKeyOwn = false,
+}: SectionProps) {
+  return (
+    <section className="panel rounded-lg p-5">
+      <SectionHeader
+        icon={MessageSquare}
+        title="LLM 对话"
+        description={'LLM+TTS 引擎的文字对话模型，使用 OpenAI 兼容接口；请求固定使用 reasoning_effort:"none" 关闭推理，密钥不下发。'}
+      />
+      <div className="grid gap-4 md:grid-cols-2">
+        <FormField
+          control={control}
+          name="llmApiKey"
+          render={({ field }) => (
+            <FormItem className="md:col-span-2">
+              <FormLabel>API Key</FormLabel>
+              <FormControl>
+                <Input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={
+                    llmKeyOwn
+                      ? '已保存自己的 Key，留空保持不变'
+                      : llmKeyConfigured
+                        ? '使用默认 Key，可填入自己的 Key'
+                        : 'sk-…'
+                  }
+                  {...field}
+                />
+              </FormControl>
+              <FormDescription>
+                {llmKeyOwn
+                  ? '当前使用你保存的 Key；可在右侧凭证状态中恢复默认 Key。'
+                  : llmKeyConfigured
+                    ? '当前使用默认 Key；填入后只覆盖你自己的 Key，不影响其他用户。'
+                    : '只保存在服务端，页面不回显明文；留空保持不变。'}
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="llmBaseUrl"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>API 地址</FormLabel>
+              <FormControl>
+                <Input placeholder="https://api.abliteration.ai/v1" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="llmModel"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>模型名称</FormLabel>
+              <FormControl>
+                <Input placeholder="abliterated-model" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+    </section>
+  );
+}
+
+export function MinimaxTtsSettingsSection({
+  control,
+  minimaxKeyConfigured = false,
+  minimaxKeyOwn = false,
+}: SectionProps) {
+  return (
+    <section className="panel rounded-lg p-5">
+      <SectionHeader
+        icon={AudioLines}
+        title="MiniMax TTS"
+        description="LLM+TTS 引擎把模型回复合成为语音驱动数字人；音色由人设里的 MiniMax TTS 音色 ID 决定，密钥不下发。"
+      />
+      <div className="grid gap-4 md:grid-cols-2">
+        <FormField
+          control={control}
+          name="minimaxApiKey"
+          render={({ field }) => (
+            <FormItem className="md:col-span-2">
+              <FormLabel>API Key</FormLabel>
+              <FormControl>
+                <Input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={
+                    minimaxKeyOwn
+                      ? '已保存自己的 Key，留空保持不变'
+                      : minimaxKeyConfigured
+                        ? '使用默认 Key，可填入自己的 Key'
+                        : 'sk-…'
+                  }
+                  {...field}
+                />
+              </FormControl>
+              <FormDescription>
+                {minimaxKeyOwn
+                  ? '当前使用你保存的 Key；可在右侧凭证状态中恢复默认 Key。'
+                  : minimaxKeyConfigured
+                    ? '当前使用默认 Key；填入后只覆盖你自己的 Key，不影响其他用户。'
+                    : '只保存在服务端，页面不回显明文；留空保持不变。'}
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="minimaxBaseUrl"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>API 地址</FormLabel>
+              <FormControl>
+                <Input placeholder="https://api.minimax.cn/v1" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="minimaxTtsModel"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>TTS 模型</FormLabel>
+              <FormControl>
+                <Input placeholder="speech-2.8-turbo" {...field} />
+              </FormControl>
+              <FormDescription>
+                默认 speech-2.8-turbo；音色由人设里的 MiniMax TTS 音色 ID 决定。
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

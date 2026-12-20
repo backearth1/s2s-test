@@ -15,7 +15,14 @@ export type S2SPhase =
   | 'ended'
   | 'error';
 
-export type S2SLinkKey = 'vidu' | 'feed' | 'artc' | 'qwen' | 'mic';
+export type S2SLinkKey =
+  | 'vidu'
+  | 'feed'
+  | 'artc'
+  | 'qwen'
+  | 'llm'
+  | 'tts'
+  | 'mic';
 
 export type S2SLinkStatus = 'pending' | 'connecting' | 'ok' | 'error';
 
@@ -75,7 +82,7 @@ export interface S2SSessionView {
 }
 
 export interface S2SStartInput {
-  engine: 'qwen';
+  engine: 'qwen' | 'llm-tts';
   personaId: string;
   avatarId: string;
   avatarLabel: string;
@@ -100,6 +107,8 @@ export const createInitialView = (): S2SSessionView => ({
     feed: emptyLink(),
     artc: emptyLink(),
     qwen: emptyLink(),
+    llm: emptyLink(),
+    tts: emptyLink(),
     mic: emptyLink(),
   },
   metrics: {

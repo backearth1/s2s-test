@@ -84,7 +84,12 @@ const SessionsPage = () => {
       title: '引擎',
       dataIndex: 'engine',
       width: 130,
-      render: (value: string) => (value === 'qwen' ? 'Qwen-Omni' : value),
+      render: (value: string) =>
+        value === 'qwen'
+          ? 'Qwen-Omni'
+          : value === 'llm-tts'
+            ? 'LLM + TTS'
+            : value,
     },
     {
       title: '形象',

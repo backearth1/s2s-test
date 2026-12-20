@@ -248,6 +248,7 @@ export class S2sPersonaService {
       avatarId: row.avatarId,
       avatarLabel: row.avatarLabel,
       voice: row.voice,
+      minimaxVoiceId: row.minimaxVoiceId ?? '',
       persona: row.persona,
       intentActionEnabled: Boolean(row.intentActionEnabled),
       intentActionDescription: row.intentActionDescription ?? '',
@@ -473,6 +474,7 @@ export class S2sPersonaService {
         avatarId: dto.avatarId.trim(),
         avatarLabel: dto.avatarLabel.trim(),
         voice: assertRealtimeVoice(dto.voice),
+        minimaxVoiceId: (dto.minimaxVoiceId ?? '').trim(),
         persona: dto.persona.trim(),
         triggerCondition: '',
         intentActionEnabled,
@@ -507,6 +509,9 @@ export class S2sPersonaService {
     }
     if (dto.voice !== undefined) {
       patch.voice = assertRealtimeVoice(dto.voice);
+    }
+    if (dto.minimaxVoiceId !== undefined) {
+      patch.minimaxVoiceId = dto.minimaxVoiceId.trim();
     }
     if (dto.persona !== undefined) {
       patch.persona = dto.persona.trim();

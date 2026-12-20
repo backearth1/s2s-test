@@ -1,6 +1,7 @@
 import {
   AudioLines,
   ListChecks,
+  MessageSquare,
   ScrollText,
   SlidersHorizontal,
   Users,
@@ -17,7 +18,8 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: '体验台', icon: AudioLines, end: true },
+  { to: '/', label: 'Omini', icon: AudioLines, end: true },
+  { to: '/llm-tts', label: 'LLM+TTS', icon: MessageSquare },
   { to: '/action-test', label: '动作库测试', icon: ListChecks },
   { to: '/personas', label: '人设库', icon: Users },
   { to: '/sessions', label: '会话记录', icon: ScrollText },

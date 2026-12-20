@@ -209,6 +209,7 @@ export const s2sPersona = pgTable("s2s_persona", {
   referenceImageRules: jsonb("reference_image_rules").notNull().default('[]'),
   intentActionEnabled: boolean("intent_action_enabled").notNull().default(true),
   intentActionDescription: text("intent_action_description").notNull().default('让数字人做出与当前回复语义一致的上半身动作或表情。每次回复都评估；回复适合问候、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头、歪头、摊手、鼓掌等动作时必须调用。参数使用与回复相同的语言。禁止用语音描述替代调用；用户要求动作时必须先调用。'),
+  minimaxVoiceId: varchar("minimax_voice_id", { length: 200 }).notNull(),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -282,6 +283,12 @@ export const s2sConfig = pgTable("s2s_config", {
   idleIntervalSec: integer("idle_interval_sec").notNull().default(15),
   jitterMs: integer("jitter_ms").notNull().default(400),
   qwenSite: varchar("qwen_site", { length: 24 }).notNull().default('qwencloud'),
+  llmApiKey: text("llm_api_key"),
+  llmBaseUrl: varchar("llm_base_url", { length: 240 }).notNull().default('https://api.abliteration.ai/v1'),
+  llmModel: varchar("llm_model", { length: 120 }).notNull().default('abliterated-model'),
+  minimaxApiKey: text("minimax_api_key"),
+  minimaxBaseUrl: varchar("minimax_base_url", { length: 240 }).notNull().default('https://api.minimax.cn/v1'),
+  minimaxTtsModel: varchar("minimax_tts_model", { length: 120 }).notNull().default('speech-2.8-turbo'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

@@ -26,6 +26,7 @@ import type {
   S2SActionLibraryRuleConfig,
   S2SAvatarListResponse,
   S2SConfigView,
+  S2SLlmChatResponse,
   S2SOfflineVideoConfig,
   S2SReferenceImageRuleConfig,
   S2SPersona,
@@ -33,6 +34,7 @@ import type {
   S2SSessionDetail,
   S2SSessionListResponse,
   S2STestResult,
+  S2STtsSynthesizeResponse,
   S2SVoiceListResponse,
   UpdateS2SConfigRequest,
   UpdateS2SSessionRequest,
@@ -44,7 +46,9 @@ import {
   CreateS2SSessionDto,
   ListSessionsQueryDto,
   QwenSdpDto,
+  S2SLlmChatDto,
   S2STestDto,
+  S2STtsSynthesizeDto,
   UpdateS2SConfigDto,
   UpdateS2SPersonaDto,
   UpdateS2SSessionDto,
@@ -52,6 +56,7 @@ import {
 import { S2sConfigService } from './s2s-config.service';
 import { S2sPersonaService } from './s2s-persona.service';
 import { S2sSessionService } from './s2s-session.service';
+import { LlmTtsService } from './llm-tts.service';
 import { QwenService } from './qwen.service';
 import { ViduService } from './vidu.service';
 
@@ -65,6 +70,7 @@ export class S2sController {
     private readonly personaService: S2sPersonaService,
     private readonly viduService: ViduService,
     private readonly qwenService: QwenService,
+    private readonly llmTtsService: LlmTtsService,
     private readonly sessionService: S2sSessionService,
   ) {}
 
@@ -91,7 +97,28 @@ export class S2sController {
     if (dto.target === 'vidu') {
       return this.viduService.testConnection(row);
     }
-    return this.qwenService.testConnection(row);
+    if (dto.target === 'qwen') {
+      return this.qwenService.testConnection(row);
+    }
+    return this.llmTtsService.testConnection(row, dto.target);
+  }
+
+  @Post('llm/chat')
+  async chatLlm(
+    @Body() dto: S2SLlmChatDto,
+    @Req() req: Request,
+  ): Promise<S2SLlmChatResponse> {
+    const row = await this.configService.getRow(req.userContext?.userId);
+    return this.llmTtsService.chat(row, dto);
+  }
+
+  @Post('tts/synthesize')
+  async synthesizeTts(
+    @Body() dto: S2STtsSynthesizeDto,
+    @Req() req: Request,
+  ): Promise<S2STtsSynthesizeResponse> {
+    const row = await this.configService.getRow(req.userContext?.userId);
+    return this.llmTtsService.synthesize(row, dto);
   }
 
   @Get('avatars')
@@ -163,11 +190,6 @@ export class S2sController {
     if (!row.viduApiKey) {
       throw new BadRequestException('未配置 Vidu API Key，请先在配置页填写');
     }
-    if (!this.qwenService.hasCredentials(row)) {
-      throw new BadRequestException(
-        '未配置 Qwen API Key，或阿里云百炼缺少业务空间 ID',
-      );
-    }
     const personaId = dto.personaId.trim();
     const persona = await this.personaService.findRow(personaId);
     if (!persona) {
@@ -177,36 +199,106 @@ export class S2sController {
     if (!avatarId) {
       throw new BadRequestException('所选人设还没有绑定数字人形象，请先到人设库补充');
     }
+    const avatarLabel = persona.avatarLabel.trim() || avatarId;
+    const agentOverrides = {
+      persona: persona.persona.trim(),
+      intentActionEnabled: persona.intentActionEnabled,
+      intentActionDescription: (persona.intentActionDescription ?? '').trim(),
+    };
+
+    if (dto.engine === 'llm-tts') {
+      if (!this.llmTtsService.hasLlmCredentials(row)) {
+        throw new BadRequestException('未配置 LLM API Key，请先在配置页填写');
+      }
+      if (!this.llmTtsService.hasTtsCredentials(row)) {
+        throw new BadRequestException(
+          '未配置 MiniMax TTS API Key，请先在配置页填写',
+        );
+      }
+      const minimaxVoiceId = (persona.minimaxVoiceId ?? '').trim();
+      if (!minimaxVoiceId) {
+        throw new BadRequestException(
+          '所选人设未填写 MiniMax TTS 音色，请先到人设库补充',
+        );
+      }
+      const [offlineVideos, actionLibraryRules, referenceImageRules] =
+        await Promise.all([
+          this.personaService.resolveOfflineVideos(persona),
+          this.personaService.resolveActionLibraryRules(persona),
+          this.personaService.resolveReferenceImageRules(persona),
+        ]);
+      const agent = this.qwenService.buildAgentConfig(row, {
+        ...agentOverrides,
+        offlineVideos,
+        actionLibraryRules,
+        referenceImageRules,
+      });
+      const vidu = await this.viduService.createComponent(
+        row,
+        avatarId,
+        dto.viduModel,
+      );
+      const sessionId = await this.sessionService.create({
+        engine: 'llm-tts',
+        liveId: vidu.liveId,
+        avatarId,
+        avatarLabel,
+        voice: minimaxVoiceId,
+        userId: req.userContext?.userId,
+      });
+      this.logger.log(`会话已创建 session=${sessionId} live=${vidu.liveId}`);
+      return {
+        sessionId,
+        liveId: vidu.liveId,
+        engine: 'llm-tts',
+        vidu,
+        llm: {
+          model: row.llmModel.trim(),
+          instructions: agent.instructions,
+          tools: agent.tools,
+          temperature: 0.7,
+        },
+        tts: {
+          model: row.minimaxTtsModel.trim(),
+          voiceId: minimaxVoiceId,
+          sampleRate: 24000,
+        },
+        offlineVideos,
+        actionLibraryRules,
+        referenceImageRules,
+      };
+    }
+
+    if (!this.qwenService.hasCredentials(row)) {
+      throw new BadRequestException(
+        '未配置 Qwen API Key，或阿里云百炼缺少业务空间 ID',
+      );
+    }
     const voice = persona.voice.trim() || 'Tina';
     const voiceError = qwenRealtimeVoiceRejection(voice);
     if (voiceError) {
       throw new BadRequestException(voiceError);
     }
-    const avatarLabel = persona.avatarLabel.trim() || avatarId;
     const [offlineVideos, actionLibraryRules, referenceImageRules] =
       await Promise.all([
         this.personaService.resolveOfflineVideos(persona),
         this.personaService.resolveActionLibraryRules(persona),
         this.personaService.resolveReferenceImageRules(persona),
       ]);
-
     const qwen = this.qwenService.buildRealtimeConfig(row, {
+      ...agentOverrides,
       voice,
-      persona: persona.persona.trim(),
-      intentActionEnabled: persona.intentActionEnabled,
-      intentActionDescription: (persona.intentActionDescription ?? '').trim(),
       offlineVideos,
       actionLibraryRules,
       referenceImageRules,
     });
-
     const vidu = await this.viduService.createComponent(
       row,
       avatarId,
       dto.viduModel,
     );
     const sessionId = await this.sessionService.create({
-      engine: dto.engine,
+      engine: 'qwen',
       liveId: vidu.liveId,
       avatarId,
       avatarLabel,
@@ -214,10 +306,10 @@ export class S2sController {
       userId: req.userContext?.userId,
     });
     this.logger.log(`会话已创建 session=${sessionId} live=${vidu.liveId}`);
-
     return {
       sessionId,
       liveId: vidu.liveId,
+      engine: 'qwen',
       vidu,
       qwen,
       offlineVideos,

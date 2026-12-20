@@ -4,14 +4,15 @@
 
 ## 架构
 
-- 前端：React 19 + Vite。浏览器采集麦克风 → WebRTC 直连 Qwen-Omni；Qwen 的 24k PCM 经浏览器按 48B/ms 定速喂给 Vidu 组件 WS；ARTC 拉流显示数字人。
-- 后端：NestJS，只提供 HTTP。持有 Vidu / DashScope 密钥，代理 Qwen WebRTC 的 SDP 交换，创建 Vidu 会话，返回一次性 `client_secret` 与 ARTC 凭证，持久化配置与会话记录。
+- 前端：React 19 + Vite。提供两个体验台：Omini（浏览器采集麦克风 → WebRTC 直连 Qwen-Omni，Qwen 24k PCM 经浏览器按 48B/ms 定速喂给 Vidu 组件 WS）与 LLM+TTS（纯文字输入 → 服务端代理 abliterated-model OpenAI 兼容对话 → MiniMax t2a_v2 合成 24k s16le PCM → 本地播放并喂给 Vidu）；两者均由 ARTC 拉流显示数字人。
+- 后端：NestJS，只提供 HTTP。持有 Vidu / DashScope / LLM / MiniMax 密钥，代理 Qwen WebRTC 的 SDP 交换、LLM chat/completions 与 MiniMax TTS 合成，创建 Vidu 会话，返回一次性 `client_secret` 与 ARTC 凭证，持久化配置与会话记录。LLM 请求固定携带 `reasoning_effort:"none"` 关闭推理；MiniMax TTS 固定 `speech-2.8-turbo`、`pcm`/24000Hz/单声道、`output_format:"hex"`，后端解码为 base64 PCM 返回。
 - 平台不支持服务端 WebSocket/SSE，因此实时链路全部在浏览器侧完成，服务端不转发音频帧。
 - 引擎：Qwen-Omni Realtime（WebRTC，主），默认 `qwen3.5-omni-flash-realtime`。站点可选 QwenCloud 国际站（`{region}.maas.qwencloudapi.com`，仅需 API Key）或阿里云百炼（`{workspace}.{region}.maas.aliyuncs.com`，需要业务空间 ID）。Doubao 全双工 / GPT Live 需要常驻 WS 桥接，当前环境仅展示能力说明，不可选。
 - 舞台按 ARTC 实际视频宽高自适应：体验台左侧舞台竖屏贴顶贴底占满视口高度，按视频宽高比自动计算宽度，不裁切；形象封面用 contain 完整显示。
 - 摄像头：默认关闭，不申请权限；会话中打开后通过已协商的 WebRTC 视频轨作为 Qwen 视频输入，关闭时替换为空轨，不重建会话；本地画面以镜像小窗显示在舞台右上角。视频输入没有单独的开启布尔参数，WebRTC 靠视频轨传输；qwen3.8 额外在 `session.update` 传 `video.input.representation_compact='normal'`，摄像头轨在 `session.updated` 后挂载。
 - 背景音乐：仅在前端播放层叠加，不混入送给 Vidu 的音频，也不进入 Qwen 识别链路。体验台底部控制栏提供「背景音乐」开关（仅会话进行中可用），开启后由 WebAudio 生成轻量氛围 BGM 并循环播放，会话挂断自动停止；数字人或用户说话时自动压低 BGM 音量。
 - 动作主链：Qwen function call `perform_action` → `ViduSignaling.sendAction` → Vidu 信令 `type=9`。动作只由 function call 触发，已移除按用户文本意图兜底；`perform_action` 的开关和工具描述放在人设（`intentActionEnabled` / `intentActionDescription`），默认开启并预填 `S2S_DEFAULT_INTENT_ACTION_DESCRIPTION`，仅当人设开启、描述非空且全局 `actionMaxPerReply>0` 时注册；人设未配置的 FC（意图动作 / 离线视频 / 动作库 / 参考图）不会注册到 Omni。每轮用户对话最多触发 1 个动作类 function call（意图动作 / 离线视频 / 动作库 / 参考图共用），引擎在首个成功触发后置 `turnActionTriggered`，同轮后续动作类工具调用直接跳过，直到下一次用户语音或文字开启新回合。模型只口播动作时仅在注册了 `perform_action` 时提示「口播动作已拦截」。本地待机随机动作已移除。
+- LLM+TTS 体验台：独立页 `/llm-tts`（导航名 `LLM+TTS`），原体验台 `/` 导航名 `Omini`。新引擎 `LlmTtsSessionEngine` 不申请麦克风/摄像头，仅文字输入；`POST /api/s2s/sessions`（`engine:"llm-tts"`）返回 `llm` 配置与 `tts` 音色配置，`POST /api/s2s/llm/chat` 以 OpenAI 兼容格式调用 `abliterated-model`（固定 `reasoning_effort:"none"`，实测 reasoningTokens=0）并支持 tools 循环，`POST /api/s2s/tts/synthesize` 调 MiniMax `speech-2.8-turbo` 返回 24k 单声道 s16le PCM base64。前端本地 AudioBuffer 播放同时经 `PcmFeeder` 喂 Vidu；播放前按句发 type10，首帧音频/type10 后下发 type9 动作；动作/离线视频/动作库/参考图工具逻辑与 Omini 一致，字幕、链路、动作测试、背景音乐、会话记录复用原组件。人设 `minimaxVoiceId` 为空时 LLM+TTS 开始前检查提示待配置且后端创建会话返回 400。
 - 动作库测试：独立页 `/action-test`，左侧管理 `s2s_action_library` / `s2s_action`（新建/重命名/删除动作库，添加/编辑/删除动作，按行批量导入并跳过重复）；右侧选择形象 ID 与 Vidu 模型（S2 / S3，页面默认 S2，开始前可切换）后调用 `POST /api/s2s/avatar-live` 创建纯 Vidu 会话，不接 Qwen、麦克风与音频，仅通过 `ActionTestEngine` 下发 `type=9`，开始会话默认关闭自动下发，需手动点击「开启自动」后按可调间隔（默认 5 秒）循环发送；支持开启/暂停自动、下发下一条，以及点击任意动作行的「下发」按钮立即发送该条（手动发送后游标移到该条下一位并重置自动计时）；页面卸载或挂断时必须发 `type=5` 并释放 ARTC。动作测试内复用 `ReferenceImagesDialog` 选择并保存 S3 参考图（弹窗仅选择/保存，不下发），并内置「参考图图集」（表 `s2s_reference_image` + `/api/s2s/reference-images`）：图片通过 `dataloom.storage` 上传到应用存储，保存 `bucketId/filePath` 并由服务端签名预览地址；弹窗中点击图集缩略图即可切换，本地新上传的图片自动加入图集，可删除图集图片并同步清理存储文件；`GET /api/s2s/reference-images/:id/data` 返回 data URI 供 Vidu 使用。直播中由页面控制栏「下发参考图」按钮手动下发（`type=11` `prompt_operation`），「清除参考图」按钮发送 `op_type=remove` 并清空页面已保存选择（不清图集）；控制台另有「手动输入动作命令」输入框与「手动下发动作」按钮，输入任意文本后按回车或点按钮直接发送 `type=9`，不依赖动作库、不移动动作库游标，并写入下发记录；处理期间跳过自动动作与手动下发，完成后在「下发记录」写入「图片」事件，下一次动作在参考图生效后执行。直播测试期间，动作库列表把当前高亮动作置顶并在每次切换时滚动回列表顶部（编号仍按原顺序显示）；置顶的当前动作可打「好 / 不好」标签（再次点击取消），评价持久化在 `s2s_action.evaluation` / `evaluatedAt`，停止后动作卡片继续显示评价徽标。
 - S3 参考图：动作库测试页仍通过「参考图」弹窗从图集选择并保存衣服 / 手持物品 / 背景各一张（PNG/JPG/WebP，合计 ≤16MB），直播中由控制栏「下发参考图」「清除参考图」手动操作；体验台不再提供参考图选择、下发或清除入口，所有预设参考图改由人设的参考图触发规则决定。图片以 data URI 通过 Vidu 信令 `type=11` 的 `prompt_operation` 下发（`op_type=switch`，`kind=garment|object|background`；清空用 `op_type=remove` + `image_id`）；每张图带 `images[].user_text` 跟随指令，默认按类型预填（衣服：换上参考图中的服装 / 手持物品：拿起并展示参考图中的物品 / 背景：把背景换成参考图中的背景），可编辑或清空（清空则不传 `user_text`）；只改指令也会重新下发。仅在 `conn_init` 成功后发送，等待 `type=12` ack 与 `type=104`（`source=prompt_operation`）最终结果。动作测试清除参考图通过 `applyReferenceImages([])` 发送 `op_type=remove`（携带已生效参考图的 `image_id`）并清空页面已保存选择。
 - Vidu 组件版 `type=10` 是回复文本（与回复音频对应，必发），不是动作通道；动作只看 `type=9`。动作在首帧音频或首段 type10 后下发，避免在数字人开口前被丢掉。
@@ -31,9 +32,9 @@
 
 ## 目录
 
-- `server/modules/s2s/`：配置、人设库、动作库、Vidu 客户端、Qwen SDP、会话记录、自检接口。
-- `client/src/features/s2s/`：Vidu 信令 WS、ARTC、Qwen RTC、音频喂流、动作与字幕、动作库测试引擎。
-- `client/src/pages/Console|ActionTest|Personas|Sessions|Settings/`：体验台 / 动作库测试 / 人设库 / 会话记录 / 配置。
+- `server/modules/s2s/`：配置、人设库、动作库、Vidu 客户端、Qwen SDP、LLM/TTS 代理（`llm-tts.service.ts`）、会话记录、自检接口。
+- `client/src/features/s2s/`：Vidu 信令 WS、ARTC、Qwen RTC、音频喂流、动作与字幕、动作库测试引擎、LLM+TTS 引擎（`llm-tts-engine.ts`）。
+- `client/src/pages/Console|LlmTts|ActionTest|Personas|Sessions|Settings/`：Omini 体验台 / LLM+TTS 体验台 / 动作库测试 / 人设库 / 会话记录 / 配置。
 - `client/src/components/action-test/`：动作库管理面板、动作编辑/导入/新建动作库弹窗、Avatar Live 测试控制台。
 - `shared/api.interface.ts`：前后端契约。
 
@@ -42,7 +43,8 @@
 - 密钥只在服务端读取，接口只返回是否配置及来源（默认 / 自己的），永不回传明文。默认 Key 对所有登录用户生效；用户保存自己的 Key 只覆盖当前账号，清除后恢复默认。
 - 所有 `/api/s2s/*` 接口需要登录（`@NeedLogin()`）。
 - Vidu 会话按场计费：开始前必须确认，挂断时必须向 Vidu 发 type5 并释放 ARTC。
-- 数据库表：`s2s_config`（单行配置）、`s2s_persona`（人设库）、`s2s_session`（会话、转录、指标）、`s2s_action_library`（动作库）、`s2s_action`（动作，随动作库级联删除）、`s2s_reference_image`（动作测试参考图图集）。
+- 数据库表：`s2s_config`（单行配置，含 `llm_api_key/llm_base_url/llm_model/minimax_api_key/minimax_base_url/minimax_tts_model`，Key 支持个人覆盖）、`s2s_persona`（人设库，含 `minimax_voice_id`）、`s2s_session`（会话、转录、指标，`engine` 可为 `qwen` / `llm-tts`）、`s2s_action_library`（动作库）、`s2s_action`（动作，随动作库级联删除）、`s2s_reference_image`（动作测试参考图图集）。
+- 接口：`POST /api/s2s/llm/chat`（转发 OpenAI 兼容 chat/completions，支持 tools/function calling，固定 `reasoning_effort:"none"`）、`POST /api/s2s/tts/synthesize`（转发 MiniMax `/t2a_v2`，返回 base64 PCM）、`POST /api/s2s/config/test` 支持 `llm` / `tts`。
 
 ## 设计规范
 
@@ -53,8 +55,8 @@
 - 使用者与场合：售前 / 技术支持，在笔记本或投屏上做演示与排障，长时间盯字幕与状态灯。
 - 视觉主角：数字人画面与链路状态；页面其余部分围绕这两者服务。
 - 信息密度：高；一屏内同时看到画面、字幕、链路指标与关键操作。
-- 页面结构：全局左侧栏（体验台 / 动作库测试 / 人设库 / 会话记录 / 全局配置）；五个模块需要频繁切换，且演示时需快速跳配置。
-- 工作面板：体验台左侧为贴顶贴底的全高竖屏舞台；右侧工作区自上而下为人设选择/模型切换/开始挂断栏、「字幕 / 链路」面板、底部控制区，不放标题、状态和只读配置摘要，把高度留给舞台与字幕。动作库测试同样左侧为贴顶贴底全高竖屏舞台；右侧上方为形象/模型/间隔/会话与参考图、动作下发控制，下方下发记录与动作库并排（下发记录紧邻舞台 320px，动作库在右侧自适应），便于对照指令与画面。
+- 页面结构：全局左侧栏（Omini / LLM+TTS / 动作库测试 / 人设库 / 会话记录 / 全局配置）；模块需要频繁切换，且演示时需快速跳配置。
+- 工作面板：两个体验台左侧均为贴顶贴底的全高竖屏舞台；右侧工作区自上而下为人设选择/模型切换/开始挂断栏、「字幕 / 链路」面板、底部控制区，不放标题、状态和只读配置摘要，把高度留给舞台与字幕。Omini 支持麦克风、摄像头与文字输入；LLM+TTS 仅支持文字输入，不展示麦克风电平与摄像头开关，其余（字幕、链路、动作测试、背景音乐、动作/离线视频/动作库/参考图触发、会话记录）与 Omini 一致。动作库测试同样左侧为贴顶贴底全高竖屏舞台；右侧上方为形象/模型/间隔/会话与参考图、动作下发控制，下方下发记录与动作库并排（下发记录紧邻舞台 320px，动作库在右侧自适应），便于对照指令与画面。
 - 用户风格原话：无。
 - 应用身份：不展示平台品牌；界面只出现产品名「S2S测试」。理由：单一内部测试工具，产品名即任务名。
 

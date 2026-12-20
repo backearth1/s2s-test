@@ -21,6 +21,7 @@ import type { S2SSessionView } from '@client/src/features/s2s/types';
 
 interface SessionControlsProps {
   view: S2SSessionView;
+  textOnly?: boolean;
   onToggleMic: () => void;
   onToggleCamera: () => Promise<boolean>;
   onInterrupt: () => void;
@@ -30,6 +31,7 @@ interface SessionControlsProps {
 
 export function SessionControls({
   view,
+  textOnly = false,
   onToggleMic,
   onToggleCamera,
   onInterrupt,
@@ -110,56 +112,60 @@ export function SessionControls({
   return (
     <div className="panel flex shrink-0 flex-col gap-2 rounded-lg px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant={view.micOn ? 'secondary' : 'outline'}
-          size="sm"
-          onClick={onToggleMic}
-          disabled={!isLive}
-          aria-pressed={view.micOn}
-        >
-          {view.micOn ? (
-            <Mic className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          ) : (
-            <MicOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          )}
-          {view.micOn ? '闭麦' : '开麦'}
-        </Button>
-        <div
-          className="flex items-center rounded-full border border-border/60 bg-muted/30 px-2 py-1.5"
-          aria-label={view.micOn ? '麦克风输入电平' : '麦克风已关闭'}
-        >
-          <div className="flex h-5 items-end gap-[3px]" aria-hidden="true">
-            {Array.from({ length: 14 }).map((_, index) => {
-              const active = view.micOn && view.micLevel * 14 > index + 1;
-              return (
-                <span
-                  key={index}
-                  className={cn(
-                    'w-[3px] rounded-full transition-all duration-150',
-                    active ? 'bg-primary' : 'bg-foreground/20',
-                  )}
-                  style={{ height: `${5 + index * 0.9}px` }}
-                />
-              );
-            })}
-          </div>
-        </div>
-        <Button
-          variant={view.cameraOn ? 'secondary' : 'outline'}
-          size="sm"
-          onClick={() => void handleCamera()}
-          disabled={!isLive || cameraBusy}
-          aria-pressed={view.cameraOn}
-        >
-          {cameraBusy ? (
-            <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
-          ) : view.cameraOn ? (
-            <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          ) : (
-            <CameraOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          )}
-          {view.cameraOn ? '关摄像头' : '开摄像头'}
-        </Button>
+        {!textOnly ? (
+          <>
+            <Button
+              variant={view.micOn ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={onToggleMic}
+              disabled={!isLive}
+              aria-pressed={view.micOn}
+            >
+              {view.micOn ? (
+                <Mic className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              ) : (
+                <MicOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              )}
+              {view.micOn ? '闭麦' : '开麦'}
+            </Button>
+            <div
+              className="flex items-center rounded-full border border-border/60 bg-muted/30 px-2 py-1.5"
+              aria-label={view.micOn ? '麦克风输入电平' : '麦克风已关闭'}
+            >
+              <div className="flex h-5 items-end gap-[3px]" aria-hidden="true">
+                {Array.from({ length: 14 }).map((_, index) => {
+                  const active = view.micOn && view.micLevel * 14 > index + 1;
+                  return (
+                    <span
+                      key={index}
+                      className={cn(
+                        'w-[3px] rounded-full transition-all duration-150',
+                        active ? 'bg-primary' : 'bg-foreground/20',
+                      )}
+                      style={{ height: `${5 + index * 0.9}px` }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+            <Button
+              variant={view.cameraOn ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => void handleCamera()}
+              disabled={!isLive || cameraBusy}
+              aria-pressed={view.cameraOn}
+            >
+              {cameraBusy ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : view.cameraOn ? (
+                <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              ) : (
+                <CameraOff className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              )}
+              {view.cameraOn ? '关摄像头' : '开摄像头'}
+            </Button>
+          </>
+        ) : null}
         <Button
           variant="secondary"
           size="sm"
@@ -178,7 +184,7 @@ export function SessionControls({
                 handleAsk();
               }
             }}
-            placeholder="文字提问"
+            placeholder={textOnly ? '输入文字开始对话' : '文字提问'}
             aria-label="文字提问"
             disabled={!isLive}
             className="h-9 bg-muted/40"

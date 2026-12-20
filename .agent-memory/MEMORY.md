@@ -6,6 +6,14 @@
 - 密钥只在服务端；Vidu 浏览器喂流用创建响应里的 `client_secret` 查询参数，Qwen 走 WebRTC（需要业务空间 ID，服务端 WS 传输在本平台不可用）。
 - Key 采用「默认 + 个人覆盖」：`s2s_config` 的 `config_scope='default'` 行是团队默认，用户自己的 Key 写同表 `config_scope='user:<userId/哈希>'` 行；`getRow(userId)` 合并时个人非空优先，`clear*ApiKey` 只清个人覆盖并回落默认。所有 S2S 路由都要把 `req.userContext.userId` 传进去。
 
+## LLM + MiniMax TTS 体验台
+
+- 页面 `/llm-tts`（导航名 `LLM+TTS`），原体验台 `/` 导航名改为 `Omini`；两页复用 Vidu 会话、ARTC、动作/离线视频/动作库/参考图工具与 `SessionPanel`/`SessionControls`（`mode="llm-tts"`、`textOnly`），新引擎 `LlmTtsSessionEngine` 不申请麦克风/摄像头，只接受文字输入。
+- 服务端：`POST /api/s2s/sessions` 支持 `engine:"llm-tts"`，返回 `llm`（model/instructions/tools/temperature）与 `tts`（model/voiceId/sampleRate）；`POST /api/s2s/llm/chat` 转发 `${llmBaseUrl}/chat/completions`，固定带 `reasoning_effort:"none"`（实测 `reasoningTokens:0`），支持 OpenAI tools 循环；`POST /api/s2s/tts/synthesize` 转发 MiniMax `${minimaxBaseUrl}/t2a_v2`，固定 `speech-2.8-turbo`、`pcm`/24000Hz/单声道/`output_format:"hex"`，后端解码 hex 返回 base64 PCM。
+- 配置表 `s2s_config` 新增 `llm_api_key/llm_base_url/llm_model/minimax_api_key/minimax_base_url/minimax_tts_model`（Key 仍走默认+个人覆盖）；`s2s_persona` 新增 `minimax_voice_id`（人设编辑手动填写，LLM+TTS 启动前必填，为空返回 400）。
+- 新引擎工具循环最多 4 轮；TTS PCM 本地用 AudioBuffer 播放同时 push 给 `PcmFeeder` 喂 Vidu，播放前按句发 type10，首帧音频/type10 后 flush 待发 type9；打断/挂断清播放源、feeder 并给 Vidu 发 type7。
+- 坑：MiniMax 当前 `/v1/t2a_v2` 只认 `Authorization: Bearer <API Key>`（接口密钥页的密钥字符串）；19 位纯数字是 GroupId，直接当 Key 会返回 `login fail: Please carry the API secret key in the 'Authorization' field`。
+
 ## Vidu 组件版数字人接入
 
 - `POST /live/s_avatar/component`：body 需 `avatar_id` + `managed_rtc:{provider:'artc'}` + `moderation:'disabled'`；响应取 `live.id`、`client_secret`、`rtc`（或 `managed_rtc`），`render_uid` 用于 ARTC 订阅画面。

@@ -1,6 +1,6 @@
 /* 前后端共享的类型写在这里 */
 
-export const S2S_AVAILABLE_ENGINES = ['qwen'] as const;
+export const S2S_AVAILABLE_ENGINES = ['qwen', 'llm-tts'] as const;
 export type S2SAvailableEngine = (typeof S2S_AVAILABLE_ENGINES)[number];
 
 export const S2S_VIDU_MODELS = ['vidu-s2', 'vidu-s3'] as const;
@@ -53,6 +53,13 @@ export const S2S_ENGINE_CATALOG = [
     vendor: '阿里云百炼',
     available: true,
     note: 'WebRTC 直连，语音理解与生成一体',
+  },
+  {
+    id: 'llm-tts',
+    name: 'LLM + MiniMax TTS',
+    vendor: 'Abliteration + MiniMax',
+    available: true,
+    note: '文字对话，经 MiniMax 合成语音驱动数字人',
   },
   {
     id: 'doubao',
@@ -238,6 +245,14 @@ export interface S2SConfigView {
   avatarLabel: string;
   qwenApiKeySet: boolean;
   qwenApiKeyOwn: boolean;
+  llmApiKeySet: boolean;
+  llmApiKeyOwn: boolean;
+  llmBaseUrl: string;
+  llmModel: string;
+  minimaxApiKeySet: boolean;
+  minimaxApiKeyOwn: boolean;
+  minimaxBaseUrl: string;
+  minimaxTtsModel: string;
   qwenWorkspace: string;
   qwenRegion: string;
   qwenModel: string;
@@ -250,6 +265,8 @@ export interface S2SConfigView {
   ready: {
     vidu: boolean;
     qwen: boolean;
+    llm: boolean;
+    tts: boolean;
     avatar: boolean;
   };
   updatedAt: string;
@@ -263,6 +280,14 @@ export interface UpdateS2SConfigRequest {
   avatarLabel?: string;
   qwenApiKey?: string;
   clearQwenApiKey?: boolean;
+  llmApiKey?: string;
+  clearLlmApiKey?: boolean;
+  llmBaseUrl?: string;
+  llmModel?: string;
+  minimaxApiKey?: string;
+  clearMinimaxApiKey?: boolean;
+  minimaxBaseUrl?: string;
+  minimaxTtsModel?: string;
   qwenSite?: 'qwencloud' | 'aliyun';
   qwenWorkspace?: string;
   qwenRegion?: string;
@@ -275,7 +300,7 @@ export interface UpdateS2SConfigRequest {
   jitterMs?: number;
 }
 
-export const S2S_TEST_TARGETS = ['vidu', 'qwen'] as const;
+export const S2S_TEST_TARGETS = ['vidu', 'qwen', 'llm', 'tts'] as const;
 export type S2STestTarget = (typeof S2S_TEST_TARGETS)[number];
 
 export interface S2STestRequest {
@@ -324,6 +349,7 @@ export interface S2SPersona {
   avatarId: string;
   avatarLabel: string;
   voice: string;
+  minimaxVoiceId: string;
   persona: string;
   intentActionEnabled: boolean;
   intentActionDescription: string;
@@ -343,6 +369,7 @@ export interface CreateS2SPersonaRequest {
   avatarId: string;
   avatarLabel: string;
   voice: string;
+  minimaxVoiceId?: string;
   persona: string;
   intentActionEnabled?: boolean;
   intentActionDescription?: string;
@@ -356,6 +383,7 @@ export interface UpdateS2SPersonaRequest {
   avatarId?: string;
   avatarLabel?: string;
   voice?: string;
+  minimaxVoiceId?: string;
   persona?: string;
   intentActionEnabled?: boolean;
   intentActionDescription?: string;
@@ -522,6 +550,19 @@ export interface QwenVideoConfig {
   };
 }
 
+export interface S2SLlmConfig {
+  model: string;
+  instructions: string;
+  tools: QwenToolDefinition[];
+  temperature: number;
+}
+
+export interface S2STtsConfig {
+  model: string;
+  voiceId: string;
+  sampleRate: number;
+}
+
 export interface QwenRealtimeConfig {
   model: string;
   voice: string;
@@ -565,7 +606,7 @@ export interface S2SReferenceImageRuleConfig {
 }
 
 export interface CreateS2SSessionRequest {
-  engine: 'qwen';
+  engine: S2SAvailableEngine;
   personaId: string;
   viduModel: S2SViduModel;
 }
@@ -573,11 +614,60 @@ export interface CreateS2SSessionRequest {
 export interface CreateS2SSessionResponse {
   sessionId: string;
   liveId: string;
+  engine: S2SAvailableEngine;
   vidu: ViduSessionCredentials;
-  qwen: QwenRealtimeConfig;
+  qwen?: QwenRealtimeConfig;
+  llm?: S2SLlmConfig;
+  tts?: S2STtsConfig;
   offlineVideos: S2SOfflineVideoConfig[];
   actionLibraryRules: S2SActionLibraryRuleConfig[];
   referenceImageRules: S2SReferenceImageRuleConfig[];
+}
+
+export interface S2SLlmToolFunction {
+  name: string;
+  arguments: string;
+}
+
+export interface S2SLlmToolCall {
+  id: string;
+  type: 'function';
+  function: S2SLlmToolFunction;
+}
+
+export interface S2SLlmMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content?: string;
+  tool_calls?: S2SLlmToolCall[];
+  tool_call_id?: string;
+}
+
+export interface S2SLlmChatRequest {
+  messages: S2SLlmMessage[];
+  tools?: QwenToolDefinition[];
+  temperature?: number;
+}
+
+export interface S2SLlmChatResponse {
+  message: {
+    role: 'assistant';
+    content: string;
+    toolCalls: S2SLlmToolCall[];
+  };
+  finishReason: string;
+  reasoningTokens?: number;
+}
+
+export interface S2STtsSynthesizeRequest {
+  text: string;
+  voiceId: string;
+}
+
+export interface S2STtsSynthesizeResponse {
+  audioBase64: string;
+  sampleRate: number;
+  format: 'pcm';
+  durationMs: number;
 }
 
 export interface QwenSdpRequest {

@@ -232,6 +232,7 @@ const ConsolePage = () => {
             view={view}
             config={config}
             avatarId={selectedPersona?.avatarId ?? ''}
+            mode="qwen"
           />
         </aside>
 

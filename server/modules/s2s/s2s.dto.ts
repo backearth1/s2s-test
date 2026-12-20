@@ -33,12 +33,17 @@ import type {
   CloneS2SVoiceRequest,
   CreateS2SPersonaRequest,
   CreateS2SSessionRequest,
+  QwenRealtimeConfig,
   QwenSdpRequest,
+  QwenToolDefinition,
+  S2SLlmChatRequest,
+  S2SLlmMessage,
   S2SPersonaActionLibraryRule,
   S2SPersonaOfflineVideo,
   S2SPersonaReferenceRule,
   S2STestRequest,
   S2STranscriptItem,
+  S2STtsSynthesizeRequest,
   UpdateS2SConfigRequest,
   UpdateS2SPersonaRequest,
   UpdateS2SSessionRequest,
@@ -98,6 +103,50 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   @IsOptional()
   @IsBoolean()
   clearQwenApiKey?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  llmApiKey?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  clearLlmApiKey?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(240)
+  @Matches(/^https?:\/\//i, { message: '请输入 http(s) 地址' })
+  llmBaseUrl?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  llmModel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(400)
+  minimaxApiKey?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  clearMinimaxApiKey?: boolean;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(240)
+  @Matches(/^https?:\/\//i, { message: '请输入 http(s) 地址' })
+  minimaxBaseUrl?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(120)
+  minimaxTtsModel?: string;
 
   @IsOptional()
   @Transform(trimOptionalString)
@@ -244,6 +293,12 @@ export class CreateS2SPersonaDto implements CreateS2SPersonaRequest {
   @MaxLength(64)
   voice!: string;
 
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
+  @MaxLength(200)
+  minimaxVoiceId?: string;
+
   @Transform(trimOptionalString)
   @IsString()
   @MinLength(1)
@@ -313,6 +368,12 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
   @IsOptional()
   @Transform(trimOptionalString)
   @IsString()
+  @MaxLength(200)
+  minimaxVoiceId?: string;
+
+  @IsOptional()
+  @Transform(trimOptionalString)
+  @IsString()
   @MinLength(1)
   @MaxLength(12000)
   persona?: string;
@@ -351,13 +412,13 @@ export class UpdateS2SPersonaDto implements UpdateS2SPersonaRequest {
 
 export class S2STestDto implements S2STestRequest {
   @IsIn(S2S_TEST_TARGETS)
-  target!: 'vidu' | 'qwen';
+  target!: 'vidu' | 'qwen' | 'llm' | 'tts';
 }
 
 export class CreateS2SSessionDto implements CreateS2SSessionRequest {
   @Transform(trimOptionalString)
   @IsIn(S2S_AVAILABLE_ENGINES)
-  engine!: 'qwen';
+  engine!: 'qwen' | 'llm-tts';
 
   @Transform(trimOptionalString)
   @IsString()
@@ -369,6 +430,42 @@ export class CreateS2SSessionDto implements CreateS2SSessionRequest {
   @IsString()
   @IsIn(S2S_VIDU_MODELS)
   viduModel!: 'vidu-s2' | 'vidu-s3';
+}
+
+export class S2SLlmChatDto implements S2SLlmChatRequest {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsObject({ each: true })
+  @Type(() => Object)
+  messages!: S2SLlmMessage[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsObject({ each: true })
+  @Type(() => Object)
+  tools?: QwenToolDefinition[];
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(2)
+  temperature?: number;
+}
+
+export class S2STtsSynthesizeDto implements S2STtsSynthesizeRequest {
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(10000)
+  text!: string;
+
+  @Transform(trimOptionalString)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  voiceId!: string;
 }
 
 export class QwenSdpDto implements QwenSdpRequest {

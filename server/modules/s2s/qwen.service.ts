@@ -125,10 +125,9 @@ export class QwenService {
 
   constructor(private readonly fileService: FileService) {}
 
-  buildRealtimeConfig(
+  buildAgentConfig(
     row: S2SConfigRow,
     overrides: {
-      voice?: string;
       persona?: string;
       intentActionEnabled?: boolean;
       intentActionDescription?: string;
@@ -136,7 +135,7 @@ export class QwenService {
       actionLibraryRules?: S2SActionLibraryRuleConfig[];
       referenceImageRules?: S2SReferenceImageRuleConfig[];
     } = {},
-  ): QwenRealtimeConfig {
+  ): { instructions: string; tools: QwenToolDefinition[] } {
     const persona = (overrides.persona ?? '').trim();
     const maxPerReply = row.actionMaxPerReply;
     const intentActionDescription = (
@@ -286,13 +285,28 @@ export class QwenService {
       sections.push(persona);
     }
     sections.push(actionRegistered ? ACTION_SPEECH_BAN : NO_ACTION_RULE);
-    const supportsVideoCompaction = row.qwenModel.startsWith('qwen3.8');
+    return { instructions: sections.join('\n\n'), tools };
+  }
 
+  buildRealtimeConfig(
+    row: S2SConfigRow,
+    overrides: {
+      voice?: string;
+      persona?: string;
+      intentActionEnabled?: boolean;
+      intentActionDescription?: string;
+      offlineVideos?: S2SOfflineVideoConfig[];
+      actionLibraryRules?: S2SActionLibraryRuleConfig[];
+      referenceImageRules?: S2SReferenceImageRuleConfig[];
+    } = {},
+  ): QwenRealtimeConfig {
+    const agent = this.buildAgentConfig(row, overrides);
+    const supportsVideoCompaction = row.qwenModel.startsWith('qwen3.8');
     return {
       model: row.qwenModel,
       voice: (overrides.voice ?? row.qwenVoice ?? '').trim() || 'Tina',
-      instructions: sections.join('\n\n'),
-      tools,
+      instructions: agent.instructions,
+      tools: agent.tools,
       ...(supportsVideoCompaction
         ? { video: { input: { representationCompact: 'normal' } } }
         : {}),

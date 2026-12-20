@@ -32,6 +32,8 @@ function userConfigScope(userId: string): string {
 interface UserKeyOwnership {
   vidu: boolean;
   qwen: boolean;
+  llm: boolean;
+  minimax: boolean;
 }
 
 export type S2SConfigRow = typeof s2sConfig.$inferSelect;
@@ -115,6 +117,8 @@ export class S2sConfigService {
       ...base,
       viduApiKey: override.viduApiKey ?? base.viduApiKey,
       qwenApiKey: override.qwenApiKey ?? base.qwenApiKey,
+      llmApiKey: override.llmApiKey ?? base.llmApiKey,
+      minimaxApiKey: override.minimaxApiKey ?? base.minimaxApiKey,
     };
   }
 
@@ -130,6 +134,8 @@ export class S2sConfigService {
     return this.toView(this.mergeRow(base, override), {
       vidu: Boolean(override?.viduApiKey),
       qwen: Boolean(override?.qwenApiKey),
+      llm: Boolean(override?.llmApiKey),
+      minimax: Boolean(override?.minimaxApiKey),
     });
   }
 
@@ -161,7 +167,12 @@ export class S2sConfigService {
 
   toView(
     row: S2SConfigRow,
-    own: UserKeyOwnership = { vidu: false, qwen: false },
+    own: UserKeyOwnership = {
+      vidu: false,
+      qwen: false,
+      llm: false,
+      minimax: false,
+    },
   ): S2SConfigView {
     return {
       viduApiKeySet: Boolean(row.viduApiKey),
@@ -172,6 +183,14 @@ export class S2sConfigService {
       avatarLabel: row.avatarLabel ?? '',
       qwenApiKeySet: Boolean(row.qwenApiKey),
       qwenApiKeyOwn: own.qwen,
+      llmApiKeySet: Boolean(row.llmApiKey),
+      llmApiKeyOwn: own.llm,
+      llmBaseUrl: row.llmBaseUrl,
+      llmModel: row.llmModel,
+      minimaxApiKeySet: Boolean(row.minimaxApiKey),
+      minimaxApiKeyOwn: own.minimax,
+      minimaxBaseUrl: row.minimaxBaseUrl,
+      minimaxTtsModel: row.minimaxTtsModel,
       qwenWorkspace: row.qwenWorkspace ?? '',
       qwenRegion: row.qwenRegion,
       qwenModel: row.qwenModel,
@@ -185,6 +204,10 @@ export class S2sConfigService {
         vidu: Boolean(row.viduApiKey),
         qwen: Boolean(
           row.qwenApiKey && (row.qwenSite === 'qwencloud' || row.qwenWorkspace),
+        ),
+        llm: Boolean(row.llmApiKey && row.llmBaseUrl && row.llmModel),
+        tts: Boolean(
+          row.minimaxApiKey && row.minimaxBaseUrl && row.minimaxTtsModel,
         ),
         avatar: Boolean(row.avatarId),
       },
@@ -200,7 +223,10 @@ export class S2sConfigService {
     let override = await this.findUserRow(userId);
     const basePatch: Partial<typeof s2sConfig.$inferInsert> = {};
     const keyPatch: Partial<
-      Pick<typeof s2sConfig.$inferInsert, 'viduApiKey' | 'qwenApiKey'>
+      Pick<
+        typeof s2sConfig.$inferInsert,
+        'viduApiKey' | 'qwenApiKey' | 'llmApiKey' | 'minimaxApiKey'
+      >
     > = {};
 
     if (dto.viduApiKey !== undefined && dto.viduApiKey.trim() !== '') {
@@ -214,6 +240,30 @@ export class S2sConfigService {
     }
     if (dto.clearQwenApiKey) {
       keyPatch.qwenApiKey = null;
+    }
+    if (dto.llmApiKey !== undefined && dto.llmApiKey.trim() !== '') {
+      keyPatch.llmApiKey = dto.llmApiKey.trim();
+    }
+    if (dto.clearLlmApiKey) {
+      keyPatch.llmApiKey = null;
+    }
+    if (dto.minimaxApiKey !== undefined && dto.minimaxApiKey.trim() !== '') {
+      keyPatch.minimaxApiKey = dto.minimaxApiKey.trim();
+    }
+    if (dto.clearMinimaxApiKey) {
+      keyPatch.minimaxApiKey = null;
+    }
+    if (dto.llmBaseUrl !== undefined && dto.llmBaseUrl.trim() !== '') {
+      basePatch.llmBaseUrl = dto.llmBaseUrl.trim().replace(/\/+$/u, '');
+    }
+    if (dto.llmModel !== undefined && dto.llmModel.trim() !== '') {
+      basePatch.llmModel = dto.llmModel.trim();
+    }
+    if (dto.minimaxBaseUrl !== undefined && dto.minimaxBaseUrl.trim() !== '') {
+      basePatch.minimaxBaseUrl = dto.minimaxBaseUrl.trim().replace(/\/+$/u, '');
+    }
+    if (dto.minimaxTtsModel !== undefined && dto.minimaxTtsModel.trim() !== '') {
+      basePatch.minimaxTtsModel = dto.minimaxTtsModel.trim();
     }
     if (dto.viduHost !== undefined && dto.viduHost.trim() !== '') {
       basePatch.viduHost = normalizeHost(dto.viduHost);
@@ -296,6 +346,8 @@ export class S2sConfigService {
     return this.toView(this.mergeRow(updatedBase, override), {
       vidu: Boolean(override?.viduApiKey),
       qwen: Boolean(override?.qwenApiKey),
+      llm: Boolean(override?.llmApiKey),
+      minimax: Boolean(override?.minimaxApiKey),
     });
   }
 }

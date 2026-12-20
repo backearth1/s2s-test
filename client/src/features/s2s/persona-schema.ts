@@ -63,6 +63,7 @@ export const personaSchema = z.object({
   avatarId: z.string().min(1, '请选择形象'),
   avatarLabel: z.string().max(120),
   voice: z.string().min(1, '请选择音色').max(64),
+  minimaxVoiceId: z.string().trim().max(200, '最多 200 个字符'),
   persona: z
     .string()
     .trim()
@@ -154,6 +155,7 @@ export const emptyPersonaForm: PersonaFormValues = {
   avatarId: '',
   avatarLabel: '',
   voice: 'Tina',
+  minimaxVoiceId: '',
   persona: '',
   intentActionEnabled: S2S_DEFAULT_INTENT_ACTION_ENABLED,
   intentActionDescription: S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
@@ -178,6 +180,7 @@ export function toPersonaFormValues(
     avatarId: persona.avatarId,
     avatarLabel: persona.avatarLabel,
     voice: persona.voice,
+    minimaxVoiceId: persona.minimaxVoiceId ?? '',
     persona: persona.persona,
     intentActionEnabled: Boolean(persona.intentActionEnabled),
     intentActionDescription:

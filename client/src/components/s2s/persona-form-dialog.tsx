@@ -27,6 +27,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -301,6 +302,7 @@ export function PersonaFormDialog({
         avatarId: values.avatarId,
         avatarLabel: values.avatarLabel,
         voice: values.voice,
+        minimaxVoiceId: values.minimaxVoiceId.trim(),
         persona: values.persona,
         intentActionEnabled: values.intentActionEnabled,
         intentActionDescription: values.intentActionDescription,
@@ -443,6 +445,27 @@ export function PersonaFormDialog({
                 )}
               />
             </div>
+
+            <FormField
+              control={form.control}
+              name="minimaxVoiceId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>MiniMax TTS 音色 ID</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      maxLength={200}
+                      placeholder="例如：female-shaonv"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    供 LLM+TTS 体验台使用；填写 MiniMax 控制台的 voice_id，留空时无法启动 LLM+TTS 体验台。
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <FormField
               control={form.control}

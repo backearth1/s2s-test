@@ -24,6 +24,8 @@ import type {
   S2SActionListResponse,
   S2SAvatarListResponse,
   S2SConfigView,
+  S2SLlmChatRequest,
+  S2SLlmChatResponse,
   S2SReferenceAsset,
   S2SReferenceAssetDataResponse,
   S2SReferenceAssetListResponse,
@@ -33,6 +35,8 @@ import type {
   S2SSessionListResponse,
   S2STestRequest,
   S2STestResult,
+  S2STtsSynthesizeRequest,
+  S2STtsSynthesizeResponse,
   S2SVoiceListResponse,
   UpdateS2SActionEvaluationRequest,
   UpdateS2SActionLibraryRequest,
@@ -48,8 +52,9 @@ async function request<T>(
   method: HttpMethod,
   url: string,
   data?: unknown,
+  config?: { signal?: AbortSignal },
 ): Promise<T> {
-  const response = await axiosForBackend({ url, method, data });
+  const response = await axiosForBackend({ url, method, data, ...config });
   if (response.status === 403) {
     throw new Error('没有访问权限，请联系管理员开通');
   }
@@ -101,6 +106,17 @@ export const s2sApi = {
 
   exchangeSdp: (sessionId: string, sdp: string): Promise<QwenSdpResponse> =>
     request('POST', `/api/s2s/sessions/${sessionId}/qwen-sdp`, { sdp }),
+
+  chatLlm: (
+    payload: S2SLlmChatRequest,
+    signal?: AbortSignal,
+  ): Promise<S2SLlmChatResponse> =>
+    request('POST', '/api/s2s/llm/chat', payload, signal ? { signal } : undefined),
+
+  synthesizeTts: (
+    payload: S2STtsSynthesizeRequest,
+  ): Promise<S2STtsSynthesizeResponse> =>
+    request('POST', '/api/s2s/tts/synthesize', payload),
 
   updateSession: (
     sessionId: string,

@@ -110,6 +110,14 @@ function PersonaCard({
             <Badge variant="secondary" className="max-w-full truncate text-[10px]">
               {voiceLabel}
             </Badge>
+            {persona.minimaxVoiceId ? (
+              <Badge
+                variant="outline"
+                className="max-w-full truncate text-[10px] text-muted-foreground"
+              >
+                {`MiniMax · ${persona.minimaxVoiceId}`}
+              </Badge>
+            ) : null}
           </div>
         </div>
       </div>

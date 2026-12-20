@@ -15,6 +15,28 @@ export const settingsSchema = z.object({
   viduApiKey: z.string().max(400),
   viduHost: z.string().min(1, '请填写 API 域名'),
   qwenApiKey: z.string().max(400),
+  llmApiKey: z.string().max(400),
+  llmBaseUrl: z
+    .string()
+    .trim()
+    .min(1, '请填写 API 地址')
+    .max(240, '最多 240 个字符'),
+  llmModel: z
+    .string()
+    .trim()
+    .min(1, '请填写模型名称')
+    .max(120, '最多 120 个字符'),
+  minimaxApiKey: z.string().max(400),
+  minimaxBaseUrl: z
+    .string()
+    .trim()
+    .min(1, '请填写 API 地址')
+    .max(240, '最多 240 个字符'),
+  minimaxTtsModel: z
+    .string()
+    .trim()
+    .min(1, '请填写 TTS 模型')
+    .max(120, '最多 120 个字符'),
   qwenSite: z.enum(['qwencloud', 'aliyun']),
   qwenWorkspace: z.string(),
   qwenRegion: z.enum(['cn-beijing', 'ap-southeast-1']),
@@ -32,6 +54,12 @@ export function toFormValues(config: S2SConfigView): SettingsFormValues {
     viduApiKey: '',
     viduHost: config.viduHost,
     qwenApiKey: '',
+    llmApiKey: '',
+    llmBaseUrl: config.llmBaseUrl,
+    llmModel: config.llmModel,
+    minimaxApiKey: '',
+    minimaxBaseUrl: config.minimaxBaseUrl,
+    minimaxTtsModel: config.minimaxTtsModel,
     qwenSite: config.qwenSite === 'aliyun' ? 'aliyun' : 'qwencloud',
     qwenWorkspace: config.qwenWorkspace,
     qwenRegion: config.qwenRegion === 'cn-beijing' ? 'cn-beijing' : 'ap-southeast-1',
@@ -48,6 +76,10 @@ export function toFormValues(config: S2SConfigView): SettingsFormValues {
 export function toUpdateRequest(values: SettingsFormValues): UpdateS2SConfigRequest {
   const request: UpdateS2SConfigRequest = {
     viduHost: values.viduHost.trim(),
+    llmBaseUrl: values.llmBaseUrl.trim(),
+    llmModel: values.llmModel.trim(),
+    minimaxBaseUrl: values.minimaxBaseUrl.trim(),
+    minimaxTtsModel: values.minimaxTtsModel.trim(),
     qwenSite: values.qwenSite,
     qwenWorkspace: values.qwenWorkspace.trim(),
     qwenRegion: values.qwenRegion,
@@ -62,6 +94,12 @@ export function toUpdateRequest(values: SettingsFormValues): UpdateS2SConfigRequ
   }
   if (values.qwenApiKey.trim()) {
     request.qwenApiKey = values.qwenApiKey.trim();
+  }
+  if (values.llmApiKey.trim()) {
+    request.llmApiKey = values.llmApiKey.trim();
+  }
+  if (values.minimaxApiKey.trim()) {
+    request.minimaxApiKey = values.minimaxApiKey.trim();
   }
   return request;
 }

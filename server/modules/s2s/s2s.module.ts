@@ -8,6 +8,7 @@ import { S2sConfigService } from './s2s-config.service';
 import { S2sPersonaService } from './s2s-persona.service';
 import { S2sSessionService } from './s2s-session.service';
 import { S2sController } from './s2s.controller';
+import { LlmTtsService } from './llm-tts.service';
 import { QwenService } from './qwen.service';
 import { ViduService } from './vidu.service';
 
@@ -19,9 +20,16 @@ import { ViduService } from './vidu.service';
     S2sConfigService,
     S2sPersonaService,
     S2sSessionService,
+    LlmTtsService,
     QwenService,
     ViduService,
   ],
-  exports: [S2sConfigService, S2sPersonaService, QwenService, ViduService],
+  exports: [
+    S2sConfigService,
+    S2sPersonaService,
+    LlmTtsService,
+    QwenService,
+    ViduService,
+  ],
 })
 export class S2sModule {}

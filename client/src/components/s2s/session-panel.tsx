@@ -21,6 +21,8 @@ interface SessionPanelProps {
   view: S2SSessionView;
   config: S2SConfigView;
   avatarId: string;
+  mode?: 'qwen' | 'llm-tts';
+  minimaxVoiceId?: string;
 }
 
 function linkTone(link: S2SLink): {
@@ -44,6 +46,8 @@ const LINK_ENTRIES = [
   { key: 'feed', label: '数字人喂流' },
   { key: 'artc', label: 'ARTC 画面' },
   { key: 'qwen', label: 'Qwen 实时' },
+  { key: 'llm', label: 'LLM 对话' },
+  { key: 'tts', label: 'MiniMax TTS' },
   { key: 'mic', label: '麦克风' },
 ] as const;
 
@@ -51,17 +55,37 @@ export function SessionPanel({
   view,
   config,
   avatarId,
+  mode = 'qwen',
+  minimaxVoiceId = '',
 }: SessionPanelProps) {
   const [tab, setTab] = useState<'transcript' | 'links'>('transcript');
-  const ready = config.ready.vidu && config.ready.qwen && Boolean(avatarId);
+  const isLlmTts = mode === 'llm-tts';
+  const ready = isLlmTts
+    ? config.ready.vidu &&
+      config.ready.llm &&
+      config.ready.tts &&
+      Boolean(avatarId) &&
+      Boolean(minimaxVoiceId.trim())
+    : config.ready.vidu && config.ready.qwen && Boolean(avatarId);
 
   if (view.phase === 'idle') {
-    const items = [
-      { label: 'Vidu API Key', ok: config.ready.vidu },
-      { label: 'Qwen-Omni 凭证', ok: config.ready.qwen },
-      { label: '数字人形象', ok: Boolean(avatarId) },
-      { label: '麦克风', ok: view.links.mic.status === 'ok' },
-    ];
+    const items = isLlmTts
+      ? [
+          { label: 'Vidu API Key', ok: config.ready.vidu },
+          { label: 'LLM 凭证', ok: config.ready.llm },
+          { label: 'MiniMax TTS 凭证', ok: config.ready.tts },
+          { label: '数字人形象', ok: Boolean(avatarId) },
+          {
+            label: 'MiniMax TTS 音色',
+            ok: Boolean(minimaxVoiceId.trim()),
+          },
+        ]
+      : [
+          { label: 'Vidu API Key', ok: config.ready.vidu },
+          { label: 'Qwen-Omni 凭证', ok: config.ready.qwen },
+          { label: '数字人形象', ok: Boolean(avatarId) },
+          { label: '麦克风', ok: view.links.mic.status === 'ok' },
+        ];
     return (
       <>
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -144,7 +168,11 @@ export function SessionPanel({
       ) : (
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div className="space-y-1">
-            {LINK_ENTRIES.map((entry) => {
+            {LINK_ENTRIES.filter((entry) =>
+              isLlmTts
+                ? entry.key !== 'qwen' && entry.key !== 'mic'
+                : entry.key !== 'llm' && entry.key !== 'tts',
+            ).map((entry) => {
               const link = view.links[entry.key];
               const tone = linkTone(link);
               const Icon = tone.icon;
@@ -182,14 +210,23 @@ export function SessionPanel({
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            {[
-              { label: '会话时长', value: formatDuration(view.metrics.durationSec) },
-              { label: '上行', value: `${view.metrics.upstreamSec}s` },
-              { label: '已喂流', value: `${view.metrics.fedSec}s` },
-              { label: '欠载', value: String(view.metrics.underruns) },
-              { label: '动作', value: String(view.metrics.actions) },
-              { label: '模型事件', value: String(view.metrics.qwenEvents) },
-            ].map((item) => (
+            {(isLlmTts
+              ? [
+                  { label: '会话时长', value: formatDuration(view.metrics.durationSec) },
+                  { label: '已喂流', value: `${view.metrics.fedSec}s` },
+                  { label: '欠载', value: String(view.metrics.underruns) },
+                  { label: '动作', value: String(view.metrics.actions) },
+                  { label: '模型事件', value: String(view.metrics.qwenEvents) },
+                ]
+              : [
+                  { label: '会话时长', value: formatDuration(view.metrics.durationSec) },
+                  { label: '上行', value: `${view.metrics.upstreamSec}s` },
+                  { label: '已喂流', value: `${view.metrics.fedSec}s` },
+                  { label: '欠载', value: String(view.metrics.underruns) },
+                  { label: '动作', value: String(view.metrics.actions) },
+                  { label: '模型事件', value: String(view.metrics.qwenEvents) },
+                ]
+            ).map((item) => (
               <div
                 key={item.label}
                 className="rounded-md border border-border/70 bg-muted/30 px-3 py-2"
@@ -202,9 +239,19 @@ export function SessionPanel({
 
           <div className="rounded-md border border-border/70 p-3 text-[11px] leading-relaxed text-muted-foreground">
             <div className="flex items-center justify-between gap-3">
-              <span>Qwen 模型</span>
-              <span className="truncate text-foreground">{config.qwenModel}</span>
+              <span>{isLlmTts ? 'LLM 模型' : 'Qwen 模型'}</span>
+              <span className="truncate text-foreground">
+                {isLlmTts ? config.llmModel : config.qwenModel}
+              </span>
             </div>
+            {isLlmTts ? (
+              <div className="mt-1.5 flex items-center justify-between gap-3">
+                <span>MiniMax TTS</span>
+                <span className="truncate text-foreground">
+                  {config.minimaxTtsModel}
+                </span>
+              </div>
+            ) : null}
             <div className="mt-1.5 flex items-center justify-between gap-3">
               <span>画面分辨率</span>
               <span className="tnum text-foreground">
@@ -232,7 +279,9 @@ export function SessionPanel({
                 ? '数字人正在说话'
                 : view.userSpeaking
                   ? '正在识别你的语音'
-                  : '等待说话'}
+                  : isLlmTts
+                    ? '等待发送文字'
+                    : '等待说话'}
             </span>
           </div>
         </div>

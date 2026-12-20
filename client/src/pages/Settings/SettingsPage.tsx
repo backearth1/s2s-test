@@ -8,6 +8,8 @@ import { toast } from 'sonner';
 import { s2sApi } from '@client/src/api/s2s';
 import {
   ActionSettingsSection,
+  LlmSettingsSection,
+  MinimaxTtsSettingsSection,
   QwenSettingsSection,
   ViduSettingsSection,
 } from '@client/src/components/s2s/settings-sections';
@@ -23,7 +25,27 @@ import {
   toUpdateRequest,
   type SettingsFormValues,
 } from '@client/src/features/s2s/settings-schema';
-import type { S2STestResult, S2STestTarget } from '@shared/api.interface';
+import type {
+  S2STestResult,
+  S2STestTarget,
+  UpdateS2SConfigRequest,
+} from '@shared/api.interface';
+
+type ClearKeyTarget = 'vidu' | 'qwen' | 'llm' | 'minimax';
+
+const CLEAR_KEY_REQUESTS: Record<ClearKeyTarget, UpdateS2SConfigRequest> = {
+  vidu: { clearViduApiKey: true },
+  qwen: { clearQwenApiKey: true },
+  llm: { clearLlmApiKey: true },
+  minimax: { clearMinimaxApiKey: true },
+};
+
+const CLEAR_KEY_TOASTS: Record<ClearKeyTarget, string> = {
+  vidu: '已恢复默认 Vidu Key',
+  qwen: '已恢复默认 Qwen Key',
+  llm: '已恢复默认 LLM Key',
+  minimax: '已恢复默认 MiniMax TTS Key',
+};
 
 const SettingsPage = () => {
   const queryClient = useQueryClient();
@@ -40,6 +62,12 @@ const SettingsPage = () => {
       viduApiKey: '',
       viduHost: 'api.vidu.cn',
       qwenApiKey: '',
+      llmApiKey: '',
+      llmBaseUrl: 'https://api.abliteration.ai/v1',
+      llmModel: 'abliterated-model',
+      minimaxApiKey: '',
+      minimaxBaseUrl: 'https://api.minimax.cn/v1',
+      minimaxTtsModel: 'speech-2.8-turbo',
       qwenSite: 'qwencloud',
       qwenWorkspace: '',
       qwenRegion: 'ap-southeast-1',
@@ -88,19 +116,13 @@ const SettingsPage = () => {
   });
 
   const clearKeyMutation = useMutation({
-    mutationFn: (target: S2STestTarget) =>
-      s2sApi.updateConfig(
-        target === 'vidu'
-          ? { clearViduApiKey: true }
-          : { clearQwenApiKey: true },
-      ),
+    mutationFn: (target: ClearKeyTarget) =>
+      s2sApi.updateConfig(CLEAR_KEY_REQUESTS[target]),
     retry: false,
     onSuccess: (updated, target) => {
       queryClient.setQueryData(['s2s', 'config'], updated);
       form.reset(toFormValues(updated));
-      toast.success(
-        target === 'vidu' ? '已恢复默认 Vidu Key' : '已恢复默认 Qwen Key',
-      );
+      toast.success(CLEAR_KEY_TOASTS[target]);
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, '恢复默认 Key 失败'));
@@ -216,6 +238,20 @@ const SettingsPage = () => {
               qwenKeyConfigured={config.qwenApiKeySet}
               qwenKeyOwn={config.qwenApiKeyOwn}
             />
+            <LlmSettingsSection
+              control={form.control}
+              viduKeyConfigured={config.viduApiKeySet}
+              qwenKeyConfigured={config.qwenApiKeySet}
+              llmKeyConfigured={config.llmApiKeySet}
+              llmKeyOwn={config.llmApiKeyOwn}
+            />
+            <MinimaxTtsSettingsSection
+              control={form.control}
+              viduKeyConfigured={config.viduApiKeySet}
+              qwenKeyConfigured={config.qwenApiKeySet}
+              minimaxKeyConfigured={config.minimaxApiKeySet}
+              minimaxKeyOwn={config.minimaxApiKeyOwn}
+            />
             <VoiceSettingsSection
               control={form.control}
               qwenKeyConfigured={config.qwenApiKeySet}
@@ -253,12 +289,20 @@ const SettingsPage = () => {
               <Badge
                 variant="outline"
                 className={
-                  config.ready.vidu && config.ready.qwen
+                  config.ready.vidu &&
+                  config.ready.qwen &&
+                  config.ready.llm &&
+                  config.ready.tts
                     ? 'border-status-ok/40 text-status-ok'
                     : 'border-status-warn/40 text-status-warn'
                 }
               >
-                {config.ready.vidu && config.ready.qwen ? '已就绪' : '待完善'}
+                {config.ready.vidu &&
+                config.ready.qwen &&
+                config.ready.llm &&
+                config.ready.tts
+                  ? '已就绪'
+                  : '待完善'}
               </Badge>
             </div>
             <div className="mt-3 space-y-2">
@@ -337,6 +381,88 @@ const SettingsPage = () => {
                     <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   ) : null}
                   恢复默认 Qwen Key
+                </Button>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 rounded-md border border-border/70 px-2.5 py-2 text-[11px]">
+                <span>LLM 凭证</span>
+                <span className={config.llmApiKeySet ? 'text-status-ok' : 'text-muted-foreground'}>
+                  {config.llmApiKeyOwn
+                    ? '自己的 Key'
+                    : config.llmApiKeySet
+                      ? '默认 Key'
+                      : '未配置'}
+                </span>
+              </div>
+              {renderTestResult('llm')}
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => testMutation.mutate({ target: 'llm' })}
+                disabled={testMutation.isPending}
+              >
+                {testMutation.isPending && testMutation.variables?.target === 'llm' ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                {testMutation.isPending && testMutation.variables?.target === 'llm'
+                  ? '正在测试 LLM…'
+                  : '测试 LLM 凭证'}
+              </Button>
+              {config.llmApiKeyOwn ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start px-2 text-[11px]"
+                  onClick={() => clearKeyMutation.mutate('llm')}
+                  disabled={clearKeyMutation.isPending}
+                >
+                  {clearKeyMutation.isPending &&
+                  clearKeyMutation.variables === 'llm' ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  恢复默认 LLM Key
+                </Button>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-2 rounded-md border border-border/70 px-2.5 py-2 text-[11px]">
+                <span>MiniMax TTS 凭证</span>
+                <span className={config.minimaxApiKeySet ? 'text-status-ok' : 'text-muted-foreground'}>
+                  {config.minimaxApiKeyOwn
+                    ? '自己的 Key'
+                    : config.minimaxApiKeySet
+                      ? '默认 Key'
+                      : '未配置'}
+                </span>
+              </div>
+              {renderTestResult('tts')}
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => testMutation.mutate({ target: 'tts' })}
+                disabled={testMutation.isPending}
+              >
+                {testMutation.isPending && testMutation.variables?.target === 'tts' ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : null}
+                {testMutation.isPending && testMutation.variables?.target === 'tts'
+                  ? '正在测试 MiniMax TTS…'
+                  : '测试 MiniMax TTS 凭证'}
+              </Button>
+              {config.minimaxApiKeyOwn ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start px-2 text-[11px]"
+                  onClick={() => clearKeyMutation.mutate('minimax')}
+                  disabled={clearKeyMutation.isPending}
+                >
+                  {clearKeyMutation.isPending &&
+                  clearKeyMutation.variables === 'minimax' ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : null}
+                  恢复默认 MiniMax TTS Key
                 </Button>
               ) : null}
               <p className="text-[10px] leading-relaxed text-muted-foreground">
