@@ -43,53 +43,58 @@ export function serializeArchitectureSvg(svg: SVGSVGElement | null): string {
   if (!(clone instanceof SVGSVGElement)) {
     return '';
   }
+  const viewBox = svg.getAttribute('viewBox')?.trim().split(/\s+/);
+  const height = viewBox && viewBox.length === 4 ? viewBox[3] : '1020';
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', '1500');
-  clone.setAttribute('height', '1020');
+  clone.setAttribute('height', height);
   clone.removeAttribute('style');
   return new XMLSerializer().serializeToString(clone);
 }
 
 function buildMermaidDiagram(model: ArchitectureModel): string {
   const personaNodes: string = model.personaCards
-    .map(
-      (card: ArchitecturePersonaCard, index: number) =>
-        `    P${index + 1}["${mermaidText(card.label)} · ${mermaidText(card.title)}<br/>${mermaidText(card.lines.join(' / '))}"]`,
+    .map((card: ArchitecturePersonaCard, index: number) =>
+      card.id === 'avatar'
+        ? `    P${index + 1}[" "]`
+        : `    P${index + 1}["${mermaidText(card.label)}<br/>${mermaidText(card.example)}"]`,
     )
     .join('\n');
   const ominiNodes: string = model.ominiRows
     .map(
       (row: ArchitectureOminiRow, index: number) =>
-        `    O${index + 1}["${mermaidText(row.title)}<br/>${mermaidText(row.lines.join(' / '))}"]`,
+        `    O${index + 1}["${mermaidText(row.title)}<br/>${mermaidText(row.examples.join(' / '))}"]`,
     )
     .join('\n');
   const ports: string = model.viduPanel.ports
-    .map((port) => `${mermaidText(port.title)}<br/>${mermaidText(port.detail)}`)
+    .map(
+      (port) => `${mermaidText(port.title)}<br/>${mermaidText(port.example)}`,
+    )
     .join(' / ');
 
   return `flowchart TB
   subgraph INPUT["用户输入"]
     direction TB
-    I1["① 说话<br/>麦克风实时收音"]
-    I2["② 打字<br/>文字提问进同一会话"]
-    I3["③ 摄像头（可选）<br/>默认关闭，可中途打开"]
+    I1["① 说话"]
+    I2["② 打字"]
+    I3["③ 摄像头（可选）"]
   end
 
-  subgraph PERSONA["人设 · ${mermaidText(model.personaName)}（实时读取人设库）"]
+  subgraph PERSONA["人设 · ${mermaidText(model.personaName)}"]
     direction TB
 ${personaNodes}
   end
 
-  subgraph OMINI["Omini（instructions + FC 实现）"]
+  subgraph OMINI["Omini"]
     direction TB
 ${ominiNodes}
   end
 
   subgraph VIDU["Vidu 数字人"]
     direction TB
-    V1["${mermaidText(model.viduPanel.imageTitle)}<br/>${mermaidText(model.viduPanel.imageLines.join(' / '))}"]
+    V1[" "]
     V2["${ports}"]
-    V3["${mermaidText(model.viduPanel.stageTitle)}<br/>${mermaidText(model.viduPanel.stageLine)}"]
+    V3["${mermaidText(model.viduPanel.stageTitle)}<br/>${mermaidText(model.viduPanel.stageExample)}"]
   end
 
   I1 --> O1
@@ -98,7 +103,7 @@ ${ominiNodes}
   P1 --> O1
   P2 --> O2
   P3 --> O3
-  P4 -. "不进 Omini" .-> V1
+  P4 -.-> V1
   O1 --> V2
   O2 --> V2
   O3 --> V2
@@ -111,22 +116,23 @@ export function buildArchitectureHtml(
   svgMarkup: string,
   model: ArchitectureModel,
 ): string {
-  const personaCards: string = model.personaCards.map(
-    (card: ArchitecturePersonaCard) => `
+  const personaCards: string = model.personaCards
+    .map((card: ArchitecturePersonaCard) =>
+      card.id === 'avatar'
+        ? `<div class="mini-card avatar-only">${
+            model.avatarCoverUrl
+              ? `<img src="${escapeHtml(model.avatarCoverUrl)}" alt="${escapeHtml(model.personaName)} 的形象" />`
+              : ''
+          }</div>`
+        : `
       <div class="mini-card">
         <div class="mini-head">
-          <div class="mini-title">${escapeHtml(card.label)} · ${escapeHtml(card.title)}</div>
-          <span class="tag">${escapeHtml(card.target)}</span>
+          <div class="mini-title">${escapeHtml(card.label)}</div>
         </div>
-        ${
-          card.fullText
-            ? `<div class="source-text">${escapeHtml(card.fullText)}</div>`
-            : card.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')
-        }
         <div class="example">例：${escapeHtml(card.example)}</div>
-        <p class="note-line">${escapeHtml(card.note)}</p>
       </div>`,
-  ).join('');
+    )
+    .join('');
 
   const ominiCards: string = model.ominiRows.map(
     (row: ArchitectureOminiRow) => `
@@ -135,7 +141,6 @@ export function buildArchitectureHtml(
           <div class="mini-title"><code>${escapeHtml(row.title)}</code></div>
           <span class="tag flow">${escapeHtml(row.badge)}</span>
         </div>
-        ${row.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
         <div class="example">${row.examples.map((example: string) => `例：${escapeHtml(example)}`).join('<br/>')}</div>
       </div>`,
   ).join('');
@@ -261,7 +266,8 @@ export function buildArchitectureHtml(
       background: rgba(129, 87, 194, 0.1);
       color: var(--violet);
     }
-    .mini-line { color: var(--muted); font-size: 13px; }
+    .avatar-only { display: flex; align-items: center; justify-content: center; min-height: 220px; }
+    .avatar-only img { max-height: 220px; max-width: 100%; object-fit: contain; border-radius: 8px; }
     .source-text {
       margin-top: 8px;
       color: var(--ink);
@@ -363,7 +369,7 @@ export function buildArchitectureHtml(
     ${missingNote}
 
     <h2>人设只写业务内容：${escapeHtml(model.personaName)}</h2>
-    <p class="note">说什么、做什么、何时变化都直接取人设库配置；形象图也在这里，但它只交给 Vidu，不写进 Omini。</p>
+    <p class="note">说什么、做什么、特殊情况怎么办都直接取人设库配置；形象图只展示图片预览。</p>
     <div class="grid grid-2">${personaCards}</div>
 
     <h2>Omini 里怎么实现</h2>
@@ -415,24 +421,22 @@ export function buildArchitectureMarkdown(model: ArchitectureModel): string {
   );
 
   lines.push(`## 人设只写业务内容：${model.personaName}`, '');
-  lines.push('说什么、做什么、何时变化都直接取人设库配置；形象图也在这里，但它只交给 Vidu，不写进 Omini。', '');
+  lines.push('说什么、做什么、特殊情况怎么办都直接取人设库配置；形象图只展示图片预览。', '');
   model.personaCards.forEach((card: ArchitecturePersonaCard) => {
-    lines.push(`### ${card.label} · ${card.title}`, '');
-    lines.push(`- 去向：${card.target}`);
-    if (card.fullText) {
-      lines.push(`- 配置原文：${card.fullText}`);
-    } else {
-      card.lines.forEach((line: string) => lines.push(`- ${line}`));
+    if (card.id === 'avatar') {
+      if (model.avatarCoverUrl) {
+        lines.push(`![${model.personaName} 的形象](${model.avatarCoverUrl})`, '');
+      }
+      return;
     }
-    lines.push(`- 例：${card.example}`);
-    lines.push(`- ${card.note}`, '');
+    lines.push(`### ${card.label}`, '');
+    lines.push(`- 例：${card.example}`, '');
   });
 
   lines.push('## Omini 里怎么实现', '');
   lines.push('Omini 负责人设到 instructions 与 FC tools 的装配：instruction 决定说什么，perform_action 决定每轮做什么，特殊规则命中时再调用对应 FC。', '');
   model.ominiRows.forEach((row: ArchitectureOminiRow) => {
     lines.push(`### ${row.title}（${row.badge}）`, '');
-    row.lines.forEach((line: string) => lines.push(`- ${line}`));
     row.examples.forEach((example: string) => lines.push(`- 例：${example}`));
     lines.push('');
   });

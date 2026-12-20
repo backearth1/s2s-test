@@ -316,53 +316,35 @@ const ArchitecturePage = () => {
                 人设只写业务内容：{model.personaName}
               </h2>
               <p className="mt-0.5 text-[12px] text-muted-foreground">
-                说什么、做什么、何时变化都直接取人设库配置；形象图也在这里，但它只交给 Vidu，不写进 Omini。
+                说什么、做什么、特殊情况怎么办都直接取人设库配置；形象图只展示图片预览。
               </p>
             </div>
             <div className="grid gap-3 lg:grid-cols-2">
-              {model.personaCards.map((card: ArchitecturePersonaCard) => (
-                <div key={card.id} className="panel rounded-lg p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {card.id === 'avatar' && model.avatarCoverUrl ? (
-                        <Image
-                          src={model.avatarCoverUrl}
-                          alt={`${model.personaName} 的形象`}
-                          width={96}
-                          sizes="48px"
-                          className="h-12 w-12 rounded-md border border-border object-cover"
-                        />
-                      ) : null}
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-[14px] font-medium">{card.label}</span>
-                        <span className="text-[12px] text-muted-foreground">
-                          {card.title}
-                        </span>
-                      </div>
+              {model.personaCards.map((card: ArchitecturePersonaCard) =>
+                card.id === 'avatar' ? (
+                  <div
+                    key={card.id}
+                    className="panel flex min-h-[220px] items-center justify-center rounded-lg p-4"
+                  >
+                    {model.avatarCoverUrl ? (
+                      <Image
+                        src={model.avatarCoverUrl}
+                        alt={`${model.personaName} 的形象`}
+                        width={240}
+                        sizes="240px"
+                        className="max-h-[220px] w-auto rounded-md object-contain"
+                      />
+                    ) : null}
+                  </div>
+                ) : (
+                  <div key={card.id} className="panel rounded-lg p-4">
+                    <div className="text-[14px] font-medium">{card.label}</div>
+                    <div className="mt-2.5 whitespace-pre-wrap break-words rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] leading-relaxed text-status-warn">
+                      例：{card.example}
                     </div>
-                    <span className="rounded-md border border-status-warn/35 bg-status-warn/10 px-2 py-0.5 text-[11px] font-medium text-status-warn">
-                      {card.target}
-                    </span>
                   </div>
-                  {card.fullText ? (
-                    <p className="mt-2.5 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-foreground/90">
-                      {card.fullText}
-                    </p>
-                  ) : (
-                    <ul className="mt-2.5 space-y-1 text-[12px] text-foreground/90">
-                      {card.lines.map((line: string) => (
-                        <li key={line}>· {line}</li>
-                      ))}
-                    </ul>
-                  )}
-                  <div className="mt-2.5 rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] text-status-warn">
-                    例：{card.example}
-                  </div>
-                  <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
-                    {card.note}
-                  </p>
-                </div>
-              ))}
+                ),
+              )}
             </div>
           </section>
 
@@ -386,12 +368,7 @@ const ArchitecturePage = () => {
                       {row.badge}
                     </span>
                   </div>
-                  <ul className="mt-2.5 space-y-1 text-[12px] text-foreground/90">
-                    {row.lines.map((line: string) => (
-                      <li key={line}>· {line}</li>
-                    ))}
-                  </ul>
-                  <div className="mt-2.5 space-y-1 rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] text-status-warn">
+                  <div className="mt-2.5 space-y-1 whitespace-pre-wrap break-words rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] leading-relaxed text-status-warn">
                     {row.examples.map((example: string) => (
                       <div key={example}>例：{example}</div>
                     ))}
