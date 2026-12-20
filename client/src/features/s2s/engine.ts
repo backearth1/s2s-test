@@ -4,6 +4,7 @@ import type {
   CreateS2SSessionResponse,
   QwenRealtimeConfig,
   S2SActionLibraryRuleConfig,
+  S2SReconnectAttemptDiagnostic,
   S2SOfflineVideoConfig,
   S2SReferenceImageRuleConfig,
 } from '@shared/api.interface';
@@ -83,6 +84,7 @@ export class S2SSessionEngine {
   private viduDisconnect: ViduDisconnectDiagnostics | null = null;
   private reconnectAttempts = 0;
   private reconnectResult: 'recovered' | 'failed' | '' = '';
+  private reconnectAttemptDetails: S2SReconnectAttemptDiagnostic[] = [];
   private artc: ArtcSession | null = null;
   private qwen: QwenRtcClient | null = null;
 
@@ -417,6 +419,7 @@ export class S2SSessionEngine {
     this.viduDisconnect = null;
     this.reconnectAttempts = 0;
     this.reconnectResult = '';
+    this.reconnectAttemptDetails = [];
     this.stopCameraStream();
   }
 
@@ -488,6 +491,7 @@ export class S2SSessionEngine {
           this.viduDisconnect = diagnostics;
           this.reconnectAttempts = 0;
           this.reconnectResult = '';
+          this.reconnectAttemptDetails = [];
           this.feeder?.clear();
           this.setLink('vidu', 'connecting', '信令重连中');
           this.pushSystem(
@@ -501,6 +505,18 @@ export class S2SSessionEngine {
             'connecting',
             `信令重连中 · 第 ${event.attempt} 次`,
           );
+        },
+        onReconnectAttempt: (attempt) => {
+          this.reconnectAttemptDetails = [
+            ...this.reconnectAttemptDetails,
+            attempt,
+          ].slice(-8);
+          const message = `Vidu 重连第 ${attempt.attempt} 次 · ${attempt.outcome}`;
+          if (attempt.outcome === 'conn_init_ack') {
+            logger.info(message, attempt);
+          } else {
+            logger.warn(message, attempt);
+          }
         },
         onReconnected: (event) => {
           this.reconnectAttempts = event.attempt;
@@ -1422,6 +1438,9 @@ export class S2SSessionEngine {
             reconnectAttempts: this.reconnectAttempts,
             ...(this.reconnectResult
               ? { reconnectResult: this.reconnectResult }
+              : {}),
+            ...(this.reconnectAttemptDetails.length > 0
+              ? { reconnectAttemptDetails: this.reconnectAttemptDetails }
               : {}),
           };
     return {

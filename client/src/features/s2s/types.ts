@@ -1,5 +1,6 @@
 import {
   S2S_REFERENCE_KINDS,
+  type S2SReconnectAttemptDiagnostic,
   type S2SReferenceKind,
   type S2SViduModel,
 } from '@shared/api.interface';
@@ -71,6 +72,7 @@ export interface S2SMetrics {
   disconnectLastSendAgoMs?: number;
   reconnectAttempts?: number;
   reconnectResult?: 'recovered' | 'failed';
+  reconnectAttemptDetails?: S2SReconnectAttemptDiagnostic[];
 }
 
 export interface S2SSessionView {

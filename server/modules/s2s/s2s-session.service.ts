@@ -4,6 +4,7 @@ import { and, count, desc, eq } from 'drizzle-orm';
 
 import { s2sSession } from '@server/database/schema';
 import type {
+  S2SReconnectAttemptDiagnostic,
   S2SSessionDetail,
   S2SSessionListResponse,
   S2SSessionMetrics,
@@ -12,7 +13,10 @@ import type {
   S2STranscriptRole,
   UpdateS2SSessionRequest,
 } from '@shared/api.interface';
-import { isS2SSessionStatus } from '@shared/api.interface';
+import {
+  isS2SReconnectAttemptOutcome,
+  isS2SSessionStatus,
+} from '@shared/api.interface';
 
 export type S2SSessionRow = typeof s2sSession.$inferSelect;
 
@@ -36,6 +40,72 @@ function readBoolean(
 ): boolean | undefined {
   const value = source[key];
   return typeof value === 'boolean' ? value : undefined;
+}
+
+function normalizeReconnectAttemptDetails(
+  value: unknown,
+): S2SReconnectAttemptDiagnostic[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const details: S2SReconnectAttemptDiagnostic[] = [];
+  for (const entry of value.slice(-8)) {
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const outcome = readText(entry, 'outcome') ?? '';
+    const attempt = readNumber(entry, 'attempt');
+    const elapsedMs = readNumber(entry, 'elapsedMs');
+    const startedAt = readText(entry, 'startedAt');
+    if (
+      !isS2SReconnectAttemptOutcome(outcome) ||
+      attempt === undefined ||
+      elapsedMs === undefined ||
+      !startedAt
+    ) {
+      continue;
+    }
+    const diagnostic: S2SReconnectAttemptDiagnostic = {
+      attempt,
+      startedAt,
+      elapsedMs,
+      outcome,
+    };
+    const openElapsedMs = readNumber(entry, 'openElapsedMs');
+    if (openElapsedMs !== undefined) {
+      diagnostic.openElapsedMs = openElapsedMs;
+    }
+    const closeCode = readNumber(entry, 'closeCode');
+    if (closeCode !== undefined) {
+      diagnostic.closeCode = closeCode;
+    }
+    const closeReason = readText(entry, 'closeReason');
+    if (closeReason) {
+      diagnostic.closeReason = closeReason;
+    }
+    const wasClean = readBoolean(entry, 'wasClean');
+    if (wasClean !== undefined) {
+      diagnostic.wasClean = wasClean;
+    }
+    const readyState = readNumber(entry, 'readyState');
+    if (readyState !== undefined) {
+      diagnostic.readyState = readyState;
+    }
+    const ackCode = readText(entry, 'ackCode');
+    if (ackCode) {
+      diagnostic.ackCode = ackCode;
+    }
+    const online = readBoolean(entry, 'online');
+    if (online !== undefined) {
+      diagnostic.online = online;
+    }
+    const visibility = readText(entry, 'visibility');
+    if (visibility) {
+      diagnostic.visibility = visibility;
+    }
+    details.push(diagnostic);
+  }
+  return details.length > 0 ? details : undefined;
 }
 
 function normalizeMetrics(value: unknown): S2SSessionMetrics {
@@ -97,6 +167,12 @@ function normalizeMetrics(value: unknown): S2SSessionMetrics {
   const reconnectResult = readText(value, 'reconnectResult');
   if (reconnectResult === 'recovered' || reconnectResult === 'failed') {
     metrics.reconnectResult = reconnectResult;
+  }
+  const reconnectAttemptDetails = normalizeReconnectAttemptDetails(
+    value.reconnectAttemptDetails,
+  );
+  if (reconnectAttemptDetails) {
+    metrics.reconnectAttemptDetails = reconnectAttemptDetails;
   }
   return metrics;
 }

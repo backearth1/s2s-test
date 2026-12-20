@@ -125,6 +125,38 @@ export interface S2STranscriptItem {
   at: string;
 }
 
+export const S2S_RECONNECT_ATTEMPT_OUTCOMES = [
+  'conn_init_ack',
+  'conn_init_rejected',
+  'conn_init_timeout',
+  'conn_init_closed',
+  'connect_error',
+  'connect_close',
+  'connect_timeout',
+  'cancelled',
+] as const;
+export type S2SReconnectAttemptOutcome =
+  (typeof S2S_RECONNECT_ATTEMPT_OUTCOMES)[number];
+export const isS2SReconnectAttemptOutcome = (
+  value: string,
+): value is S2SReconnectAttemptOutcome =>
+  (S2S_RECONNECT_ATTEMPT_OUTCOMES as readonly string[]).includes(value);
+
+export interface S2SReconnectAttemptDiagnostic {
+  attempt: number;
+  startedAt: string;
+  elapsedMs: number;
+  outcome: S2SReconnectAttemptOutcome;
+  openElapsedMs?: number;
+  closeCode?: number;
+  closeReason?: string;
+  wasClean?: boolean;
+  readyState?: number;
+  ackCode?: string;
+  online?: boolean;
+  visibility?: string;
+}
+
 export interface S2SSessionMetrics {
   fedSeconds?: number;
   upstreamSeconds?: number;
@@ -144,6 +176,7 @@ export interface S2SSessionMetrics {
   disconnectLastSendAgoMs?: number;
   reconnectAttempts?: number;
   reconnectResult?: 'recovered' | 'failed';
+  reconnectAttemptDetails?: S2SReconnectAttemptDiagnostic[];
 }
 
 export const QWEN_REGIONS = ['cn-beijing', 'ap-southeast-1'] as const;

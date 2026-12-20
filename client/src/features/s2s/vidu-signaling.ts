@@ -1,3 +1,8 @@
+import type {
+  S2SReconnectAttemptDiagnostic,
+  S2SReconnectAttemptOutcome,
+} from '@shared/api.interface';
+
 import type { S2SReferenceKind } from './types';
 
 const TYPE_CONN_INIT = 1;
@@ -72,6 +77,13 @@ export interface ViduReconnectEvent {
   windowMs: number;
 }
 
+interface ReconnectOpenResult {
+  ok: boolean;
+  reason: 'opened' | 'error' | 'close' | 'timeout';
+  readyState: number;
+  close?: CloseEvent;
+}
+
 interface PendingPromptOperation {
   resolve: () => void;
   reject: (error: Error) => void;
@@ -82,6 +94,7 @@ export interface ViduSignalingHandlers {
   onClosed?: (detail: string) => void;
   onDisconnected?: (diagnostics: ViduDisconnectDiagnostics) => void;
   onReconnecting?: (event: ViduReconnectEvent) => void;
+  onReconnectAttempt?: (attempt: S2SReconnectAttemptDiagnostic) => void;
   onReconnected?: (event: ViduReconnectEvent) => void;
   onWarning?: (message: string) => void;
   onSwitchAvatar?: (event: ViduSwitchAvatarEvent) => void;
@@ -331,6 +344,51 @@ export class ViduSignaling {
     });
   }
 
+  private waitSocketOpenDetailed(
+    ws: WebSocket,
+    timeoutMs: number,
+  ): Promise<ReconnectOpenResult> {
+    return new Promise((resolve) => {
+      let settled = false;
+      let sawError = false;
+      let errorReadyState: number | undefined;
+      const finish = (result: ReconnectOpenResult): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(result);
+      };
+      const timer = window.setTimeout(() => {
+        const readyState = errorReadyState ?? ws.readyState;
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+        finish({
+          ok: false,
+          reason: sawError ? 'error' : 'timeout',
+          readyState,
+        });
+      }, timeoutMs);
+      ws.onopen = () =>
+        finish({ ok: true, reason: 'opened', readyState: ws.readyState });
+      ws.onerror = () => {
+        sawError = true;
+        errorReadyState = ws.readyState;
+      };
+      ws.onclose = (event) =>
+        finish({
+          ok: false,
+          reason: sawError ? 'error' : 'close',
+          readyState: errorReadyState ?? ws.readyState,
+          close: event,
+        });
+    });
+  }
+
   private attachSocketHandlers(ws: WebSocket): void {
     ws.onmessage = (event) => {
       this.lastMessageAt = Date.now();
@@ -414,6 +472,7 @@ export class ViduSignaling {
         createConnId(),
         startedAt + RECONNECT_WINDOW_MS,
         token,
+        attempts,
       );
       if (this.closed || token !== this.reconnectToken) {
         return;
@@ -450,35 +509,68 @@ export class ViduSignaling {
     connId: string,
     deadline: number,
     token: number,
+    attempt: number,
   ): Promise<boolean> {
+    const startedAtMs = Date.now();
+    const startedPerf = performance.now();
     const ws = this.openSocket(connId);
     this.handshakeWs = ws;
+    let outcome: S2SReconnectAttemptOutcome = 'cancelled';
+    let openElapsedMs: number | undefined;
+    let closeCode: number | undefined;
+    let closeReason: string | undefined;
+    let wasClean: boolean | undefined;
+    let readyState: number | undefined;
+    let ackCode: string | undefined;
+    const recordClose = (event: CloseEvent): void => {
+      closeCode = event.code;
+      closeReason = event.reason ?? '';
+      wasClean = event.wasClean;
+      readyState = ws.readyState;
+    };
     try {
       const connectBudget = Math.max(
         300,
         Math.min(RECONNECT_CONNECT_TIMEOUT_MS, deadline - Date.now()),
       );
-      await this.waitOpen(
-        ws,
-        connectBudget,
-        'Vidu 信令重连超时',
-        'Vidu 信令重连失败',
-      );
+      const openResult = await this.waitSocketOpenDetailed(ws, connectBudget);
+      if (!openResult.ok) {
+        if (openResult.close) {
+          recordClose(openResult.close);
+        }
+        readyState = openResult.readyState;
+        outcome =
+          openResult.reason === 'timeout'
+            ? 'connect_timeout'
+            : openResult.reason === 'error'
+              ? 'connect_error'
+              : 'connect_close';
+        return false;
+      }
+      openElapsedMs = Math.round(performance.now() - startedPerf);
       if (this.closed || token !== this.reconnectToken) {
+        outcome = 'cancelled';
         return false;
       }
       if (ws.readyState !== WebSocket.OPEN) {
+        readyState = ws.readyState;
+        outcome = 'connect_close';
         return false;
       }
       ws.onmessage = (event) => {
         this.lastMessageAt = Date.now();
         this.handleMessage(event.data);
       };
-      ws.onclose = () => {
-        this.failInitAck('closed');
+      ws.onclose = (event) => {
+        recordClose(event);
+        if (this.handshakeWs === ws) {
+          this.failInitAck('closed');
+        }
       };
       ws.onerror = () => {
-        this.failInitAck('closed');
+        if (this.handshakeWs === ws) {
+          this.failInitAck('closed');
+        }
       };
       const initBudget = Math.max(
         300,
@@ -486,6 +578,16 @@ export class ViduSignaling {
       );
       const ack = await this.requestInit(ws, connId, 1, initBudget);
       if (!ack.success || this.closed || token !== this.reconnectToken) {
+        ackCode = ack.code || undefined;
+        if (ack.success) {
+          outcome = 'cancelled';
+        } else if (ack.code === 'ack_timeout') {
+          outcome = 'conn_init_timeout';
+        } else if (ack.code === 'closed' || ack.code === 'send_failed') {
+          outcome = 'conn_init_closed';
+        } else {
+          outcome = 'conn_init_rejected';
+        }
         try {
           ws.close();
         } catch {
@@ -498,8 +600,13 @@ export class ViduSignaling {
       this.ws = ws;
       this.attachSocketHandlers(ws);
       this.connectedAt = Date.now();
+      outcome = 'conn_init_ack';
       return true;
     } catch {
+      if (outcome === 'cancelled') {
+        outcome =
+          openElapsedMs === undefined ? 'connect_error' : 'conn_init_closed';
+      }
       try {
         ws.close();
       } catch {
@@ -510,6 +617,22 @@ export class ViduSignaling {
       if (this.handshakeWs === ws) {
         this.handshakeWs = null;
       }
+      const diagnostic: S2SReconnectAttemptDiagnostic = {
+        attempt,
+        startedAt: new Date(startedAtMs).toISOString(),
+        elapsedMs: Math.round(performance.now() - startedPerf),
+        outcome,
+        ...(openElapsedMs !== undefined ? { openElapsedMs } : {}),
+        ...(closeCode !== undefined ? { closeCode } : {}),
+        ...(closeReason ? { closeReason } : {}),
+        ...(wasClean !== undefined ? { wasClean } : {}),
+        ...(readyState !== undefined ? { readyState } : {}),
+        ...(ackCode ? { ackCode } : {}),
+        online: typeof navigator === 'undefined' ? true : navigator.onLine,
+        visibility:
+          typeof document === 'undefined' ? 'unknown' : document.visibilityState,
+      };
+      this.handlers.onReconnectAttempt?.(diagnostic);
     }
   }
 

@@ -8,6 +8,7 @@ import type {
   S2SLlmMessage,
   S2SLlmToolCall,
   S2SOfflineVideoConfig,
+  S2SReconnectAttemptDiagnostic,
   S2SReferenceImageRuleConfig,
   S2STtsConfig,
   S2STtsSynthesizeResponse,
@@ -111,6 +112,7 @@ export class LlmTtsSessionEngine {
   private viduDisconnect: ViduDisconnectDiagnostics | null = null;
   private reconnectAttempts = 0;
   private reconnectResult: 'recovered' | 'failed' | '' = '';
+  private reconnectAttemptDetails: S2SReconnectAttemptDiagnostic[] = [];
   private artc: ArtcSession | null = null;
   private speakingTimer: number | null = null;
 
@@ -390,6 +392,7 @@ export class LlmTtsSessionEngine {
     this.viduDisconnect = null;
     this.reconnectAttempts = 0;
     this.reconnectResult = '';
+    this.reconnectAttemptDetails = [];
     this.resetTurnState();
   }
 
@@ -416,6 +419,7 @@ export class LlmTtsSessionEngine {
           this.viduDisconnect = diagnostics;
           this.reconnectAttempts = 0;
           this.reconnectResult = '';
+          this.reconnectAttemptDetails = [];
           this.feeder?.clear();
           this.setLink('vidu', 'connecting', '信令重连中');
           this.pushSystem(
@@ -429,6 +433,18 @@ export class LlmTtsSessionEngine {
             'connecting',
             `信令重连中 · 第 ${event.attempt} 次`,
           );
+        },
+        onReconnectAttempt: (attempt) => {
+          this.reconnectAttemptDetails = [
+            ...this.reconnectAttemptDetails,
+            attempt,
+          ].slice(-8);
+          const message = `Vidu 重连第 ${attempt.attempt} 次 · ${attempt.outcome}`;
+          if (attempt.outcome === 'conn_init_ack') {
+            logger.info(message, attempt);
+          } else {
+            logger.warn(message, attempt);
+          }
         },
         onReconnected: (event) => {
           this.reconnectAttempts = event.attempt;
@@ -1198,6 +1214,9 @@ export class LlmTtsSessionEngine {
             reconnectAttempts: this.reconnectAttempts,
             ...(this.reconnectResult
               ? { reconnectResult: this.reconnectResult }
+              : {}),
+            ...(this.reconnectAttemptDetails.length > 0
+              ? { reconnectAttemptDetails: this.reconnectAttemptDetails }
               : {}),
           };
     return {
