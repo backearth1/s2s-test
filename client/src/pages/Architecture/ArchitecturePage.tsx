@@ -3,6 +3,7 @@ import {
   Download,
   FileCode2,
   FileText,
+  Film,
   RefreshCw,
   Workflow,
 } from 'lucide-react';
@@ -14,14 +15,19 @@ import ArchitectureDiagram from '@client/src/features/architecture/architecture-
 import {
   ARCHITECTURE_TARGET_PERSONA_NAME,
   ARCHITECTURE_TITLE,
+  applyVideoThumbnails,
   buildArchitectureModel,
+  collectVideoUrls,
   type ArchitectureFcSpec,
   type ArchitectureMechanism,
+  type ArchitectureMediaItem,
   type ArchitectureModel,
+  type ArchitectureNodeGroup,
   type ArchitectureOminiRow,
   type ArchitecturePersonaCard,
   type ViduMessageType,
 } from '@client/src/features/architecture/architecture-data';
+import { useVideoThumbnails } from '@client/src/features/architecture/use-video-thumbnails';
 import {
   exportArchitectureHtml,
   exportArchitectureMarkdown,
@@ -95,7 +101,7 @@ const ArchitecturePage = () => {
     [personas],
   );
 
-  const model = useMemo<ArchitectureModel | null>(() => {
+  const baseModel = useMemo<ArchitectureModel | null>(() => {
     if (!targetPersona) {
       return null;
     }
@@ -106,6 +112,17 @@ const ArchitecturePage = () => {
       avatars,
     });
   }, [targetPersona, libraries, referenceAssets, avatars]);
+
+  const videoUrls = useMemo<string[]>(() =>
+    baseModel ? collectVideoUrls(baseModel) : [],
+  [baseModel]);
+  const videoThumbnails = useVideoThumbnails(videoUrls);
+  const model = useMemo<ArchitectureModel | null>(() => {
+    if (!baseModel) {
+      return null;
+    }
+    return applyVideoThumbnails(baseModel, videoThumbnails);
+  }, [baseModel, videoThumbnails]);
 
   const isLoading =
     personasQuery.isLoading ||
@@ -335,17 +352,65 @@ const ArchitecturePage = () => {
                         className="mt-2.5 h-[100px] w-20 rounded-md border border-border object-contain"
                       />
                     ) : null
-                  ) : (
-                    <ul className="mt-2.5 space-y-1 text-[12px] leading-relaxed text-foreground/90">
-                      {card.lines.map((line: string) => (
-                        <li
-                          key={line}
-                          className="whitespace-pre-wrap break-words"
+                  ) : card.groups.length > 0 ? (
+                    <div className="mt-2.5 space-y-2">
+                      {card.groups.map((group: ArchitectureNodeGroup) => (
+                        <div
+                          key={group.id}
+                          className="rounded-md border border-border/70 bg-muted/20 p-2.5"
                         >
-                          · {line}
-                        </li>
+                          <div className="text-[12px] font-medium text-foreground">
+                            {group.label}
+                          </div>
+                          <ul className="mt-1.5 space-y-1 text-[12px] leading-relaxed text-foreground/90">
+                            {group.lines.map((line: string) => (
+                              <li
+                                key={line}
+                                className="whitespace-pre-wrap break-words"
+                              >
+                                · {line}
+                              </li>
+                            ))}
+                          </ul>
+                          {group.media.length > 0 ? (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {group.media.map((item: ArchitectureMediaItem) =>
+                                item.thumbnailUrl || item.kind === 'image' ? (
+                                  <Image
+                                    key={item.id}
+                                    src={item.thumbnailUrl ?? item.url}
+                                    alt={
+                                      item.kind === 'video'
+                                        ? `离线视频 ${item.label}`
+                                        : `参考图 ${item.label}`
+                                    }
+                                    width={item.kind === 'video' ? 64 : 48}
+                                    sizes={item.kind === 'video' ? '64px' : '48px'}
+                                    className={
+                                      item.kind === 'video'
+                                        ? 'h-12 w-16 rounded-md border border-border bg-black/80 object-contain'
+                                        : 'h-12 w-12 rounded-md border border-border object-cover'
+                                    }
+                                  />
+                                ) : (
+                                  <div
+                                    key={item.id}
+                                    className="flex h-12 w-16 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground"
+                                    aria-label={`离线视频 ${item.label}`}
+                                  >
+                                    <Film className="h-4 w-4" aria-hidden="true" />
+                                  </div>
+                                )
+                              )}
+                            </div>
+                          ) : null}
+                        </div>
                       ))}
-                    </ul>
+                    </div>
+                  ) : (
+                    <p className="mt-2.5 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-foreground/90">
+                      {card.lines.join('\n')}
+                    </p>
                   )}
                 </div>
               ))}
@@ -372,16 +437,41 @@ const ArchitecturePage = () => {
                       {row.badge}
                     </span>
                   </div>
-                  <ul className="mt-2.5 space-y-1 text-[12px] leading-relaxed text-foreground/90">
-                    {row.lines.map((line: string) => (
-                      <li
-                        key={line}
-                        className="whitespace-pre-wrap break-words"
-                      >
-                        · {line}
-                      </li>
-                    ))}
-                  </ul>
+                  {row.groups.length > 0 ? (
+                    <div className="mt-2.5 space-y-2">
+                      {row.groups.map((group: ArchitectureNodeGroup) => (
+                        <div
+                          key={group.id}
+                          className="rounded-md border border-border/70 bg-muted/20 p-2.5"
+                        >
+                          <div className="text-[12px] font-medium text-foreground">
+                            {group.label}
+                          </div>
+                          <ul className="mt-1.5 space-y-1 text-[12px] leading-relaxed text-foreground/90">
+                            {group.lines.map((line: string) => (
+                              <li
+                                key={line}
+                                className="whitespace-pre-wrap break-words"
+                              >
+                                · {line}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <ul className="mt-2.5 space-y-1 text-[12px] leading-relaxed text-foreground/90">
+                      {row.lines.map((line: string) => (
+                        <li
+                          key={line}
+                          className="whitespace-pre-wrap break-words"
+                        >
+                          · {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>

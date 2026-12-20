@@ -406,6 +406,7 @@ export interface S2SPersonaOfflineVideo {
   bucketId: string;
   filePath: string;
   fileName: string;
+  videoUrl?: string;
 }
 
 export interface S2SPersonaActionLibraryRule {

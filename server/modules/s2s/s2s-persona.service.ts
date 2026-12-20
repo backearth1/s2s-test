@@ -483,12 +483,43 @@ export class S2sPersonaService {
     return result;
   }
 
+  private async withOfflineVideoUrls(
+    persona: S2SPersona,
+  ): Promise<S2SPersona> {
+    if (persona.offlineVideos.length === 0) {
+      return persona;
+    }
+    const offlineVideos = await Promise.all(
+      persona.offlineVideos.map(async (item) => {
+        try {
+          const videoUrl = await this.fileService
+            .from(item.bucketId)
+            .createSignedUrl(item.filePath, 3600);
+          return /^https?:\/\//iu.test(videoUrl)
+            ? { ...item, videoUrl }
+            : item;
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          this.logger.warn(
+            `离线视频预览地址签名失败：${item.fileName} ${message}`,
+          );
+          return item;
+        }
+      }),
+    );
+    return { ...persona, offlineVideos };
+  }
+
   async list(): Promise<S2SPersonaListResponse> {
     const rows = await this.db
       .select()
       .from(s2sPersona)
       .orderBy(desc(s2sPersona.updatedAt));
-    return { items: rows.map((row) => this.toView(row)) };
+    const items = await Promise.all(
+      rows.map((row) => this.withOfflineVideoUrls(this.toView(row))),
+    );
+    return { items };
   }
 
   async create(

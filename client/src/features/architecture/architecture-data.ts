@@ -11,10 +11,26 @@ export interface ArchitectureInput {
   title: string;
 }
 
+export interface ArchitectureMediaItem {
+  id: string;
+  kind: 'video' | 'image';
+  url: string;
+  thumbnailUrl?: string;
+  label: string;
+}
+
+export interface ArchitectureNodeGroup {
+  id: string;
+  label: string;
+  lines: string[];
+  media: ArchitectureMediaItem[];
+}
+
 export interface ArchitecturePersonaCard {
   id: 'voice' | 'action' | 'special' | 'avatar';
   label: string;
   lines: string[];
+  groups: ArchitectureNodeGroup[];
 }
 
 export interface ArchitectureOminiRow {
@@ -26,17 +42,27 @@ export interface ArchitectureOminiRow {
   title: string;
   badge: string;
   lines: string[];
+  groups: ArchitectureNodeGroup[];
 }
 
 export interface ArchitectureViduPort {
-  id: 'voice' | 'action' | 'offline-video' | 'reference-image';
+  id:
+    | 'voice'
+    | 'action-general'
+    | 'action-library'
+    | 'offline-video'
+    | 'reference-image';
   title: string;
-  lines: string[];
+}
+
+export interface ArchitectureViduGroup {
+  id: 'voice' | 'action' | 'special';
+  label: string;
+  ports: ArchitectureViduPort[];
 }
 
 export interface ArchitectureViduPanel {
-  portsTitle: string;
-  ports: ArchitectureViduPort[];
+  groups: ArchitectureViduGroup[];
 }
 
 export interface ArchitectureFcSpec {
@@ -126,19 +152,76 @@ function compactText(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
 }
 
-function referenceRuleSummary(
+interface ReferenceRuleView {
+  trigger: string;
+  summary: string;
+  media: ArchitectureMediaItem[];
+}
+
+function buildReferenceRuleView(
   rule: S2SPersona['referenceImageRules'][number],
+  ruleIndex: number,
   assets: S2SReferenceAsset[],
-): string {
+): ReferenceRuleView {
   const kind = S2S_REFERENCE_KIND_LABELS[rule.kind];
   const ids = rule.referenceImageIds ?? [];
   const matched = ids
-    .map((id: string) => assets.find((asset: S2SReferenceAsset) => asset.id === id))
+    .map((id: string) =>
+      assets.find((asset: S2SReferenceAsset) => asset.id === id),
+    )
     .filter((asset): asset is S2SReferenceAsset => Boolean(asset));
   const first = matched[0];
   const count = Math.max(ids.length, matched.length);
   const userText = first?.userText?.trim();
-  return `${kind} ${count} 张${userText ? `（${userText}）` : ''}`;
+  return {
+    trigger: compactText(rule.triggerCondition) || '未填写触发条件',
+    summary: `${kind} ${count} 张${userText ? `（${userText}）` : ''}`,
+    media: matched.slice(0, 6).map((asset: S2SReferenceAsset) => ({
+      id: `reference-${ruleIndex}-${asset.id}`,
+      kind: 'image' as const,
+      url: asset.previewUrl,
+      thumbnailUrl: asset.previewUrl,
+      label: asset.fileName,
+    })),
+  };
+}
+
+export function collectVideoUrls(model: ArchitectureModel): string[] {
+  const urls = new Set<string>();
+  model.personaCards.forEach((card: ArchitecturePersonaCard) => {
+    card.groups.forEach((group: ArchitectureNodeGroup) => {
+      group.media.forEach((item: ArchitectureMediaItem) => {
+        if (item.kind === 'video' && item.url) {
+          urls.add(item.url);
+        }
+      });
+    });
+  });
+  return Array.from(urls);
+}
+
+export function applyVideoThumbnails(
+  model: ArchitectureModel,
+  thumbnails: Record<string, string>,
+): ArchitectureModel {
+  const applyMedia = (
+    media: ArchitectureMediaItem[],
+  ): ArchitectureMediaItem[] =>
+    media.map((item: ArchitectureMediaItem) =>
+      item.kind === 'video' && thumbnails[item.url]
+        ? { ...item, thumbnailUrl: thumbnails[item.url] }
+        : item,
+    );
+  return {
+    ...model,
+    personaCards: model.personaCards.map((card: ArchitecturePersonaCard) => ({
+      ...card,
+      groups: card.groups.map((group: ArchitectureNodeGroup) => ({
+        ...group,
+        media: applyMedia(group.media),
+      })),
+    })),
+  };
 }
 
 export function buildArchitectureModel(input: {
@@ -163,14 +246,30 @@ export function buildArchitectureModel(input: {
       compactText(librariesById.get(rule.actionLibraryId)?.name) ||
       '未找到动作库',
   }));
-  const offlineRules = (persona.offlineVideos ?? []).map((video) => ({
-    trigger: compactText(video.triggerCondition) || '未填写触发条件',
-    fileName: compactText(video.fileName) || '未命名视频',
-  }));
-  const referenceRules = (persona.referenceImageRules ?? []).map((rule) => ({
-    trigger: compactText(rule.triggerCondition) || '未填写触发条件',
-    summary: referenceRuleSummary(rule, referenceAssets),
-  }));
+  const offlineRules = (persona.offlineVideos ?? []).map(
+    (video, videoIndex: number) => {
+      const fileName = compactText(video.fileName) || '未命名视频';
+      const videoUrl = compactText(video.videoUrl);
+      return {
+        trigger: compactText(video.triggerCondition) || '未填写触发条件',
+        fileName,
+        media: videoUrl
+          ? [
+              {
+                id: `offline-video-${videoIndex}`,
+                kind: 'video' as const,
+                url: videoUrl,
+                label: fileName,
+              },
+            ]
+          : [],
+      };
+    },
+  );
+  const referenceRules = (persona.referenceImageRules ?? []).map(
+    (rule, ruleIndex: number) =>
+      buildReferenceRuleView(rule, ruleIndex, referenceAssets),
+  );
 
   const missingFields: string[] = [];
   if (!personaText) {
@@ -193,46 +292,29 @@ export function buildArchitectureModel(input: {
   }
 
   const voiceName = compactText(persona.voice) || '未配置';
-  const voiceLines = [
-    personaText ? `人设文本：${personaText}` : '人设文本：未配置',
-  ];
-  const actionLines = [
-    actionText ? `动作描述：${actionText}` : '动作描述：未配置',
-    ...(actionRuleItems.length > 0
+  const voiceLines = [personaText || '未配置'];
+  const generalActionLines = [actionText || '未配置'];
+  const actionLibraryLines =
+    actionRuleItems.length > 0
       ? actionRuleItems.map(
           (item, index: number) =>
-            `动作库[${index}]：触发「${item.trigger}」→「${item.library}」`,
+            `触发「${item.trigger}」→「${item.library}」`,
         )
-      : ['动作库规则：未配置']),
-  ];
+      : ['未配置'];
   const offlineLines =
     offlineRules.length > 0
       ? offlineRules.map(
           (rule, index: number) =>
-            `offlineVideos[${index}]：触发「${rule.trigger}」→「${rule.fileName}」`,
+            `触发「${rule.trigger}」→「${rule.fileName}」`,
         )
-      : ['offlineVideos：未配置'];
+      : ['未配置'];
   const referenceLines =
     referenceRules.length > 0
       ? referenceRules.map(
           (rule, index: number) =>
-            `referenceImageRules[${index}]：触发「${rule.trigger}」→ ${rule.summary}`,
+            `触发「${rule.trigger}」→ ${rule.summary}`,
         )
-      : ['referenceImageRules：未配置'];
-  const specialLines = [
-    ...(offlineRules.length > 0
-      ? offlineRules.map(
-          (rule, index: number) =>
-            `离线视频[${index}]（play_offline_video → type=16）：触发「${rule.trigger}」→「${rule.fileName}」`,
-        )
-      : ['离线视频（play_offline_video → type=16）：未配置']),
-    ...(referenceRules.length > 0
-      ? referenceRules.map(
-          (rule, index: number) =>
-            `参考图[${index}]（trigger_reference_image → type=11）：触发「${rule.trigger}」→ ${rule.summary}`,
-        )
-      : ['参考图（trigger_reference_image → type=11）：未配置']),
-  ];
+      : ['未配置'];
 
   const actionExample = [
     actionText ? `intent「${actionText}」` : 'intentActionDescription=空',
@@ -241,29 +323,79 @@ export function buildArchitectureModel(input: {
         `actionLibraryRules[${index}]「${item.trigger}」→「${item.library}」`,
     ),
   ].join('；');
-  const offlineExample = offlineLines.join('；');
-  const referenceExample = referenceLines.join('；');
+  const offlineExample =
+    offlineRules.length > 0
+      ? offlineRules
+          .map(
+            (rule, index: number) =>
+              `offlineVideos[${index}]「${rule.trigger}」→「${rule.fileName}」`,
+          )
+          .join('；')
+      : 'offlineVideos=0';
+  const referenceExample =
+    referenceRules.length > 0
+      ? referenceRules
+          .map(
+            (rule, index: number) =>
+              `referenceImageRules[${index}]「${rule.trigger}」→ ${rule.summary}`,
+          )
+          .join('；')
+      : 'referenceImageRules=0';
 
   const personaCards: ArchitecturePersonaCard[] = [
     {
       id: 'voice',
       label: '说什么',
       lines: voiceLines,
+      groups: [],
     },
     {
       id: 'action',
       label: '做什么',
-      lines: actionLines,
+      lines: [],
+      groups: [
+        {
+          id: 'action-general',
+          label: '通用动作',
+          lines: generalActionLines,
+          media: [],
+        },
+        {
+          id: 'action-library',
+          label: '特殊动作库',
+          lines: actionLibraryLines,
+          media: [],
+        },
+      ],
     },
     {
       id: 'special',
       label: '特殊情况怎么办',
-      lines: specialLines,
+      lines: [],
+      groups: [
+        {
+          id: 'offline-video',
+          label: '离线视频',
+          lines: offlineLines,
+          media: offlineRules.flatMap(
+            (rule) => rule.media,
+          ),
+        },
+        {
+          id: 'reference-image',
+          label: '参考图',
+          lines: referenceLines,
+          media: referenceRules.flatMap(
+            (rule) => rule.media,
+          ),
+        },
+      ],
     },
     {
       id: 'avatar',
       label: '形象图',
       lines: [],
+      groups: [],
     },
   ];
 
@@ -272,60 +404,87 @@ export function buildArchitectureModel(input: {
       id: 'instructions',
       title: 'instructions ← 人设文本',
       badge: '说什么',
-      lines: voiceLines.map((line: string) =>
-        line.replace('人设文本：', 'instructions：'),
-      ),
+      lines: [`instructions：${personaText || '未配置'}`],
+      groups: [],
     },
     {
       id: 'perform-action',
       title: 'perform_action',
       badge: '做什么',
-      lines: [
-        actionText ? `intent：${actionText}` : 'intent：未配置',
-        ...(actionRuleItems.length > 0
-          ? actionRuleItems.map(
-              (item, index: number) =>
-                `library[${index}]：触发「${item.trigger}」→「${item.library}」`,
-            )
-          : ['library：未配置']),
+      lines: [],
+      groups: [
+        {
+          id: 'action-general',
+          label: '通用动作',
+          lines: [
+            actionText ? `intent：${actionText}` : 'intent：未配置',
+          ],
+          media: [],
+        },
+        {
+          id: 'action-library',
+          label: '特殊动作库',
+          lines:
+            actionRuleItems.length > 0
+              ? actionRuleItems.map(
+                  (item, index: number) =>
+                    `library[${index}]：触发「${item.trigger}」→「${item.library}」`,
+                )
+              : ['library：未配置'],
+          media: [],
+        },
       ],
     },
     {
       id: 'play-offline-video',
       title: 'play_offline_video',
-      badge: '离线视频',
-      lines: offlineLines,
+      badge: '特殊情况怎么办 · 离线视频',
+      lines:
+        offlineRules.length > 0
+          ? offlineRules.map(
+              (rule, index: number) =>
+                `offlineVideos[${index}]：触发「${rule.trigger}」→「${rule.fileName}」`,
+            )
+          : ['offlineVideos：未配置'],
+      groups: [],
     },
     {
       id: 'trigger-reference-image',
       title: 'trigger_reference_image',
-      badge: '参考图',
-      lines: referenceLines,
+      badge: '特殊情况怎么办 · 参考图',
+      lines:
+        referenceRules.length > 0
+          ? referenceRules.map(
+              (rule, index: number) =>
+                `referenceImageRules[${index}]：触发「${rule.trigger}」→ ${rule.summary}`,
+            )
+          : ['referenceImageRules：未配置'],
+      groups: [],
     },
   ];
 
   const viduPanel: ArchitectureViduPanel = {
-    portsTitle: '数字人端口',
-    ports: [
+    groups: [
       {
         id: 'voice',
-        title: '语音端口 · PCM',
-        lines: [`音色：${voiceName}`],
+        label: '说什么',
+        ports: [{ id: 'voice', title: '语音端口 · PCM' }],
       },
       {
         id: 'action',
-        title: '动作端口 · type9',
-        lines: actionLines,
+        label: '做什么',
+        ports: [
+          { id: 'action-general', title: '通用动作 · type9' },
+          { id: 'action-library', title: '特殊动作库 · type9' },
+        ],
       },
       {
-        id: 'offline-video',
-        title: '离线视频 · type16',
-        lines: offlineLines,
-      },
-      {
-        id: 'reference-image',
-        title: '参考图 · type11',
-        lines: referenceLines,
+        id: 'special',
+        label: '特殊情况怎么办',
+        ports: [
+          { id: 'offline-video', title: '离线视频 · type16' },
+          { id: 'reference-image', title: '参考图 · type11' },
+        ],
       },
     ],
   };

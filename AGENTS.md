@@ -38,7 +38,7 @@
 - `server/modules/s2s/`：配置、人设库、动作库、Vidu 客户端、Qwen SDP、LLM/TTS 代理（`llm-tts.service.ts`）、会话记录、自检接口。
 - `client/src/features/s2s/`：Vidu 信令 WS、ARTC、Qwen RTC、音频喂流、动作与字幕、动作库测试引擎、LLM+TTS 引擎（`llm-tts-engine.ts`）。
 - `client/src/pages/Console|LlmTts|ActionTest|Personas|Sessions|Architecture|Settings/`：Omini 体验台 / LLM+TTS 体验台 / 动作库测试 / 人设库 / 会话记录 / 流程架构 / 配置。
-- `client/src/features/architecture/`：流程架构页的数据、SVG 交互流程图与 HTML/Markdown/SVG 导出。
+- `client/src/features/architecture/`：流程架构页的数据、SVG 交互流程图与 HTML/Markdown/SVG 导出；人设节点按通用动作/特殊动作库、离线视频/参考图分组并展示图片/视频缩略图，Vidu 节点只保留分组与节点标题，形象图连线到 Vidu。人设列表接口为离线视频返回 `videoUrl` 供缩略图取帧。
 - `client/src/components/action-test/`：动作库管理面板、动作编辑/导入/新建动作库弹窗、Avatar Live 测试控制台。
 - `shared/api.interface.ts`：前后端契约。
 

@@ -2,9 +2,12 @@ import {
   ARCHITECTURE_TITLE,
   type ArchitectureFcSpec,
   type ArchitectureMechanism,
+  type ArchitectureMediaItem,
   type ArchitectureModel,
+  type ArchitectureNodeGroup,
   type ArchitectureOminiRow,
   type ArchitecturePersonaCard,
+  type ArchitectureViduGroup,
   type ViduMessageType,
 } from './architecture-data';
 
@@ -21,6 +24,62 @@ function escapeHtml(value: string): string {
 
 function mermaidText(value: string): string {
   return value.replace(/"/g, "'").replace(/\n/g, ' ');
+}
+
+function cardSummary(card: ArchitecturePersonaCard): string {
+  if (card.groups.length > 0) {
+    return card.groups
+      .map(
+        (group: ArchitectureNodeGroup) =>
+          `${group.label}：${group.lines.join(' / ')}`,
+      )
+      .join(' / ');
+  }
+  return card.lines.join(' / ');
+}
+
+function rowSummary(row: ArchitectureOminiRow): string {
+  if (row.groups.length > 0) {
+    return row.groups
+      .map(
+        (group: ArchitectureNodeGroup) =>
+          `${group.label}：${group.lines.join(' / ')}`,
+      )
+      .join(' / ');
+  }
+  return row.lines.join(' / ');
+}
+
+function mediaThumbsHtml(items: ArchitectureMediaItem[]): string {
+  if (items.length === 0) {
+    return '';
+  }
+  return `<div class="thumb-row">${items
+    .map((item: ArchitectureMediaItem) => {
+      const src = item.thumbnailUrl ?? (item.kind === 'image' ? item.url : '');
+      const alt =
+        item.kind === 'video'
+          ? `离线视频 ${item.label}`
+          : `参考图 ${item.label}`;
+      if (!src) {
+        return `<span class="media-thumb placeholder">视频</span>`;
+      }
+      return `<img class="media-thumb ${item.kind}" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" />`;
+    })
+    .join('')}</div>`;
+}
+
+function groupBlocksHtml(groups: ArchitectureNodeGroup[]): string {
+  return groups
+    .map(
+      (group: ArchitectureNodeGroup) => `
+        <div class="group-box">
+          <div class="group-title">${escapeHtml(group.label)}</div>
+          ${group.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
+          ${mediaThumbsHtml(group.media)}
+        </div>`,
+    )
+    .join('');
 }
 
 function downloadText(filename: string, content: string, mime: string): void {
@@ -57,19 +116,19 @@ function buildMermaidDiagram(model: ArchitectureModel): string {
     .map((card: ArchitecturePersonaCard, index: number) =>
       card.id === 'avatar'
         ? `    P${index + 1}["${mermaidText(card.label)}"]`
-        : `    P${index + 1}["${mermaidText(card.label)}<br/>${mermaidText(card.lines.join(' / '))}"]`,
+        : `    P${index + 1}["${mermaidText(card.label)}<br/>${mermaidText(cardSummary(card))}"]`,
     )
     .join('\n');
   const ominiNodes: string = model.ominiRows
     .map(
       (row: ArchitectureOminiRow, index: number) =>
-        `    O${index + 1}["${mermaidText(row.title)}<br/>${mermaidText(row.lines.join(' / '))}"]`,
+        `    O${index + 1}["${mermaidText(row.title)}<br/>${mermaidText(row.badge)}<br/>${mermaidText(rowSummary(row))}"]`,
     )
     .join('\n');
-  const ports: string = model.viduPanel.ports
+  const ports: string = model.viduPanel.groups
     .map(
-      (port) =>
-        `${mermaidText(port.title)}<br/>${mermaidText(port.lines.join(' / '))}`,
+      (group: ArchitectureViduGroup) =>
+        `${mermaidText(group.label)}：${group.ports.map((port) => mermaidText(port.title)).join(' / ')}`,
     )
     .join(' / ');
 
@@ -103,6 +162,7 @@ ${ominiNodes}
   P2 --> O2
   P3 --> O3
   P3 --> O4
+  P4 -.->|形象图| V1
   O1 --> V1
   O2 --> V1
   O3 --> V1
@@ -129,7 +189,7 @@ export function buildArchitectureHtml(
         <div class="mini-head">
           <div class="mini-title">${escapeHtml(card.label)}</div>
         </div>
-        ${card.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
+        ${card.groups.length > 0 ? groupBlocksHtml(card.groups) : card.lines.map((line: string) => `<div class="mini-line">${escapeHtml(line)}</div>`).join('')}
       </div>`,
     )
     .join('');
@@ -141,7 +201,7 @@ export function buildArchitectureHtml(
           <div class="mini-title"><code>${escapeHtml(row.title)}</code></div>
           <span class="tag flow">${escapeHtml(row.badge)}</span>
         </div>
-        ${row.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
+        ${row.groups.length > 0 ? groupBlocksHtml(row.groups) : row.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
       </div>`,
   ).join('');
 
@@ -268,6 +328,13 @@ export function buildArchitectureHtml(
     }
     .thumb { display: block; width: 80px; height: 100px; margin-top: 10px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
     .mini-line { color: var(--muted); font-size: 13px; word-break: break-word; }
+    .group-box { margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(166, 90, 114, 0.25); border-radius: 8px; background: rgba(251, 238, 242, 0.35); }
+    .group-title { margin-bottom: 4px; font-size: 13px; font-weight: 650; }
+    .thumb-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .media-thumb { display: block; height: 48px; border: 1px solid var(--border); border-radius: 7px; background: #111814; object-fit: contain; }
+    .media-thumb.video { width: 64px; }
+    .media-thumb.image { width: 48px; background: #fff; object-fit: cover; }
+    .media-thumb.placeholder { display: inline-flex; width: 64px; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
     .source-text {
       margin-top: 8px;
       color: var(--ink);
@@ -430,6 +497,27 @@ export function buildArchitectureMarkdown(model: ArchitectureModel): string {
       }
       return;
     }
+    if (card.groups.length > 0) {
+      card.groups.forEach((group: ArchitectureNodeGroup) => {
+        lines.push(`#### ${group.label}`, '');
+        group.lines.forEach((line: string) => lines.push(`- ${line}`));
+        group.media.forEach((item: ArchitectureMediaItem) => {
+          if (item.kind === 'video') {
+            lines.push(
+              item.thumbnailUrl
+                ? `- 离线视频：${item.label}`
+                : `- 离线视频：[${item.label}](${item.url})`,
+            );
+          } else if (item.thumbnailUrl ?? item.url) {
+            lines.push(
+              `- ![参考图 ${item.label}](${item.thumbnailUrl ?? item.url})`,
+            );
+          }
+        });
+        lines.push('');
+      });
+      return;
+    }
     card.lines.forEach((line: string) => lines.push(`- ${line}`));
     lines.push('');
   });
@@ -438,6 +526,14 @@ export function buildArchitectureMarkdown(model: ArchitectureModel): string {
   lines.push('Omini 负责人设到 instructions 与 FC tools 的装配：instruction 决定说什么，perform_action 决定每轮做什么，特殊规则命中时再调用对应 FC。', '');
   model.ominiRows.forEach((row: ArchitectureOminiRow) => {
     lines.push(`### ${row.title}（${row.badge}）`, '');
+    if (row.groups.length > 0) {
+      row.groups.forEach((group: ArchitectureNodeGroup) => {
+        lines.push(`#### ${group.label}`, '');
+        group.lines.forEach((line: string) => lines.push(`- ${line}`));
+        lines.push('');
+      });
+      return;
+    }
     row.lines.forEach((line: string) => lines.push(`- ${line}`));
     lines.push('');
   });
