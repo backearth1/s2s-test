@@ -125,7 +125,6 @@ interface ArchitectureDiagramProps {
 
 const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
   const inputXs: number[] = [48, 406, 764, 1122];
-  const outputCenters: number[] = [198, 540, 1091];
   const rowYs: number[] = [704, 839, 974, 1109];
   const rowCenters: number[] = rowYs.map((y: number) => y + 60);
 
@@ -141,7 +140,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
     >
       <title id="architecture-diagram-title">S2 + Omini 流程架构图</title>
       <desc id="architecture-diagram-desc">
-        Omini 的输入、语音与文本输出、四类 function call，以及它们如何控制 Vidu 数字人。
+        Omini 的输入、语音输出、四类 function call 的真实业务案例，以及它们如何控制 Vidu 数字人。
       </desc>
 
       <defs>
@@ -231,7 +230,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       <NodeBox
         x={48}
         y={438}
-        w={300}
+        w={320}
         h={112}
         title="语音输出"
         lines={['24k PCM', '由浏览器喂给 Vidu']}
@@ -240,25 +239,14 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         titleSize={20}
       />
       <NodeBox
-        x={390}
+        x={420}
         y={438}
-        w={300}
-        h={112}
-        title="文本输出"
-        lines={['assistant 文本 / 字幕', '按句发 Vidu type=10']}
-        fill={COLOR.outputFill}
-        stroke={COLOR.outputStroke}
-        titleSize={20}
-      />
-      <NodeBox
-        x={730}
-        y={438}
-        w={722}
+        w={1032}
         h={112}
         title="function_call 输出"
         lines={[
           '四类动作 FC 共用单轮动作锁；每轮用户对话仅 1 个动作类 FC 生效',
-          '未配置的 FC 不会注册到 Omini',
+          '只注册人设里明确配置的 FC；未配置的 FC 不会出现在 Omini tools 中',
         ]}
         fill={COLOR.outputFill}
         stroke={COLOR.outputStroke}
@@ -267,21 +255,14 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 750 372 L 750 405 L 198 405 L 198 438"
+        d="M 750 372 L 750 405 L 208 405 L 208 438"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
         markerEnd="url(#arch-arrow)"
       />
       <path
-        d="M 750 405 L 540 405 L 540 438"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-      <path
-        d="M 750 405 L 1091 405 L 1091 438"
+        d="M 750 405 L 936 405 L 936 438"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -291,7 +272,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       <NodeBox
         x={48}
         y={616}
-        w={300}
+        w={320}
         h={92}
         title="PcmFeeder"
         lines={['48B/ms 音频喂流 → Vidu WS 音频']}
@@ -300,27 +281,8 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         titleSize={19}
         lineSize={14}
       />
-      <NodeBox
-        x={390}
-        y={616}
-        w={300}
-        h={92}
-        title="文本通道"
-        lines={['按句发送 Vidu type=10（回复文本）']}
-        fill={COLOR.engineFill}
-        stroke={COLOR.engineStroke}
-        titleSize={19}
-        lineSize={14}
-      />
       <path
-        d="M 198 550 L 198 616"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-      <path
-        d="M 540 550 L 540 616"
+        d="M 208 550 L 208 616"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -329,9 +291,9 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <g>
         <rect
-          x={780}
+          x={420}
           y={586}
-          width={672}
+          width={1032}
           height={84}
           rx={14}
           fill={COLOR.warnFill}
@@ -339,7 +301,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
           strokeWidth={1.8}
         />
         <text
-          x={800}
+          x={440}
           y={618}
           fill={COLOR.ink}
           fontFamily={SANS_FONT}
@@ -349,17 +311,17 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
           单轮动作锁 · turnActionTriggered
         </text>
         <text
-          x={800}
+          x={440}
           y={646}
           fill={COLOR.muted}
           fontFamily={SANS_FONT}
           fontSize={15}
         >
-          否 → 按 FC name 分发到下方四类 FC　｜　是 → 同轮后续 FC 返回 skipped
+          否 → 按 FC name 分发　｜　是 → 同轮后续动作类 FC 返回 skipped　｜　下一次用户语音 / 文字重置
         </text>
       </g>
       <path
-        d="M 1116 550 L 1116 586"
+        d="M 936 550 L 936 586"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -367,7 +329,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 780 628 L 748 628 L 748 1169"
+        d="M 420 628 L 388 628 L 388 1169"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -375,7 +337,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       {rowCenters.map((center: number) => (
         <path
           key={`dispatch-${center}`}
-          d={`M 748 ${center} L 780 ${center}`}
+          d={`M 388 ${center} L 420 ${center}`}
           fill="none"
           stroke={COLOR.arrow}
           strokeWidth={2.2}
@@ -388,36 +350,36 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         return (
           <g key={spec.id}>
             <NodeBox
-              x={780}
+              x={420}
               y={rowY}
-              w={360}
+              w={530}
               h={120}
               title={spec.name}
-              lines={[`例：${spec.example}`, spec.execution]}
+              lines={[spec.diagramCase, spec.route]}
               fill={COLOR.fcFill}
               stroke={COLOR.fcStroke}
               titleSize={18}
-              lineSize={14}
+              lineSize={13}
               mono
             />
             <path
-              d={`M 1140 ${rowCenters[index]} L 1160 ${rowCenters[index]}`}
+              d={`M 950 ${rowCenters[index]} L 970 ${rowCenters[index]}`}
               fill="none"
               stroke={COLOR.arrow}
               strokeWidth={2.2}
               markerEnd="url(#arch-arrow)"
             />
             <NodeBox
-              x={1160}
+              x={970}
               y={rowY}
-              w={292}
+              w={482}
               h={120}
               title={spec.viduTitle}
               lines={spec.viduLines}
               fill={COLOR.viduFill}
               stroke={COLOR.viduStroke}
               titleSize={17}
-              lineSize={14}
+              lineSize={13}
               mono
             />
             <path
@@ -439,28 +401,20 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 198 708 L 198 728 L 24 728 L 24 1320 L 48 1320"
+        d="M 208 708 L 208 728 L 24 728 L 24 1320 L 48 1320"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
         markerEnd="url(#arch-arrow)"
       />
       <ArrowLabel x={36} y={1030} text="音频" />
-      <path
-        d="M 540 708 L 540 728 L 700 728 L 700 1276"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-      <ArrowLabel x={708} y={1010} text="type=10" />
 
       <g>
         <rect
           x={48}
           y={780}
-          width={620}
-          height={116}
+          width={320}
+          height={150}
           rx={14}
           fill="#fffdf6"
           stroke={COLOR.border}
@@ -478,17 +432,20 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
           FC 回执闭环
         </text>
         <text x={68} y={840} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          处理完 FC → function_call_output → 回传 Omini 输入④
+          处理完 FC → function_call_output
         </text>
         <text x={68} y={862} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          本轮已有语音 / 文本输出：不再 response.create
+          → 回传 Omini 输入④
         </text>
         <text x={68} y={884} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          本轮未播报：发送 response.create 继续生成
+          已播报：不再 response.create
+        </text>
+        <text x={68} y={906} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
+          未播报：response.create 续答
         </text>
       </g>
       <path
-        d="M 748 764 L 690 764 L 690 838 L 668 838"
+        d="M 388 764 L 378 764 L 378 850 L 368 850"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={1.8}
@@ -503,7 +460,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         h={88}
         title="Vidu WebSocket 信令"
         lines={[
-          'type=1 conn_init · 5 挂断 · 7 打断 · 9 动作 · 10 回复文本 · 11 参考图',
+          'type=1 conn_init · 5 挂断 · 7 打断 · 9 动作 · 11 参考图',
           'type=12 ack · 16 离线视频 · 104 最终结果',
         ]}
         fill={COLOR.viduFill}

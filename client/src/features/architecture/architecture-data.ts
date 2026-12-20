@@ -9,7 +9,9 @@ export interface ArchitectureFcSpec {
   name: string;
   register: string;
   example: string;
-  execution: string;
+  logic: string;
+  diagramCase: string;
+  route: string;
   viduTitle: string;
   viduLines: string[];
 }
@@ -28,7 +30,7 @@ export interface ViduMessageType {
 export const ARCHITECTURE_TITLE = 'S2 + Omini 流程架构';
 
 export const ARCHITECTURE_SUBTITLE =
-  'Omini 的输入、输出、四类 function call，以及它们分别如何进入并控制 Vidu。';
+  'S2 + Omini 的真实交互流程、四类 function call 的业务逻辑，以及它们如何进入并控制 Vidu。案例全部取自当前项目的人设、动作库与历史会话。';
 
 export const ARCHITECTURE_INPUTS: ArchitectureInput[] = [
   {
@@ -57,38 +59,64 @@ export const ARCHITECTURE_FC_SPECS: ArchitectureFcSpec[] = [
   {
     id: 'perform-action',
     name: 'perform_action',
-    register: '人设 intentActionEnabled=true、描述非空、全局 actionMaxPerReply>0',
-    example: 'description="微笑挥手"',
-    execution: '动作队列 → 等首帧 / 首句（8 秒兜底）',
+    register:
+      '人设 intentActionEnabled=true、intentActionDescription 非空、全局 actionMaxPerReply>0；当前 5 条人设均开启',
+    example:
+      '真实会话 7af8e10a（avatar sit / L1-lucy）：「从椅子上站起来转了个圈」',
+    logic:
+      'Qwen 判断回复适合动作时调用；description 校验 2~40 字；入动作队列，等首帧音频或首段文本后发 type9（8 秒兜底）；同轮其他动作类 FC 跳过。',
+    diagramCase: '真实会话（sit）：「从椅子上站起来转了个圈」',
+    route: '入动作队列 → 等首帧 / 首句（8 秒兜底）',
     viduTitle: 'type=9 动作',
-    viduLines: ['content="微笑挥手"', '数字人执行“微笑挥手”'],
+    viduLines: ['content="从椅子上站起来转了个圈"', '控制数字人执行该上半身动作'],
   },
   {
     id: 'play-offline-video',
     name: 'play_offline_video',
-    register: '人设 offlineVideos 非空',
-    example: 'video_index=1',
-    execution: '取视频 URL → 立即下发，清空待发动作',
+    register:
+      '人设 offlineVideos 非空；当前 5 条人设均为空，该类 FC 尚未注册',
+    example: '暂无真实触发案例：当前项目 5 条人设的 offlineVideos 都为空',
+    logic:
+      '配置后命中任意触发条件时调用；按 video_index 取对应离线视频签名 URL，立即发 type16 switch_avatar，清空本轮待发动作；同轮抑制 perform_action。',
+    diagramCase: '当前 5 条人设均未配置 offlineVideos',
+    route: '暂无真实触发案例；配置后立即下发',
     viduTitle: 'type=16 switch_avatar',
-    viduLines: ['avatar_id +', 'switch_videos:[视频URL]'],
+    viduLines: ['avatar_id +', 'switch_videos:[签名 URL]', '当前项目暂无真实视频样例'],
   },
   {
     id: 'trigger-action-library',
     name: 'trigger_action_library',
-    register: '人设 actionLibraryRules 非空',
-    example: 'rule_index=1 → 随机动作',
-    execution: '随机选动作 → 动作队列 → 等首帧 / 首句',
+    register:
+      '人设 actionLibraryRules 非空；L2-Nancy 已配置 1 条：用户要求跳舞时触发，可反复触发',
+    example:
+      '真实会话 b88a25fc（L2-Nancy / ss8）：「动作库已触发 · 跳舞 → 跟着节奏左右摇摆身体，双臂自然摆动，面带微笑」',
+    logic:
+      '按 rule_index 取规则对应动作库，从 actions 随机选 1 条；清空本轮待发动作并入队，等首帧音频 / 首句后发 type9；独立于 intentActionEnabled 与 actionMaxPerReply。',
+    diagramCase: '真实会话（L2-Nancy）：跳舞 →「跟着节奏左右摇摆身体…」',
+    route: '随机选动作 → 动作队列 → 等首帧 / 首句',
     viduTitle: 'type=9 动作',
-    viduLines: ['content="拿起桌上的水杯"', '数字人执行动作库动作'],
+    viduLines: [
+      'content="跟着节奏左右摇摆身体，双臂自然摆动，面带微笑"',
+      '同轮抑制 perform_action 与参考图',
+    ],
   },
   {
     id: 'trigger-reference-image',
     name: 'trigger_reference_image',
-    register: '人设 referenceImageRules 非空',
-    example: 'rule_index=1 → 随机背景图',
-    execution: '随机选图 → data URI → 直接下发 → 等 12 / 104',
+    register:
+      '人设 referenceImageRules 非空；当前 5 条人设未配置，历史会话触发过手持物品',
+    example:
+      '真实记录（2026-12-18，avatar ss4）：参考图已生效 · 手持物品；图集真实图片 844c3e725c45fe63b0693f969046e5fc.jpeg',
+    logic:
+      '按 rule_index 取规则并随机选 1 张候选图，按 imageId 取 data URI（会话内缓存）；直接发 type11 prompt_operation，等 type12 ack / type104 最终结果；仅 S3 支持。',
+    diagramCase: '历史记录（ss4）：参考图已生效 · 手持物品',
+    route: '随机选图 → data URI → 直接下发 → 等 12 / 104',
     viduTitle: 'type=11 prompt_operation',
-    viduLines: ['op_type="switch"', 'kind="background"', '仅 Vidu S3 支持'],
+    viduLines: [
+      'kind="object" · op_type="switch"',
+      'user_text="拿起并展示参考图中的物品"',
+      '仅 Vidu S3 支持',
+    ],
   },
 ];
 
@@ -101,12 +129,12 @@ export const ARCHITECTURE_MECHANISMS: ArchitectureMechanism[] = [
   {
     title: '动作下发时机',
     detail:
-      'perform_action 与动作库动作先入队，等 Qwen 首帧音频或首段 type=10 后发 type=9，8 秒兜底；离线视频和参考图立即下发。',
+      'perform_action 与动作库动作先入队，等 Qwen 首帧音频或首段文本后发 type9，8 秒兜底；离线视频和参考图立即下发。',
   },
   {
-    title: '文本不是动作',
+    title: '动作只走 type=9',
     detail:
-      'type=10 是回复文本，必须发；type=9 才是动作。离线视频走 type=16，参考图走 type=11，不要拿 type=10 解释动作。',
+      'type=10 仅用于对话文本记录，可不传；动作看 type=9，离线视频走 type=16，参考图走 type=11。',
   },
   {
     title: 'FC 回执续答',
@@ -129,7 +157,6 @@ export const ARCHITECTURE_VIDU_MESSAGE_TYPES: ViduMessageType[] = [
   { type: '5', label: '挂断', detail: '用户挂断或 60 秒空闲自动挂断' },
   { type: '7', label: '打断', detail: '用户重新说话、手动打断' },
   { type: '9', label: '动作', detail: 'perform_action / 动作库 / 手动动作测试' },
-  { type: '10', label: '回复文本', detail: 'Qwen 文本按句下发，不是动作通道' },
   { type: '11', label: '参考图', detail: 'S3 prompt_operation，等 type=12 / 104' },
   { type: '12', label: '参考图 ack', detail: 'type=11 的中间回执' },
   { type: '16', label: '离线视频', detail: 'switch_avatar，切换播放离线视频' },

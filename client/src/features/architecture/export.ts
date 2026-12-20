@@ -64,42 +64,40 @@ const MERMAID_DIAGRAM = `flowchart LR
   subgraph OUT["Omini 输出"]
     direction TB
     O1["语音输出<br/>24k PCM"]
-    O2["文本输出<br/>assistant 文本 / 字幕"]
     O3["function_call 输出"]
   end
 
   subgraph ENG["浏览器 S2S Engine<br/>动作类 FC 每轮只生效 1 个"]
     direction TB
     FEED["PcmFeeder<br/>48B/ms 音频喂流"]
-    TEXT["按句发送 type=10<br/>回复文本"]
     LOCK{"动作类 FC<br/>turnActionTriggered？"}
     SKIP["跳过该 FC<br/>返回 skipped"]
     DISPATCH["按 FC name 分发"]
-    Q1["动作队列<br/>等首帧音频或首段 type=10"]
-    Q3["动作队列<br/>等首帧音频或首段 type=10"]
+    Q1["动作队列<br/>等首帧音频或首段文本"]
+    Q3["动作队列<br/>等首帧音频或首段文本"]
     IMM["立即下发<br/>清空待发动作"]
     RAND["随机选动作<br/>从动作库取一条"]
     IMG["随机选图<br/>取 data URI<br/>等 type=12 / type=104"]
     FB["回传 function_call_output<br/>未播报时才 response.create"]
   end
 
-  subgraph FCS["四类 FC（示例）"]
+  subgraph FCS["四类 FC（当前项目真实案例）"]
     direction TB
-    F1["perform_action<br/>例：description='微笑挥手'"]
-    F2["play_offline_video<br/>例：video_index=1"]
-    F3["trigger_action_library<br/>例：rule_index=1<br/>随机动作：'拿起桌上的水杯'"]
-    F4["trigger_reference_image<br/>例：rule_index=1<br/>随机背景图：img01"]
+    F1["perform_action<br/>真实会话 sit：从椅子上站起来转了个圈"]
+    F2["play_offline_video<br/>当前 5 条人设未配置 offlineVideos"]
+    F3["trigger_action_library<br/>真实会话 L2-Nancy：跳舞 → 跟着节奏左右摇摆身体…"]
+    F4["trigger_reference_image<br/>历史记录 ss4：参考图已生效 · 手持物品"]
   end
 
   subgraph VD["Vidu 控制"]
     direction TB
-    V1["type=9 动作<br/>content='微笑挥手'"]
-    V2["type=16 switch_avatar<br/>avatar_id + switch_videos:[URL]"]
-    V3["type=9 动作<br/>content='拿起桌上的水杯'"]
-    V4["type=11 prompt_operation<br/>op_type='switch'<br/>kind='background'<br/>仅 S3"]
+    V1["type=9 动作<br/>content='从椅子上站起来转了个圈'"]
+    V2["type=16 switch_avatar<br/>avatar_id + switch_videos:[签名 URL]"]
+    V3["type=9 动作<br/>content='跟着节奏左右摇摆身体，双臂自然摆动，面带微笑'"]
+    V4["type=11 prompt_operation<br/>kind='object' · op_type='switch'<br/>user_text='拿起并展示参考图中的物品'<br/>仅 S3"]
   end
 
-  V0["Vidu WebSocket 信令<br/>type=1 conn_init / 5 / 7<br/>type=9 / 10 / 11 / 12 / 16 / 104"]
+  V0["Vidu WebSocket 信令<br/>type=1 conn_init / 5 / 7<br/>type=9 / 11 / 12 / 16 / 104"]
   R["Vidu 数字人组件<br/>口型 / 动作 / 离线视频 / 参考图"]
   A["ARTC 主舞台<br/>画面 + 声音"]
 
@@ -109,7 +107,6 @@ const MERMAID_DIAGRAM = `flowchart LR
   I4 --> O
 
   O --> O1 --> FEED --> V0
-  O --> O2 --> TEXT --> V0
   O --> O3 --> LOCK
 
   LOCK -- "否：本轮首个动作类 FC" --> DISPATCH
@@ -151,9 +148,9 @@ export function buildArchitectureHtml(svgMarkup: string): string {
         </div>
         <dl>
           <div><dt>注册条件</dt><dd>${escapeHtml(spec.register)}</dd></div>
-          <div><dt>示例</dt><dd><code>${escapeHtml(spec.example)}</code></dd></div>
-          <div><dt>执行</dt><dd>${escapeHtml(spec.execution)}</dd></div>
-          <div><dt>Vidu 控制</dt><dd><code>${escapeHtml(spec.viduTitle)}</code> · ${escapeHtml(spec.viduLines.join(' '))}</dd></div>
+          <div><dt>真实案例</dt><dd>${escapeHtml(spec.example)}</dd></div>
+          <div><dt>业务逻辑</dt><dd>${escapeHtml(spec.logic)}</dd></div>
+          <div><dt>Vidu 控制</dt><dd><code>${escapeHtml(spec.viduTitle)}</code> · ${escapeHtml(spec.viduLines.join('；'))}</dd></div>
         </dl>
       </article>`,
   ).join('');
@@ -318,7 +315,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     <h2>Omini 输入</h2>
     <div class="grid grid-4">${inputItems}</div>
 
-    <h2>四类 FC 速查</h2>
+    <h2>四类 FC 业务逻辑（真实案例）</h2>
     <div class="grid grid-2">${fcCards}</div>
 
     <h2>关键机制</h2>
@@ -350,12 +347,12 @@ export function buildArchitectureMarkdown(): string {
   });
   lines.push('');
 
-  lines.push('## 四类 FC 速查', '');
+  lines.push('## 四类 FC 业务逻辑（真实案例）', '');
   ARCHITECTURE_FC_SPECS.forEach((spec: ArchitectureFcSpec, index: number) => {
     lines.push(`### ${index + 1}. \`${spec.name}\``, '');
     lines.push(`- 注册条件：${spec.register}`);
-    lines.push(`- 示例：\`${spec.example}\``);
-    lines.push(`- 执行：${spec.execution}`);
+    lines.push(`- 真实案例：${spec.example}`);
+    lines.push(`- 业务逻辑：${spec.logic}`);
     lines.push(`- Vidu 控制：\`${spec.viduTitle}\` — ${spec.viduLines.join('；')}`, '');
   });
 

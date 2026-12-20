@@ -107,7 +107,7 @@ const ArchitecturePage = () => {
           <div>
             <div className="text-[14px] font-medium">交互流程图</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">
-              Omini 输入 → 语音 / 文本 / 四类 FC → 浏览器引擎 → Vidu 控制 → 数字人渲染
+              Omini 输入 → 语音 / 四类 FC → 浏览器引擎 → Vidu 控制 → 数字人渲染
             </div>
           </div>
           <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
@@ -122,9 +122,11 @@ const ArchitecturePage = () => {
 
       <section>
         <div className="mb-3">
-          <h2 className="font-display text-[18px] font-semibold">四类 FC 速查</h2>
+          <h2 className="font-display text-[18px] font-semibold">
+            四类 FC 业务逻辑（真实案例）
+          </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            只注册人设里明确配置的 FC；每类都给出示例和对应的 Vidu 控制指令。
+            只注册人设里明确配置的 FC；案例取自当前项目的人设、动作库、图集和历史会话，未配置的类别如实标注。
           </p>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
@@ -147,16 +149,12 @@ const ArchitecturePage = () => {
                   <dd className="break-words text-foreground/90">{spec.register}</dd>
                 </div>
                 <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted-foreground">示例</dt>
-                  <dd className="break-words">
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-status-warn">
-                      {spec.example}
-                    </code>
-                  </dd>
+                  <dt className="text-muted-foreground">真实案例</dt>
+                  <dd className="break-words text-status-warn">{spec.example}</dd>
                 </div>
                 <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted-foreground">执行</dt>
-                  <dd className="break-words text-foreground/90">{spec.execution}</dd>
+                  <dt className="text-muted-foreground">业务逻辑</dt>
+                  <dd className="break-words text-foreground/90">{spec.logic}</dd>
                 </div>
                 <div className="grid grid-cols-[72px_minmax(0,1fr)] gap-2">
                   <dt className="text-muted-foreground">Vidu 控制</dt>
@@ -261,7 +259,7 @@ const ArchitecturePage = () => {
       </section>
 
       <footer className="rounded-lg border border-dashed border-border px-4 py-3 text-[11px] text-muted-foreground">
-        导出文件包含「{ARCHITECTURE_TITLE}」流程图、四类 FC 速查、关键机制、启动链路与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
+        导出文件包含「{ARCHITECTURE_TITLE}」流程图、四类 FC 业务逻辑与真实案例、关键机制、启动链路与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
       </footer>
     </div>
   );
