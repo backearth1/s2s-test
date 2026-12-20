@@ -1,12 +1,10 @@
 import type { RefObject } from 'react';
 
 import {
-  ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_INPUTS,
-  ARCHITECTURE_PERSONA_FIELDS,
-  type ArchitectureFcSpec,
+  ARCHITECTURE_PERSONA_DRIVEN_PORTS,
   type ArchitectureInput,
-  type ArchitecturePersonaField,
+  type ArchitecturePersonaDrivenPort,
 } from './architecture-data';
 
 const SANS_FONT = 'Noto Sans SC, Noto Sans, sans-serif';
@@ -22,7 +20,7 @@ const COLOR = {
   personaStroke: '#a65a72',
   inputFill: '#eef6ff',
   inputStroke: '#5b86c5',
-  omniFill: '#fff4dc',
+  omniFill: '#fff8ea',
   omniStroke: '#c48a1b',
   outputFill: '#fff7e8',
   outputStroke: '#c48a1b',
@@ -103,86 +101,67 @@ const NodeBox = ({
   );
 };
 
-interface PersonaCardProps {
+interface PortCardProps {
   x: number;
   y: number;
-  field: ArchitecturePersonaField;
+  port: ArchitecturePersonaDrivenPort;
 }
 
-const PersonaCard = ({ x, y, field }: PersonaCardProps) => {
-  return (
-    <g>
-      <rect
-        x={x}
-        y={y}
-        width={270}
-        height={128}
-        rx={12}
-        fill={COLOR.personaFill}
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.6}
-      />
+const PortCard = ({ x, y, port }: PortCardProps) => (
+  <g>
+    <rect
+      x={x}
+      y={y}
+      width={410}
+      height={136}
+      rx={14}
+      fill={COLOR.viduFill}
+      stroke={COLOR.viduStroke}
+      strokeWidth={1.8}
+    />
+    <text
+      x={x + 18}
+      y={y + 28}
+      fill={COLOR.ink}
+      fontFamily={SANS_FONT}
+      fontSize={15.5}
+      fontWeight={650}
+    >
+      {port.portTitle}
+    </text>
+    <text
+      x={x + 18}
+      y={y + 50}
+      fill={COLOR.viduStroke}
+      fontFamily={MONO_FONT}
+      fontSize={12.5}
+      fontWeight={600}
+    >
+      {port.portType}
+    </text>
+    {port.portLines.map((line: string, index: number) => (
       <text
-        x={x + 16}
-        y={y + 27}
-        fill={COLOR.ink}
+        key={`${port.id}-line-${index}`}
+        x={x + 18}
+        y={y + 72 + index * 20}
+        fill={COLOR.muted}
         fontFamily={SANS_FONT}
-        fontSize={15}
-        fontWeight={650}
+        fontSize={12.5}
       >
-        {field.title}
+        {line}
       </text>
-      {field.lines.map((line: string, index: number) => (
-        <text
-          key={`${field.title}-${index}`}
-          x={x + 16}
-          y={y + 51 + index * 19}
-          fill={COLOR.muted}
-          fontFamily={MONO_FONT}
-          fontSize={11.5}
-        >
-          {line}
-        </text>
-      ))}
-      <text
-        x={x + 16}
-        y={y + 51 + field.lines.length * 19 + 4}
-        fill={COLOR.personaStroke}
-        fontFamily={SANS_FONT}
-        fontSize={12}
-        fontWeight={600}
-      >
-        {field.target}
-      </text>
-    </g>
-  );
-};
-
-interface ArrowLabelProps {
-  x: number;
-  y: number;
-  text: string;
-  fill?: string;
-  anchor?: 'start' | 'middle' | 'end';
-}
-
-const ArrowLabel = ({
-  x,
-  y,
-  text,
-  fill = COLOR.muted,
-  anchor = 'start',
-}: ArrowLabelProps) => (
-  <text
-    x={x}
-    y={y}
-    fill={fill}
-    fontFamily={SANS_FONT}
-    fontSize={12}
-    textAnchor={anchor}
-  >
-    {text}
-  </text>
+    ))}
+    <text
+      x={x + 18}
+      y={y + 116}
+      fill={COLOR.warnStroke}
+      fontFamily={SANS_FONT}
+      fontSize={12}
+      fontWeight={600}
+    >
+      {port.realCase}
+    </text>
+  </g>
 );
 
 interface ArchitectureDiagramProps {
@@ -190,15 +169,14 @@ interface ArchitectureDiagramProps {
 }
 
 const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
-  const personaXs: number[] = [48, 334, 620, 906, 1192];
   const inputXs: number[] = [48, 520, 992];
-  const rowYs: number[] = [974, 1109, 1244, 1379];
-  const rowCenters: number[] = rowYs.map((y: number) => y + 60);
+  const rowYs: number[] = [374, 528, 682, 836, 990];
+  const rowCenters: number[] = rowYs.map((y: number) => y + 68);
 
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 1500 1925"
+      viewBox="0 0 1500 1712"
       width="100%"
       role="img"
       aria-labelledby="architecture-diagram-title architecture-diagram-desc"
@@ -207,7 +185,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
     >
       <title id="architecture-diagram-title">S2 + Omini 流程架构图</title>
       <desc id="architecture-diagram-desc">
-        人设定义如何装配系统指令、FC 注册与 Vidu 参数；Omini 原始输入、语音输出、四类 function call 的真实业务案例，以及 FC 工具结果如何作为中间产物回传 Omini。
+        用户输入进入 Omini；人设定义写在 Omini 内部，人设文本决定语音内容，意图动作决定每轮动作，动作库规则、离线视频规则、参考图规则分别触发对应端口；输出再发送到 Vidu 的语音、动作、离线视频与参考图端口。
       </desc>
 
       <defs>
@@ -222,15 +200,26 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         >
           <path d="M 0 0 L 10 5 L 0 10 z" fill={COLOR.arrow} />
         </marker>
+        <marker
+          id="arch-arrow-persona"
+          viewBox="0 0 10 10"
+          refX="8.5"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 0 L 10 5 L 0 10 z" fill={COLOR.personaStroke} />
+        </marker>
       </defs>
 
-      <rect x="0" y="0" width="1500" height="1925" fill={COLOR.paper} />
+      <rect x="0" y="0" width="1500" height="1712" fill={COLOR.paper} />
 
       <rect
         x="32"
         y="32"
         width="1436"
-        height="218"
+        height="150"
         rx="18"
         fill="#ffffff"
         stroke={COLOR.border}
@@ -244,414 +233,334 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={20}
         fontWeight={700}
       >
-        人设 s2s_persona：定义什么、如何进入流程
-      </text>
-      <text
-        x="48"
-        y="84"
-        fill={COLOR.muted}
-        fontFamily={SANS_FONT}
-        fontSize={13}
-      >
-        人设不是用户输入，而是会话启动时的配置源；服务端读取后装配系统指令、FC 注册与 Vidu 参数。
-      </text>
-      {ARCHITECTURE_PERSONA_FIELDS.map(
-        (field: ArchitecturePersonaField, index: number) => (
-          <PersonaCard
-            key={field.title}
-            x={personaXs[index]}
-            y={98}
-            field={field}
-          />
-        ),
-      )}
-
-      <path
-        d="M 160 250 L 160 282"
-        fill="none"
-        stroke={COLOR.personaStroke}
-        strokeWidth={2}
-        markerEnd="url(#arch-arrow)"
-      />
-      <ArrowLabel
-        x={172}
-        y={272}
-        text="persona + FC 规则 → 系统指令"
-        fill={COLOR.personaStroke}
-      />
-
-      <rect
-        x="32"
-        y="282"
-        width="1436"
-        height="184"
-        rx="18"
-        fill="#ffffff"
-        stroke={COLOR.border}
-        strokeWidth={1.5}
-      />
-      <text
-        x="48"
-        y="312"
-        fill={COLOR.ink}
-        fontFamily={SANS_FONT}
-        fontSize={20}
-        fontWeight={700}
-      >
-        Omini 输入（原始输入与会话上下文）
-      </text>
-      <text
-        x="48"
-        y="334"
-        fill={COLOR.muted}
-        fontFamily={SANS_FONT}
-        fontSize={13}
-      >
-        FC 工具结果是交互中间产物，不在这里；它在引擎处理完 FC 后回传 Omini。
+        用户输入（原始输入）
       </text>
       {ARCHITECTURE_INPUTS.map((input: ArchitectureInput, index: number) => (
         <NodeBox
           key={input.title}
           x={inputXs[index]}
-          y={350}
+          y={78}
           w={456}
-          h={100}
+          h={88}
           title={`${input.index} ${input.title}`}
           lines={input.lines}
           fill={COLOR.inputFill}
           stroke={COLOR.inputStroke}
-          titleSize={18}
-          lineSize={14}
+          titleSize={17}
+          lineSize={13}
         />
       ))}
 
-      <NodeBox
-        x={450}
-        y={520}
-        w={600}
-        h={128}
-        title="Qwen-Omni Realtime"
-        lines={['VAD / ASR / 理解 / 生成 / function call 决策', '浏览器 WebRTC 直连；服务端只代理 SDP']}
-        fill={COLOR.omniFill}
-        stroke={COLOR.omniStroke}
-        titleSize={26}
-        lineSize={17}
-      />
-
       <path
-        d="M 276 450 L 276 492 L 750 492"
+        d="M 276 166 L 276 200 L 482 200"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
       />
       <path
-        d="M 750 450 L 750 492"
+        d="M 748 166 L 748 200 L 482 200"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
       />
       <path
-        d="M 1220 450 L 1220 492 L 750 492"
+        d="M 1220 166 L 1220 200 L 482 200"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
       />
       <path
-        d="M 750 492 L 750 520"
+        d="M 482 200 L 482 222"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
         markerEnd="url(#arch-arrow)"
       />
 
+      <rect
+        x="32"
+        y="222"
+        width="900"
+        height="1040"
+        rx="20"
+        fill={COLOR.omniFill}
+        stroke={COLOR.omniStroke}
+        strokeWidth={2}
+      />
       <text
-        x="48"
-        y="690"
+        x="56"
+        y="260"
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
-        fontSize={20}
+        fontSize={24}
         fontWeight={700}
       >
-        Omini 输出
+        Qwen-Omni Realtime（Omini）
+      </text>
+      <text
+        x="56"
+        y="284"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={13}
+      >
+        人设定义写在 Omini 内部：它决定语音内容，也决定四类 FC 的触发与下发端口
+      </text>
+
+      <rect
+        x="56"
+        y="304"
+        width="852"
+        height="52"
+        rx={12}
+        fill={COLOR.personaFill}
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.6}
+      />
+      <text
+        x="76"
+        y="336"
+        fill={COLOR.ink}
+        fontFamily={SANS_FONT}
+        fontSize={16}
+        fontWeight={650}
+      >
+        人设 s2s_persona（Omini 内部的配置与规则）
+      </text>
+      <text
+        x="888"
+        y="336"
+        fill={COLOR.personaStroke}
+        fontFamily={SANS_FONT}
+        fontSize={12}
+        fontWeight={600}
+        textAnchor="end"
+      >
+        不是用户输入
+      </text>
+
+      {ARCHITECTURE_PERSONA_DRIVEN_PORTS.map(
+        (port: ArchitecturePersonaDrivenPort, index: number) => {
+          const rowY = rowYs[index];
+          return (
+            <g key={port.id}>
+              <rect
+                x={56}
+                y={rowY}
+                width={852}
+                height={136}
+                rx={14}
+                fill={COLOR.personaFill}
+                stroke={COLOR.personaStroke}
+                strokeWidth={1.6}
+              />
+              <text
+                x={76}
+                y={rowY + 30}
+                fill={COLOR.ink}
+                fontFamily={SANS_FONT}
+                fontSize={15.5}
+                fontWeight={650}
+              >
+                {port.personaTitle} ·{' '}
+                <tspan fontFamily={MONO_FONT} fontSize={13}>
+                  {port.personaField}
+                </tspan>
+              </text>
+              <text
+                x={76}
+                y={rowY + 56}
+                fill={COLOR.muted}
+                fontFamily={SANS_FONT}
+                fontSize={13}
+              >
+                {port.defines}
+              </text>
+              <text
+                x={76}
+                y={rowY + 80}
+                fill={COLOR.ink}
+                fontFamily={SANS_FONT}
+                fontSize={13.5}
+              >
+                {port.effect}
+              </text>
+              <text
+                x={76}
+                y={rowY + 110}
+                fill={COLOR.personaStroke}
+                fontFamily={SANS_FONT}
+                fontSize={12.5}
+                fontWeight={600}
+              >
+                → Vidu 端口：{port.portType}
+              </text>
+
+              <path
+                d={`M 908 ${rowCenters[index]} L 1034 ${rowCenters[index]}`}
+                fill="none"
+                stroke={COLOR.personaStroke}
+                strokeWidth={2}
+                markerEnd="url(#arch-arrow-persona)"
+              />
+              <text
+                x={971}
+                y={rowCenters[index] - 8}
+                fill={COLOR.personaStroke}
+                fontFamily={SANS_FONT}
+                fontSize={11}
+                fontWeight={600}
+                textAnchor="middle"
+              >
+                {port.arrowLabel}
+              </text>
+            </g>
+          );
+        },
+      )}
+
+      <rect
+        x="56"
+        y="1144"
+        width="852"
+        height="88"
+        rx={14}
+        fill="#fffdf6"
+        stroke={COLOR.border}
+        strokeWidth={1.6}
+        strokeDasharray="7 5"
+      />
+      <text
+        x="76"
+        y="1174"
+        fill={COLOR.ink}
+        fontFamily={SANS_FONT}
+        fontSize={15.5}
+        fontWeight={650}
+      >
+        FC 工具结果（交互中间产物，不是用户输入）
+      </text>
+      <text
+        x="76"
+        y="1200"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={13}
+      >
+        function_call_output → conversation.item.create 回传 Omini
+      </text>
+      <text
+        x="76"
+        y="1222"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={13}
+      >
+        本轮已播报时不再 response.create；未播报才续答
+      </text>
+
+      <rect
+        x="1010"
+        y="222"
+        width="458"
+        height="1040"
+        rx="20"
+        fill={COLOR.viduFill}
+        stroke={COLOR.viduStroke}
+        strokeWidth={2}
+      />
+      <text
+        x="1034"
+        y="260"
+        fill={COLOR.ink}
+        fontFamily={SANS_FONT}
+        fontSize={24}
+        fontWeight={700}
+      >
+        Vidu 数字人端口
+      </text>
+      <text
+        x="1034"
+        y="284"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={13}
+      >
+        Omini 出来的内容按类型发送到不同端口
+      </text>
+
+      {ARCHITECTURE_PERSONA_DRIVEN_PORTS.map(
+        (port: ArchitecturePersonaDrivenPort, index: number) => (
+          <PortCard
+            key={port.id}
+            x={1034}
+            y={rowYs[index]}
+            port={port}
+          />
+        ),
+      )}
+
+      <rect
+        x="1034"
+        y="1144"
+        width="410"
+        height="88"
+        rx={14}
+        fill="#ffffff"
+        stroke={COLOR.viduStroke}
+        strokeWidth={1.4}
+      />
+      <text
+        x="1052"
+        y="1174"
+        fill={COLOR.ink}
+        fontFamily={SANS_FONT}
+        fontSize={15.5}
+        fontWeight={650}
+      >
+        端口汇总
+      </text>
+      <text
+        x="1052"
+        y="1200"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={12.5}
+      >
+        语音 → 音频轨；其余 → Vidu WS 信令
+      </text>
+      <text
+        x="1052"
+        y="1222"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={12.5}
+      >
+        回执 type=12 / 104 回浏览器引擎
+      </text>
+
+      <path
+        d="M 1010 1188 L 908 1188"
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={1.8}
+        strokeDasharray="5 5"
+        markerEnd="url(#arch-arrow)"
+      />
+      <text
+        x={934}
+        y={1180}
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={11}
+      >
+        执行后回传
       </text>
 
       <NodeBox
-        x={48}
-        y={708}
-        w={320}
-        h={112}
-        title="语音输出"
-        lines={['24k PCM', '由浏览器喂给 Vidu']}
-        fill={COLOR.outputFill}
-        stroke={COLOR.outputStroke}
-        titleSize={20}
-      />
-      <NodeBox
-        x={420}
-        y={708}
-        w={1032}
-        h={112}
-        title="function_call 输出"
-        lines={[
-          '四类动作 FC 共用单轮动作锁；每轮用户对话仅 1 个动作类 FC 生效',
-          '只注册人设里明确配置的 FC；未配置的 FC 不会出现在 Omini tools 中',
-        ]}
-        fill={COLOR.outputFill}
-        stroke={COLOR.outputStroke}
-        titleSize={20}
-        lineSize={16}
-      />
-
-      <path
-        d="M 750 648 L 750 678 L 208 678 L 208 708"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-      <path
-        d="M 750 678 L 936 678 L 936 708"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-
-      <NodeBox
-        x={48}
-        y={888}
-        w={320}
-        h={92}
-        title="PcmFeeder"
-        lines={['48B/ms 音频喂流 → Vidu WS 音频']}
-        fill={COLOR.engineFill}
-        stroke={COLOR.engineStroke}
-        titleSize={19}
-        lineSize={14}
-      />
-      <path
-        d="M 208 820 L 208 888"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-
-      <g>
-        <rect
-          x={420}
-          y={856}
-          width={1032}
-          height={84}
-          rx={14}
-          fill={COLOR.warnFill}
-          stroke={COLOR.warnStroke}
-          strokeWidth={1.8}
-        />
-        <text
-          x={440}
-          y={888}
-          fill={COLOR.ink}
-          fontFamily={SANS_FONT}
-          fontSize={19}
-          fontWeight={650}
-        >
-          单轮动作锁 · turnActionTriggered
-        </text>
-        <text
-          x={440}
-          y={916}
-          fill={COLOR.muted}
-          fontFamily={SANS_FONT}
-          fontSize={15}
-        >
-          否 → 按 FC name 分发　｜　是 → 同轮后续动作类 FC 返回 skipped　｜　下一次用户语音 / 文字重置
-        </text>
-      </g>
-      <path
-        d="M 936 820 L 936 856"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-
-      <path
-        d="M 420 898 L 400 898 L 400 1439"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-      />
-      {rowCenters.map((center: number) => (
-        <path
-          key={`dispatch-${center}`}
-          d={`M 400 ${center} L 420 ${center}`}
-          fill="none"
-          stroke={COLOR.arrow}
-          strokeWidth={2.2}
-          markerEnd="url(#arch-arrow)"
-        />
-      ))}
-
-      {ARCHITECTURE_FC_SPECS.map((spec: ArchitectureFcSpec, index: number) => {
-        const rowY = rowYs[index];
-        return (
-          <g key={spec.id}>
-            <NodeBox
-              x={420}
-              y={rowY}
-              w={530}
-              h={120}
-              title={spec.name}
-              lines={[spec.diagramCase, spec.route]}
-              fill={COLOR.fcFill}
-              stroke={COLOR.fcStroke}
-              titleSize={18}
-              lineSize={13}
-              mono
-            />
-            <path
-              d={`M 950 ${rowCenters[index]} L 970 ${rowCenters[index]}`}
-              fill="none"
-              stroke={COLOR.arrow}
-              strokeWidth={2.2}
-              markerEnd="url(#arch-arrow)"
-            />
-            <NodeBox
-              x={970}
-              y={rowY}
-              w={482}
-              h={120}
-              title={spec.viduTitle}
-              lines={spec.viduLines}
-              fill={COLOR.viduFill}
-              stroke={COLOR.viduStroke}
-              titleSize={17}
-              lineSize={13}
-              mono
-            />
-            <path
-              d={`M 1452 ${rowCenters[index]} L 1470 ${rowCenters[index]}`}
-              fill="none"
-              stroke={COLOR.arrow}
-              strokeWidth={2.2}
-            />
-          </g>
-        );
-      })}
-
-      <path
-        d="M 1470 1034 L 1470 1578 L 1452 1578"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-
-      <path
-        d="M 1468 141 L 1490 141 L 1490 1600"
-        fill="none"
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.8}
-        strokeDasharray="6 5"
-      />
-      <path
-        d="M 1490 764 L 1452 764"
-        fill="none"
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.8}
-        strokeDasharray="6 5"
-        markerEnd="url(#arch-arrow)"
-      />
-      <path
-        d="M 1490 1600 L 1452 1600"
-        fill="none"
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.8}
-        strokeDasharray="6 5"
-        markerEnd="url(#arch-arrow)"
-      />
-      <ArrowLabel
-        x={1100}
-        y={698}
-        text="人设规则 → FC 注册与规则快照"
-        fill={COLOR.personaStroke}
-      />
-      <ArrowLabel
-        x={1080}
-        y={1526}
-        text="形象 / 音色 / 空闲动作 → Vidu"
-        fill={COLOR.personaStroke}
-      />
-
-      <path
-        d="M 208 980 L 208 1000 L 24 1000 L 24 1578 L 48 1578"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={2.2}
-        markerEnd="url(#arch-arrow)"
-      />
-      <ArrowLabel x={34} y={1300} text="音频" />
-
-      <g>
-        <rect
-          x={48}
-          y={1010}
-          width={320}
-          height={172}
-          rx={14}
-          fill="#fffdf6"
-          stroke={COLOR.border}
-          strokeWidth={1.6}
-          strokeDasharray="7 5"
-        />
-        <text
-          x={68}
-          y={1042}
-          fill={COLOR.ink}
-          fontFamily={SANS_FONT}
-          fontSize={18}
-          fontWeight={650}
-        >
-          FC 回执闭环
-        </text>
-        <text x={68} y={1070} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          处理完 FC → function_call_output
-        </text>
-        <text x={68} y={1092} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          conversation.item.create 回传 Omini
-        </text>
-        <text x={68} y={1114} fill={COLOR.warnStroke} fontFamily={SANS_FONT} fontSize={14}>
-          这是交互中间产物，不是用户输入
-        </text>
-        <text x={68} y={1136} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          已播报：不再 response.create
-        </text>
-        <text x={68} y={1158} fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={14}>
-          未播报：response.create 续答
-        </text>
-      </g>
-      <path
-        d="M 400 1034 L 380 1034 L 380 1096 L 368 1096"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={1.8}
-        strokeDasharray="6 6"
-        markerEnd="url(#arch-arrow)"
-      />
-      <path
-        d="M 368 1130 L 384 1130 L 384 584 L 450 584"
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={1.8}
-        strokeDasharray="4 4"
-        markerEnd="url(#arch-arrow)"
-      />
-
-      <NodeBox
-        x={48}
-        y={1534}
-        w={1404}
+        x={32}
+        y={1302}
+        w={1436}
         h={88}
         title="Vidu WebSocket 信令"
         lines={[
@@ -663,9 +572,16 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         titleSize={21}
         lineSize={15}
       />
+      <path
+        d="M 1239 1262 L 1239 1302"
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={2.2}
+        markerEnd="url(#arch-arrow)"
+      />
 
       <path
-        d="M 750 1622 L 750 1662"
+        d="M 750 1390 L 750 1430"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -673,7 +589,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <NodeBox
         x={360}
-        y={1662}
+        y={1430}
         w={780}
         h={84}
         title="Vidu 数字人组件"
@@ -684,7 +600,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         lineSize={15}
       />
       <path
-        d="M 750 1746 L 750 1786"
+        d="M 750 1514 L 750 1554"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -692,7 +608,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <NodeBox
         x={360}
-        y={1786}
+        y={1554}
         w={780}
         h={78}
         title="ARTC 主舞台（浏览器播放）"
@@ -704,22 +620,18 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <g>
-        <rect x="48" y="1887" width="16" height="16" rx="4" fill={COLOR.personaFill} stroke={COLOR.personaStroke} />
-        <text x="72" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>人设</text>
-        <rect x="156" y="1887" width="16" height="16" rx="4" fill={COLOR.inputFill} stroke={COLOR.inputStroke} />
-        <text x="180" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini 输入</text>
-        <rect x="284" y="1887" width="16" height="16" rx="4" fill={COLOR.omniFill} stroke={COLOR.omniStroke} />
-        <text x="308" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini</text>
-        <rect x="384" y="1887" width="16" height="16" rx="4" fill={COLOR.outputFill} stroke={COLOR.outputStroke} />
-        <text x="408" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>输出</text>
-        <rect x="474" y="1887" width="16" height="16" rx="4" fill={COLOR.fcFill} stroke={COLOR.fcStroke} />
-        <text x="498" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>FC</text>
-        <rect x="554" y="1887" width="16" height="16" rx="4" fill={COLOR.engineFill} stroke={COLOR.engineStroke} />
-        <text x="578" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>浏览器引擎</text>
-        <rect x="684" y="1887" width="16" height="16" rx="4" fill={COLOR.viduFill} stroke={COLOR.viduStroke} />
-        <text x="708" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Vidu 控制 / 渲染</text>
-        <rect x="854" y="1887" width="16" height="16" rx="4" fill={COLOR.stageFill} stroke={COLOR.stageStroke} />
-        <text x="878" y="1900" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>ARTC 主舞台</text>
+        <rect x="48" y="1674" width="16" height="16" rx="4" fill={COLOR.personaFill} stroke={COLOR.personaStroke} />
+        <text x="72" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>人设</text>
+        <rect x="156" y="1674" width="16" height="16" rx="4" fill={COLOR.inputFill} stroke={COLOR.inputStroke} />
+        <text x="180" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>用户输入</text>
+        <rect x="284" y="1674" width="16" height="16" rx="4" fill={COLOR.omniFill} stroke={COLOR.omniStroke} />
+        <text x="308" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini</text>
+        <rect x="384" y="1674" width="16" height="16" rx="4" fill={COLOR.viduFill} stroke={COLOR.viduStroke} />
+        <text x="408" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Vidu 端口 / 渲染</text>
+        <rect x="584" y="1674" width="16" height="16" rx="4" fill={COLOR.fcFill} stroke={COLOR.fcStroke} />
+        <text x="608" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>FC</text>
+        <rect x="674" y="1674" width="16" height="16" rx="4" fill={COLOR.stageFill} stroke={COLOR.stageStroke} />
+        <text x="698" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>ARTC 主舞台</text>
       </g>
     </svg>
   );

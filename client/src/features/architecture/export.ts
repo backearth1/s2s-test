@@ -2,7 +2,7 @@ import {
   ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_INPUTS,
   ARCHITECTURE_MECHANISMS,
-  ARCHITECTURE_PERSONA_FIELDS,
+  ARCHITECTURE_PERSONA_DRIVEN_PORTS,
   ARCHITECTURE_PERSONA_SUMMARY,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
@@ -11,7 +11,7 @@ import {
   type ArchitectureFcSpec,
   type ArchitectureInput,
   type ArchitectureMechanism,
-  type ArchitecturePersonaField,
+  type ArchitecturePersonaDrivenPort,
   type ViduMessageType,
 } from './architecture-data';
 
@@ -48,112 +48,84 @@ export function serializeArchitectureSvg(svg: SVGSVGElement | null): string {
   }
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', '1500');
-  clone.setAttribute('height', '1925');
+  clone.setAttribute('height', '1712');
   clone.removeAttribute('style');
   return new XMLSerializer().serializeToString(clone);
 }
 
 const MERMAID_DIAGRAM = `flowchart LR
-  subgraph PERSONA["人设 s2s_persona（配置源，不是用户输入）"]
+  subgraph IN["用户输入（原始输入）"]
     direction TB
-    P1["身份与形象<br/>avatarId / voice / minimaxVoiceId"]
-    P2["人设文本<br/>persona"]
-    P3["意图动作<br/>intentActionEnabled / intentActionDescription"]
-    P4["触发规则<br/>offlineVideos / actionLibraryRules / referenceImageRules"]
-    P5["空闲动作<br/>idleMotions"]
+    I1["① 用户语音<br/>麦克风 → WebRTC 音频"]
+    I2["② 用户文字（可选）<br/>文字提问 → 同一 Omini 会话"]
+    I3["③ 可选视频<br/>摄像头帧 → WebRTC 视频轨"]
   end
 
-  subgraph IN["Omini 输入（原始输入与会话上下文）"]
+  subgraph OMINI["Omini（Qwen-Omni Realtime）"]
     direction TB
-    I1["① 系统指令（来自人设）<br/>persona + 行为规则 + 已注册 FC schema"]
-    I2["② 用户语音（原始输入）<br/>麦克风 → WebRTC 音频"]
-    I3["③ 可选视频（原始输入）<br/>摄像头帧 → WebRTC 视频轨"]
+    subgraph PERSONA["人设 s2s_persona（Omini 内部，不是用户输入）"]
+      direction TB
+      P1["人设文本 persona<br/>决定语音内容与表达"]
+      P2["意图动作<br/>intentActionEnabled / intentActionDescription<br/>决定每轮对话动作"]
+      P3["动作库规则 actionLibraryRules<br/>特殊动作 → 动作库随机 1 条"]
+      P4["离线视频规则 offlineVideos<br/>特殊要求 → 播放完整视频"]
+      P5["参考图规则 referenceImageRules<br/>特定物品 / 服装 → 参考图"]
+    end
+    DECIDE["Qwen-Omni 决策<br/>语音回复 + 四类 FC 调用"]
+    FBRES["FC 工具结果（中间产物）<br/>function_call_output 回传 Omini<br/>不是用户输入"]
   end
 
-  O["Qwen-Omni Realtime<br/>VAD / ASR / 理解 / 生成 / FC 决策"]
-
-  subgraph OUT["Omini 输出"]
+  subgraph PORTS["Vidu 数字人端口"]
     direction TB
-    O1["语音输出<br/>24k PCM"]
-    O3["function_call 输出"]
-  end
-
-  subgraph ENG["浏览器 S2S Engine<br/>动作类 FC 每轮只生效 1 个"]
-    direction TB
-    FEED["PcmFeeder<br/>48B/ms 音频喂流"]
-    LOCK{"动作类 FC<br/>turnActionTriggered？"}
-    SKIP["跳过该 FC<br/>返回 skipped"]
-    DISPATCH["按 FC name 分发"]
-    Q1["动作队列<br/>等首帧音频或首段文本"]
-    Q3["动作队列<br/>等首帧音频或首段文本"]
-    IMM["立即下发<br/>清空待发动作"]
-    RAND["随机选动作<br/>从动作库取一条"]
-    IMG["随机选图<br/>取 data URI<br/>等 type=12 / type=104"]
-    FB["回传 function_call_output<br/>中间产物，不是用户输入<br/>未播报时才 response.create"]
-  end
-
-  subgraph FCS["四类 FC（当前项目真实案例）"]
-    direction TB
-    F1["perform_action<br/>真实会话 sit：从椅子上站起来转了个圈"]
-    F2["play_offline_video<br/>当前 5 条人设未配置 offlineVideos"]
-    F3["trigger_action_library<br/>真实会话 L2-Nancy：跳舞 → 跟着节奏左右摇摆身体…"]
-    F4["trigger_reference_image<br/>历史记录 ss4：参考图已生效 · 手持物品"]
-  end
-
-  subgraph VD["Vidu 控制"]
-    direction TB
-    V1["type=9 动作<br/>content='从椅子上站起来转了个圈'"]
-    V2["type=16 switch_avatar<br/>avatar_id + switch_videos:[签名 URL]"]
-    V3["type=9 动作<br/>content='跟着节奏左右摇摆身体，双臂自然摆动，面带微笑'"]
-    V4["type=11 prompt_operation<br/>kind='object' · op_type='switch'<br/>user_text='拿起并展示参考图中的物品'<br/>仅 S3"]
+    V1["语音端口 · 24k PCM<br/>PcmFeeder → Vidu WS 音频"]
+    V2["动作端口 · type=9 动作<br/>真实：从椅子上站起来转了个圈"]
+    V3["动作库端口 · type=9 动作<br/>真实：跳舞 → 跟着节奏左右摇摆身体…"]
+    V4["离线视频端口 · type=16 switch_avatar<br/>当前 5 条人设未配置 offlineVideos"]
+    V5["参考图端口 · type=11 prompt_operation<br/>历史：参考图已生效 · 手持物品"]
   end
 
   V0["Vidu WebSocket 信令<br/>type=1 conn_init / 5 / 7<br/>type=9 / 11 / 12 / 16 / 104"]
   R["Vidu 数字人组件<br/>形象 / 音色 / 口型 / 动作 / 离线视频 / 参考图 / 空闲动作"]
   A["ARTC 主舞台<br/>画面 + 声音"]
 
-  P2 --> I1
-  P3 --> F1
-  P4 --> F2
-  P4 --> F3
-  P4 --> F4
-  P1 --> V0
-  P5 --> V0
-  I1 --> O
-  I2 --> O
-  I3 --> O
+  I1 --> DECIDE
+  I2 --> DECIDE
+  I3 --> DECIDE
 
-  O --> O1 --> FEED --> V0
-  O --> O3 --> LOCK
+  P1 --> DECIDE
+  P2 --> DECIDE
+  P3 --> DECIDE
+  P4 --> DECIDE
+  P5 --> DECIDE
 
-  LOCK -- "否：本轮首个动作类 FC" --> DISPATCH
-  LOCK -- "是：同轮后续 FC" --> SKIP
-
-  DISPATCH --> F1 --> Q1 --> V1
-  DISPATCH --> F2 --> IMM --> V2
-  DISPATCH --> F3 --> RAND --> Q3 --> V3
-  DISPATCH --> F4 --> IMG --> V4
+  DECIDE --> V1
+  DECIDE --> V2
+  DECIDE --> V3
+  DECIDE --> V4
+  DECIDE --> V5
 
   V1 --> V0
   V2 --> V0
   V3 --> V0
   V4 --> V0
+  V5 --> V0
   V0 --> R --> A
 
-  SKIP --> FB
-  F1 --> FB
-  F2 --> FB
-  F3 --> FB
-  F4 --> FB
-  FB --> O`;
+  V1 -. "执行后回传" .-> FBRES
+  V2 -. "执行后回传" .-> FBRES
+  V3 -. "执行后回传" .-> FBRES
+  V4 -. "执行后回传" .-> FBRES
+  V5 -. "执行后回传" .-> FBRES
+  FBRES --> DECIDE`;
 
 export function buildArchitectureHtml(svgMarkup: string): string {
-  const personaCards: string = ARCHITECTURE_PERSONA_FIELDS.map(
-    (field: ArchitecturePersonaField) => `
+  const personaCards: string = ARCHITECTURE_PERSONA_DRIVEN_PORTS.map(
+    (port: ArchitecturePersonaDrivenPort) => `
       <div class="mini-card">
-        <div class="mini-title">${escapeHtml(field.title)}</div>
-        ${field.lines.map((line: string) => `<div class="mini-line"><code>${escapeHtml(line)}</code></div>`).join('')}
-        <div class="mini-target">${escapeHtml(field.target)}</div>
+        <div class="mini-title">${escapeHtml(port.personaTitle)} <code>${escapeHtml(port.personaField)}</code></div>
+        <div class="mini-line">${escapeHtml(port.defines)}</div>
+        <div class="mini-effect">${escapeHtml(port.effect)}</div>
+        <div class="mini-target">→ ${escapeHtml(port.portTitle)}（${escapeHtml(port.portType)}）</div>
       </div>`,
   ).join('');
 
@@ -251,6 +223,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .note { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .mini-effect { margin-top: 6px; color: var(--ink); font-size: 13px; }
     .mini-target { margin-top: 6px; color: #a65a72; font-size: 12px; font-weight: 600; }
     .mini-card, .mechanism-card, .fc-card {
       background: var(--card);
@@ -341,12 +314,12 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     <h2>交互流程图</h2>
     <div class="diagram">${svgMarkup}</div>
 
-    <h2>人设定义与流程关系</h2>
+    <h2>Omini 内部的人设定义</h2>
     <p class="note">${escapeHtml(ARCHITECTURE_PERSONA_SUMMARY)}</p>
     <div class="grid grid-3">${personaCards}</div>
 
-    <h2>Omini 输入</h2>
-    <p class="note">原始输入只有用户语音与可选视频；系统指令来自人设。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。</p>
+    <h2>用户输入</h2>
+    <p class="note">Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。</p>
     <div class="grid grid-3">${inputItems}</div>
 
     <h2>四类 FC 业务逻辑（真实案例）</h2>
@@ -375,17 +348,19 @@ export function buildArchitectureMarkdown(): string {
   lines.push(`# ${ARCHITECTURE_TITLE}`, '', ARCHITECTURE_SUBTITLE, '');
   lines.push('## 交互流程图', '', `${MARKDOWN_FENCE}mermaid`, MERMAID_DIAGRAM, MARKDOWN_FENCE, '');
 
-  lines.push('## 人设定义与流程关系', '', ARCHITECTURE_PERSONA_SUMMARY, '');
-  ARCHITECTURE_PERSONA_FIELDS.forEach((field: ArchitecturePersonaField) => {
-    lines.push(`- **${field.title}**：${field.lines.join('；')} ${field.target}`);
+  lines.push('## Omini 内部的人设定义', '', ARCHITECTURE_PERSONA_SUMMARY, '');
+  ARCHITECTURE_PERSONA_DRIVEN_PORTS.forEach((port: ArchitecturePersonaDrivenPort) => {
+    lines.push(
+      `- **${port.personaTitle}（\`${port.personaField}\`）**：${port.defines}；${port.effect} → ${port.portTitle}（${port.portType}）`,
+    );
   });
   lines.push('');
 
-  lines.push('## Omini 输入', '');
+  lines.push('## 用户输入', '');
   ARCHITECTURE_INPUTS.forEach((input: ArchitectureInput) => {
     lines.push(`- **${input.index} ${input.title}**：${input.lines.join('；')}`);
   });
-  lines.push('', '> 原始输入只有用户语音与可选视频；系统指令来自人设。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。', '');
+  lines.push('', '> Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。', '');
 
   lines.push('## 四类 FC 业务逻辑（真实案例）', '');
   ARCHITECTURE_FC_SPECS.forEach((spec: ArchitectureFcSpec, index: number) => {

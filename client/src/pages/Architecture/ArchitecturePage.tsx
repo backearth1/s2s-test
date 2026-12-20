@@ -12,7 +12,7 @@ import {
   ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_INPUTS,
   ARCHITECTURE_MECHANISMS,
-  ARCHITECTURE_PERSONA_FIELDS,
+  ARCHITECTURE_PERSONA_DRIVEN_PORTS,
   ARCHITECTURE_PERSONA_SUMMARY,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
@@ -21,7 +21,7 @@ import {
   type ArchitectureFcSpec,
   type ArchitectureInput,
   type ArchitectureMechanism,
-  type ArchitecturePersonaField,
+  type ArchitecturePersonaDrivenPort,
   type ViduMessageType,
 } from '@client/src/features/architecture/architecture-data';
 import {
@@ -110,7 +110,7 @@ const ArchitecturePage = () => {
           <div>
             <div className="text-[14px] font-medium">交互流程图</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">
-              人设配置 → Omini 输入 → 语音 / 四类 FC → 浏览器引擎 → Vidu 控制 → 数字人渲染
+              用户输入 → Omini 内部人设决策 → 语音 / 四类端口 → Vidu 控制 → 数字人渲染
             </div>
           </div>
           <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
@@ -126,23 +126,32 @@ const ArchitecturePage = () => {
       <section>
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">
-            人设定义与流程关系
+            Omini 内部的人设定义
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
             {ARCHITECTURE_PERSONA_SUMMARY}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {ARCHITECTURE_PERSONA_FIELDS.map((field: ArchitecturePersonaField) => (
-            <div key={field.title} className="panel rounded-lg p-4">
-              <div className="text-[13px] font-medium">{field.title}</div>
-              <div className="mt-2 space-y-0.5 font-mono text-[11px] text-muted-foreground">
-                {field.lines.map((line: string) => (
-                  <div key={line}>{line}</div>
-                ))}
+          {ARCHITECTURE_PERSONA_DRIVEN_PORTS.map((port: ArchitecturePersonaDrivenPort) => (
+            <div key={port.id} className="panel rounded-lg p-4">
+              <div className="flex flex-wrap items-baseline gap-1.5 text-[13px] font-medium">
+                {port.personaTitle}
+                <code className="break-all font-mono text-[11px] text-muted-foreground">
+                  {port.personaField}
+                </code>
               </div>
-              <div className="mt-2 text-[12px] font-medium text-foreground/80">
-                {field.target}
+              <div className="mt-2 text-[12px] text-muted-foreground">
+                {port.defines}
+              </div>
+              <div className="mt-1.5 text-[12px] text-foreground/90">
+                {port.effect}
+              </div>
+              <div className="mt-2 text-[12px] font-medium text-status-warn">
+                → {port.portTitle}（{port.portType}）
+              </div>
+              <div className="mt-1 text-[11px] text-muted-foreground">
+                真实案例：{port.realCase}
               </div>
             </div>
           ))}
@@ -204,9 +213,9 @@ const ArchitecturePage = () => {
 
       <section>
         <div className="mb-3">
-          <h2 className="font-display text-[18px] font-semibold">Omini 输入</h2>
+          <h2 className="font-display text-[18px] font-semibold">用户输入</h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            原始输入只有用户语音与可选视频；系统指令来自人设。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。
+            Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
