@@ -59,6 +59,12 @@
 - 人设编辑弹窗的表单内非提交按钮（如 AvatarPicker 的展开形象库/刷新）必须显式 `type="button"`；缺省会默认 submit 触发表单提交并关闭弹窗。
 - 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、`intentActionEnabled`/`intentActionDescription`、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）、`actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）及 `referenceImageRules`（JSONB：triggerCondition+kind+referenceImageIds，字段 `reference_image_rules`，kind=garment/object/background 对应衣服/手持物品/背景；表单按三类分组，衣服/背景可多选、手持物品仅单选；会话快照按规则返回 `images[]` 候选，触发时浏览器随机选一张下发）；Qwen 注册 `play_offline_video(video_index)` FC、`trigger_action_library(rule_index)` FC 与 `trigger_reference_image(rule_index)` FC。两类触发命中后均清空本轮待发 perform_action 队列，同轮抑制 perform_action、其它触发，重复触发只执行一次；动作库触发独立于意图动作开关与全局 actionMaxPerReply。体验台默认选中人设列表第一项，选择人设后形象（缺名称用形象ID）/音色/人设文本/规则只取该人设，不回退全局配置；人设不存在报错。全局设置不再有全局默认人设选项，内置「小夏」已删除；温度、动作、喂流继续读 `s2s_config`（数字人模型除外）。
 
+## Omini 回复重复播报 / 通话记录 assistant 重复
+
+- 现象：每轮用户说话后数字人说两遍，`s2s_session.transcript` 出现两条 assistant，第二条常是第一条去掉开头语气词后的内容。
+- 根因：Qwen Realtime 同一个 response 可同时产生音频/文本与 function call；`engine.ts` 在 `handleToolCall` 把 `pendingResponseCreate` 置 true，`response.done` 无条件再发 `response.create`，触发第二次完整回复。
+- 修复：`S2SSessionEngine` 新增 `responseSpoken`（`response.created` 重置，收到转写/文本 delta/done 置 true，`response.done` 同时检查 `extractResponseText`）；`response.done` 与 `handleToolCall` 仅在 `!responseSpoken` 时发送 `response.create`。已有播报的 function call 只回传 `function_call_output` 不再续答；纯 tool call response 仍续答。
+
 ## Qwen 只把动作说进语音、不调用 perform_action
 
 - 现象：对话框没有动作卡，会话 `actionCount=0`，日志无 `function call` / `type=9`，但语音字幕含“我慢慢…给你看”这类动作描述。

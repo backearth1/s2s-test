@@ -101,6 +101,7 @@ export class S2SSessionEngine {
   private lastReplyText = '';
   private fallbackChecked = false;
   private pendingResponseCreate = false;
+  private responseSpoken = false;
   private toolDeltas = new Map<string, string>();
   private pendingActions: string[] = [];
   private actionTimer: number | null = null;
@@ -390,6 +391,7 @@ export class S2SSessionEngine {
     this.lastReplyText = '';
     this.fallbackChecked = false;
     this.pendingResponseCreate = false;
+    this.responseSpoken = false;
     this.toolDeltas.clear();
     this.pendingActions = [];
     this.audioSeen = false;
@@ -676,6 +678,8 @@ export class S2SSessionEngine {
       this.markActivity();
       this.actsFired = 0;
       this.audioSeen = false;
+      this.responseSpoken = false;
+      this.pendingResponseCreate = false;
       this.turnHasOfflineVideo = false;
       this.turnHasLibraryAction = false;
       this.turnHasReferenceImage = false;
@@ -704,6 +708,9 @@ export class S2SSessionEngine {
         .map((item: unknown) => (isRecord(item) ? readString(item, 'type') : ''))
         .filter((value: string) => value.length > 0);
       logger.info('Qwen response.done output', outputTypes.join(',') || 'empty');
+      const responseText = this.extractResponseText(output);
+      const hasSpoken = this.responseSpoken || Boolean(this.replyDraft.trim()) || Boolean(responseText);
+      this.responseSpoken = hasSpoken;
       output.forEach((item: unknown) => {
         if (isRecord(item) && item.type === 'function_call') {
           void this.handleToolCall(item);
@@ -718,7 +725,11 @@ export class S2SSessionEngine {
       this.maybeWarnSpokenAction(output);
       if (this.pendingResponseCreate) {
         this.pendingResponseCreate = false;
-        this.qwen?.sendJson({ type: 'response.create' });
+        if (!hasSpoken) {
+          this.qwen?.sendJson({ type: 'response.create' });
+        } else {
+          logger.info('本轮已播报，跳过 function call 后的续答');
+        }
       }
       return;
     }
@@ -728,6 +739,7 @@ export class S2SSessionEngine {
       if (!delta) {
         return;
       }
+      this.responseSpoken = true;
       const parsed = this.tagStream.feed(delta);
       if (parsed.actions.length > 0) {
         this.spokenTagActions.push(...parsed.actions);
@@ -747,6 +759,7 @@ export class S2SSessionEngine {
       }
       const finalText = `${this.replyDraft}${parsed.text}`.trim();
       if (finalText) {
+        this.responseSpoken = true;
         this.lastReplyText = finalText;
         this.finalizeDraft('assistant', finalText);
       }
@@ -1027,8 +1040,10 @@ export class S2SSessionEngine {
     });
     if (this.view.speaking) {
       this.pendingResponseCreate = true;
-    } else {
+    } else if (!this.responseSpoken) {
       qwen.sendJson({ type: 'response.create' });
+    } else {
+      logger.info('本轮已播报，跳过 function call 后的续答');
     }
   }
 
