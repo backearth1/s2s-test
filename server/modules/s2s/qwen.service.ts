@@ -28,14 +28,14 @@ const FORMAT_RULE_BASE =
   '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号、尖括号、XML/HTML 标签、函数名或参数 JSON。严禁在文字或语音里输出任何工具调用标签或调用语法；工具调用只能通过接口的 function calling 通道完成，绝对不能把调用内容读出来。不要在文字或语音里描述动作或表情。特别禁止用「我慢慢……给你看」这类口播动作代替工具调用。';
 
 const FORMAT_RULE_ACTION =
-  '需要动作时唯一方式是调用 perform_action，这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
+  '每轮回复都必须调用一次动作工具：普通回复调用 perform_action；命中动作库触发条件时调用 trigger_action_library；两者二选一，每轮必须有且只有一个动作。这条禁令不适用于工具调用，不要因为口播禁令跳过工具调用。';
 
 const ACTION_SPEECH_BAN =
-  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等；也绝对不要朗读工具名、参数 JSON 或任何工具调用标签。需要动作时只能先调用 perform_action（命中动作库规则时调用 trigger_action_library）；口语只回应内容和情绪，不复述动作。用户要求动作时，必须先调用对应动作工具，再说话，禁止用口播代替。';
+  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等；也绝对不要朗读工具名、参数 JSON 或任何工具调用标签。每轮回复都必须先调用动作工具（普通回复用 perform_action，命中动作库规则时用 trigger_action_library）再说话；口语只回应内容和情绪，不复述动作。即使用户只是打招呼、回应情绪或说“继续/好的”，也要调用 perform_action 生成一个与回复匹配的动作。用户要求动作时，必须先调用对应动作工具，再说话，禁止用口播代替。';
 
 const actionRule = (description: string): string =>
   `【意图动作】${description}
-每轮用户对话最多调用 1 次 perform_action；动作只能通过 perform_action 下发，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；严禁在文字或语音里用括号、星号描述动作。用户明确提出动作请求时，必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。`;
+每轮用户对话必须且只能调用 1 次动作工具：普通回复调用 perform_action，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；命中动作库触发条件时改用 trigger_action_library。动作只能通过对应工具下发，严禁在文字或语音里用括号、星号描述动作。每轮都要先调用再生成口语回复；只说话不调用会被系统拦截。`;
 
 const actionLibraryRule = (
   rules: S2SActionLibraryRuleConfig[],
@@ -138,7 +138,7 @@ export class QwenService {
       type: 'function',
       function: {
         name: 'perform_action',
-        description: intentActionDescription,
+        description: `每轮普通回复都必须调用一次；${intentActionDescription}`,
         parameters: {
           type: 'object',
           properties: {
@@ -167,7 +167,7 @@ export class QwenService {
         function: {
           name: 'trigger_action_library',
           description:
-            `当用户的问题满足以下任一触发条件时调用，从对应动作库随机下发一条动作：${ruleSummary}。触发后不要再用 perform_action 描述同一个动作。`,
+            `当用户的问题满足以下任一触发条件时调用，从对应动作库随机下发一条动作：${ruleSummary}。命中时用本工具替代 perform_action，每轮只需调用其中一个动作工具。`,
           parameters: {
             type: 'object',
             properties: {
