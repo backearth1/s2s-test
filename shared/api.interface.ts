@@ -722,10 +722,14 @@ export interface S2SLlmMessage {
   tool_call_id?: string;
 }
 
+export const S2S_LLM_TOOL_CHOICES = ['auto', 'required'] as const;
+export type S2SLlmToolChoice = (typeof S2S_LLM_TOOL_CHOICES)[number];
+
 export interface S2SLlmChatRequest {
   messages: S2SLlmMessage[];
   tools?: QwenToolDefinition[];
   temperature?: number;
+  toolChoice?: S2SLlmToolChoice;
 }
 
 export interface S2SLlmChatResponse {

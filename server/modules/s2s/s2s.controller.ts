@@ -240,6 +240,7 @@ export class S2sController {
         offlineVideos,
         actionLibraryRules,
         referenceImageRules,
+        llmTts: true,
       });
       const vidu = await this.viduService.createComponent(
         row,

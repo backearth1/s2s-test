@@ -28,6 +28,7 @@ import {
   S2S_IDLE_MOTION_REST_MAX,
   S2S_IDLE_MOTION_REST_MIN,
   S2S_IDLE_MOTION_SOURCES,
+  S2S_LLM_TOOL_CHOICES,
   S2S_REFERENCE_KINDS,
   S2S_SESSION_STATUSES,
   S2S_TEST_TARGETS,
@@ -497,6 +498,10 @@ export class S2SLlmChatDto implements S2SLlmChatRequest {
   @Min(0)
   @Max(2)
   temperature?: number;
+
+  @IsOptional()
+  @IsIn(S2S_LLM_TOOL_CHOICES)
+  toolChoice?: 'auto' | 'required';
 }
 
 export class S2STtsSynthesizeDto implements S2STtsSynthesizeRequest {

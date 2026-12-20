@@ -525,6 +525,20 @@ export class LlmTtsSessionEngine {
       const toolCalls: S2SLlmToolCall[] = response.message.toolCalls ?? [];
       if (toolCalls.length === 0) {
         finalText = response.message.content ?? '';
+        if (
+          !this.turnActionTriggered &&
+          this.actionEnabled &&
+          this.actionMax > 0
+        ) {
+          const enforced = await this.forceActionToolCall(token);
+          if (token !== this.turnToken || !this.live) {
+            return;
+          }
+          if (!enforced) {
+            logger.warn('LLM 回复未触发动作 FC，强制重试后仍未生效');
+            this.pushSystem('动作 FC 未触发 · 已重试仍未生效');
+          }
+        }
         break;
       }
       this.llmMessages.push({
@@ -558,6 +572,66 @@ export class LlmTtsSessionEngine {
     this.pushChat('assistant', text);
     this.llmMessages.push({ role: 'assistant', content: text });
     await this.speak(token, text);
+  }
+
+  private async forceActionToolCall(token: number): Promise<boolean> {
+    const llm = this.llm;
+    if (!llm) {
+      return false;
+    }
+    const tools = llm.tools.filter((tool) => {
+      const name = tool.function?.name ?? '';
+      return name === 'perform_action' || name === 'trigger_action_library';
+    });
+    if (tools.length === 0) {
+      return false;
+    }
+    this.modelEvents += 1;
+    try {
+      const response = await s2sApi.chatLlm({
+        messages: [
+          ...this.llmMessages,
+          {
+            role: 'system',
+            content:
+              '上一轮回复没有调用动作工具。现在必须立即调用一个动作工具：普通回复调用 perform_action，命中动作库触发条件时调用 trigger_action_library。只返回工具调用，不要输出口语内容。',
+          },
+        ],
+        tools,
+        temperature: Math.min(0.2, llm.temperature),
+        toolChoice: 'required',
+      });
+      if (token !== this.turnToken || !this.live) {
+        return false;
+      }
+      const toolCalls = response.message.toolCalls ?? [];
+      if (toolCalls.length === 0) {
+        return false;
+      }
+      this.llmMessages.push({
+        role: 'assistant',
+        content: '',
+        tool_calls: toolCalls,
+      });
+      for (const call of toolCalls) {
+        if (token !== this.turnToken) {
+          return false;
+        }
+        const result = await this.executeToolCall(call);
+        if (token !== this.turnToken) {
+          return false;
+        }
+        this.llmMessages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: result,
+        });
+      }
+      return this.turnActionTriggered;
+    } catch (error) {
+      logger.warn('LLM 动作工具强制调用失败', error);
+      return false;
+    }
   }
 
   private cleanReply(raw: string): string {

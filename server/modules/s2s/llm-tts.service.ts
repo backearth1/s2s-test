@@ -219,7 +219,7 @@ export class LlmTtsService {
     };
     if (tools.length > 0) {
       body.tools = tools;
-      body.tool_choice = 'auto';
+      body.tool_choice = dto.toolChoice ?? 'auto';
     }
 
     let response: Response;

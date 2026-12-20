@@ -33,6 +33,9 @@ const FORMAT_RULE_ACTION =
 const ACTION_SPEECH_BAN =
   '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等；也绝对不要朗读工具名、参数 JSON 或任何工具调用标签。每轮回复都必须先调用动作工具（普通回复用 perform_action，命中动作库规则时用 trigger_action_library）再说话；口语只回应内容和情绪，不复述动作。即使用户只是打招呼、回应情绪或说“继续/好的”，也要调用 perform_action 生成一个与回复匹配的动作。用户要求动作时，必须先调用对应动作工具，再说话，禁止用口播代替。';
 
+const LLM_TTS_TOOL_RULE =
+  '【LLM+TTS 强制工具调用】你通过 function calling 接口回复，不是实时语音通道。每一轮用户消息都必须先返回 tool_calls：普通回复调用 perform_action，命中动作库触发条件时调用 trigger_action_library；禁止在没有调用任何动作工具时直接返回 content。动作工具执行后，再根据工具结果输出一句简短口语回复。';
+
 const actionRule = (description: string): string =>
   `【意图动作】${description}
 每轮用户对话必须且只能调用 1 次动作工具：普通回复调用 perform_action，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；命中动作库触发条件时改用 trigger_action_library。动作只能通过对应工具下发，严禁在文字或语音里用括号、星号描述动作。每轮都要先调用再生成口语回复；只说话不调用会被系统拦截。`;
@@ -123,6 +126,7 @@ export class QwenService {
     offlineVideos?: S2SOfflineVideoConfig[];
     actionLibraryRules?: S2SActionLibraryRuleConfig[];
     referenceImageRules?: S2SReferenceImageRuleConfig[];
+    llmTts?: boolean;
   } = {}): { instructions: string; tools: QwenToolDefinition[] } {
     const persona = (overrides.persona ?? '').trim();
     const intentActionDescription =
@@ -248,6 +252,9 @@ export class QwenService {
       sections.push(persona);
     }
     sections.push(ACTION_SPEECH_BAN);
+    if (overrides.llmTts) {
+      sections.push(LLM_TTS_TOOL_RULE);
+    }
     return { instructions: sections.join('\n\n'), tools };
   }
 
