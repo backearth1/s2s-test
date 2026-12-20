@@ -1,4 +1,5 @@
 import {
+  ARCHITECTURE_REPO_URL,
   ARCHITECTURE_TITLE,
   type ArchitectureFcSpec,
   type ArchitectureMechanism,
@@ -429,6 +430,7 @@ export function buildArchitectureHtml(
       <h1>${escapeHtml(ARCHITECTURE_TITLE)}</h1>
       <p class="subtitle">${escapeHtml(model.subtitle)}</p>
       <p class="note">数据来自人设库「${escapeHtml(model.personaName)}」，更新于 ${escapeHtml(model.personaUpdatedAt)}。</p>
+      <p class="note">GitHub 仓库：<a href="${escapeHtml(ARCHITECTURE_REPO_URL)}">${escapeHtml(ARCHITECTURE_REPO_URL)}</a></p>
     </header>
 
     <h2>交互流程图</h2>
@@ -459,7 +461,7 @@ export function buildArchitectureHtml(
       <tbody>${messageRows}</tbody>
     </table>
 
-    <footer>由 S2S测试 · 流程架构页导出</footer>
+    <footer>由 S2S测试 · 流程架构页导出 · <a href="${escapeHtml(ARCHITECTURE_REPO_URL)}">GitHub 仓库</a></footer>
   </main>
 </body>
 </html>`;
@@ -470,6 +472,7 @@ export function buildArchitectureMarkdown(model: ArchitectureModel): string {
   lines.push(`# ${ARCHITECTURE_TITLE}`, '', model.subtitle, '');
   lines.push(
     `> 数据来自人设库「${model.personaName}」，更新于 ${model.personaUpdatedAt}。`,
+    `> GitHub 仓库：${ARCHITECTURE_REPO_URL}`,
     '',
   );
   if (model.missingFields.length > 0) {
@@ -561,7 +564,7 @@ export function buildArchitectureMarkdown(model: ArchitectureModel): string {
   model.viduMessageTypes.forEach((item: ViduMessageType) => {
     lines.push(`| \`type=${item.type}\` | ${item.label} | ${item.detail} |`);
   });
-  lines.push('', '---', '', '由 S2S测试 · 流程架构页导出');
+  lines.push('', '---', '', `由 S2S测试 · 流程架构页导出 · [GitHub 仓库](${ARCHITECTURE_REPO_URL})`);
 
   return lines.join('\n');
 }

@@ -103,6 +103,7 @@ export interface ArchitectureModel {
 }
 
 export const ARCHITECTURE_TITLE = 'S2 + Omini 流程架构';
+export const ARCHITECTURE_REPO_URL = 'https://github.com/backearth1/s2s-test';
 export const ARCHITECTURE_TARGET_PERSONA_NAME = 'L2-Nancy';
 
 export const ARCHITECTURE_INPUTS: ArchitectureInput[] = [

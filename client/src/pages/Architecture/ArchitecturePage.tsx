@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Download,
+  ExternalLink,
   FileCode2,
   FileText,
   Film,
@@ -13,6 +14,7 @@ import { toast } from 'sonner';
 import { s2sApi } from '@client/src/api/s2s';
 import ArchitectureDiagram from '@client/src/features/architecture/architecture-diagram';
 import {
+  ARCHITECTURE_REPO_URL,
   ARCHITECTURE_TARGET_PERSONA_NAME,
   ARCHITECTURE_TITLE,
   applyVideoThumbnails,
@@ -204,6 +206,15 @@ const ArchitecturePage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={ARCHITECTURE_REPO_URL}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            GitHub 仓库
+          </a>
           <button
             type="button"
             className={cn(buttonVariants({ variant: 'default', size: 'sm' }))}
