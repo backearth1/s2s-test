@@ -57,6 +57,19 @@ export class PcmFeeder {
     this.delivered = 0;
   }
 
+  restartPacing(): void {
+    if (this.pending.length === 0) {
+      return;
+    }
+    this.running = true;
+    const prebuffer = Math.min(
+      this.pending.length,
+      this.jitterMs * BYTES_PER_MS,
+    );
+    this.startedAt = performance.now() - prebuffer / BYTES_PER_MS;
+    this.delivered = 0;
+  }
+
   stop(): void {
     if (this.timer !== null) {
       window.clearInterval(this.timer);

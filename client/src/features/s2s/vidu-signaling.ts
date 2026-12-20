@@ -11,7 +11,6 @@ const TYPE_HANGUP = 5;
 const TYPE_FORCE_HANGUP = 6;
 const TYPE_INTERRUPT = 7;
 const TYPE_ACTION = 9;
-const TYPE_OUTPUT_TEXT = 10;
 const TYPE_PROMPT_OPERATION = 11;
 const TYPE_PROMPT_OPERATION_ACK = 12;
 const TYPE_SWITCH_AVATAR = 16;
@@ -219,16 +218,6 @@ export class ViduSignaling {
     this.send(TYPE_ACTION, {
       text_msg: {
         msg_id: `act-${this.seq + 1}`,
-        content,
-        timestamp: Date.now(),
-      },
-    });
-  }
-
-  sendOutputText(content: string): void {
-    this.send(TYPE_OUTPUT_TEXT, {
-      text_msg: {
-        msg_id: `out-${this.seq + 1}`,
         content,
         timestamp: Date.now(),
       },

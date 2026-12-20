@@ -79,7 +79,6 @@ function decodePcmBase64(audioBase64: string): Int16Array {
   return pcm;
 }
 
-const SENTENCE_END = /[。！？!?…~;；\n]/;
 const IDLE_TIMEOUT_MS = 60_000;
 const MAX_TOOL_ROUNDS = 4;
 const ACTION_TOOL_NAME = 'perform_action';
@@ -126,7 +125,6 @@ export class LlmTtsSessionEngine {
   private turnActionToolName = '';
 
   private pendingActions: string[] = [];
-  private outputBuffer = '';
 
   private turnToken = 0;
   private turnActive = false;
@@ -309,7 +307,6 @@ export class LlmTtsSessionEngine {
     this.turnActionTriggered = false;
     this.turnActionToolName = '';
     this.pendingActions = [];
-    this.outputBuffer = '';
   }
 
   private cancelCurrentTurn(sendInterrupt: boolean): void {
@@ -326,7 +323,6 @@ export class LlmTtsSessionEngine {
     this.stopPlayback();
     this.feeder?.clear();
     this.pendingActions = [];
-    this.outputBuffer = '';
     this.turnActive = false;
     if (sendInterrupt) {
       try {
@@ -367,7 +363,6 @@ export class LlmTtsSessionEngine {
     this.activeReferences = [];
     this.referenceQueue = Promise.resolve();
     this.pendingActions = [];
-    this.outputBuffer = '';
     this.turnToken += 1;
     this.turnActive = false;
     this.turnAbort = null;
@@ -404,7 +399,6 @@ export class LlmTtsSessionEngine {
           this.reconnectAttempts = 0;
           this.reconnectResult = '';
           this.reconnectAttemptDetails = [];
-          this.feeder?.clear();
           this.setLink('vidu', 'connecting', '信令重连中');
           this.pushSystem(
             `${formatViduDisconnect(diagnostics)} · 自动重连中`,
@@ -433,7 +427,7 @@ export class LlmTtsSessionEngine {
         onReconnected: (event) => {
           this.reconnectAttempts = event.attempt;
           this.reconnectResult = 'recovered';
-          this.feeder?.clear();
+          this.feeder?.restartPacing();
           this.setLink('vidu', 'ok', '信令已重连');
           this.pushSystem(
             `Vidu 信令已重连 · 第 ${event.attempt} 次 / ${event.elapsedMs}ms`,
@@ -632,8 +626,6 @@ export class LlmTtsSessionEngine {
         ? synth.durationMs
         : Math.round((pcm.length / Math.max(1, sampleRate)) * 1000);
 
-    this.emitOutputText(text);
-    this.flushOutputText();
     this.playPcm(token, pcm, sampleRate, durationMs);
   }
 
@@ -940,42 +932,6 @@ export class LlmTtsSessionEngine {
     }
   }
 
-  private emitOutputText(text: string): void {
-    if (!text) {
-      return;
-    }
-    this.outputBuffer += text;
-    let start = 0;
-    for (let index = 0; index < this.outputBuffer.length; index += 1) {
-      if (!SENTENCE_END.test(this.outputBuffer[index])) {
-        continue;
-      }
-      const sentence = this.outputBuffer.slice(start, index + 1).trim();
-      if (sentence) {
-        this.sendOutputText(sentence);
-      }
-      start = index + 1;
-    }
-    this.outputBuffer = this.outputBuffer.slice(start);
-  }
-
-  private flushOutputText(): void {
-    const rest = this.outputBuffer.trim();
-    this.outputBuffer = '';
-    if (rest) {
-      this.sendOutputText(rest);
-    }
-  }
-
-  private sendOutputText(text: string): void {
-    try {
-      this.vidu?.sendOutputText(text);
-      logger.info(`type=10 → Vidu：${text.slice(0, 40)}`);
-    } catch (error) {
-      logger.warn('输出文本下发失败', error);
-    }
-  }
-
   private markActivity(): void {
     this.lastActivityAt = Date.now();
   }
@@ -1117,7 +1073,7 @@ export class LlmTtsSessionEngine {
     return Math.max(0, Math.floor((Date.now() - this.startedAt) / 1000));
   }
 
-  private buildMetrics(): S2SMetrics {
+  private buildMetrics(): S2SMetrics & { fedSeconds: number } {
     const stats = this.feeder?.stats();
     const disconnect = this.viduDisconnect;
     const disconnectMetrics: Partial<S2SMetrics> =
@@ -1152,6 +1108,7 @@ export class LlmTtsSessionEngine {
       ...disconnectMetrics,
       durationSec: this.duration(),
       fedSec: Math.round(stats?.fedSeconds ?? this.view.metrics.fedSec),
+      fedSeconds: Math.round(stats?.fedSeconds ?? this.view.metrics.fedSec),
       underruns: stats?.underruns ?? this.view.metrics.underruns,
       actions: this.actions,
       qwenEvents: this.modelEvents,

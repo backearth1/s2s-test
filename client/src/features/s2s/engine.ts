@@ -47,7 +47,6 @@ function readString(source: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-const SENTENCE_END = /[。！？!?…~;；\n]/;
 const IDLE_TIMEOUT_MS = 60_000;
 const ACTION_TOOL_NAME = 'perform_action';
 
@@ -89,6 +88,8 @@ export class S2SSessionEngine {
   private upstreamSec = 0;
   private actions = 0;
   private qwenEvents = 0;
+  private responseAudioChunks = 0;
+  private responseAudioBytes = 0;
   private micOn = true;
   private cameraOn = false;
 
@@ -107,7 +108,7 @@ export class S2SSessionEngine {
   private responseSpoken = false;
   private toolDeltas = new Map<string, string>();
   private pendingActions: string[] = [];
-  private outputBuffer = '';
+  private responseFinalized = false;
 
   private tagStream = new ActionTagStream();
   private replyDraft = '';
@@ -379,6 +380,8 @@ export class S2SSessionEngine {
     this.failing = false;
     this.actions = 0;
     this.qwenEvents = 0;
+    this.responseAudioChunks = 0;
+    this.responseAudioBytes = 0;
     this.upstreamSec = 0;
     this.actsFired = 0;
     this.turnHasFunctionAction = false;
@@ -393,7 +396,7 @@ export class S2SSessionEngine {
     this.responseSpoken = false;
     this.toolDeltas.clear();
     this.pendingActions = [];
-    this.outputBuffer = '';
+    this.responseFinalized = false;
     this.lastActivityAt = 0;
     this.tagStream = new ActionTagStream();
     this.replyDraft = '';
@@ -480,7 +483,6 @@ export class S2SSessionEngine {
           this.reconnectAttempts = 0;
           this.reconnectResult = '';
           this.reconnectAttemptDetails = [];
-          this.feeder?.clear();
           this.setLink('vidu', 'connecting', '信令重连中');
           this.pushSystem(
             `${formatViduDisconnect(diagnostics)} · 自动重连中`,
@@ -509,7 +511,7 @@ export class S2SSessionEngine {
         onReconnected: (event) => {
           this.reconnectAttempts = event.attempt;
           this.reconnectResult = 'recovered';
-          this.feeder?.clear();
+          this.feeder?.restartPacing();
           this.setLink('vidu', 'ok', '信令已重连');
           this.pushSystem(
             `Vidu 信令已重连 · 第 ${event.attempt} 次 / ${event.elapsedMs}ms`,
@@ -600,12 +602,14 @@ export class S2SSessionEngine {
       if (!this.live || !this.feeder) {
         return;
       }
-      const input = event.inputBuffer.getChannelData(0);
-      const pcm = new Int16Array(input.length);
+        const input = event.inputBuffer.getChannelData(0);
+        const pcm = new Int16Array(input.length);
       for (let index = 0; index < input.length; index += 1) {
         const clamped = Math.max(-1, Math.min(1, input[index]));
         pcm[index] = clamped < 0 ? clamped * 32768 : clamped * 32767;
       }
+      this.responseAudioChunks += 1;
+      this.responseAudioBytes += pcm.byteLength;
       this.feeder.push(pcm);
     };
     const sink = context.createGain();
@@ -621,12 +625,7 @@ export class S2SSessionEngine {
       return;
     }
     this.qwenEvents += 1;
-    if (
-      type.includes('function_call') ||
-      type === 'response.output_item.added' ||
-      type === 'response.output_item.done' ||
-      type === 'response.done'
-    ) {
+    if (type.startsWith('response.') && !type.includes('.delta')) {
       logger.info('Qwen 事件', type);
     }
 
@@ -671,7 +670,9 @@ export class S2SSessionEngine {
       this.markActivity();
       this.patch({ userSpeaking: true, speaking: false });
       this.pendingActions = [];
-      this.outputBuffer = '';
+      this.responseFinalized = false;
+      this.responseAudioChunks = 0;
+      this.responseAudioBytes = 0;
     this.turnHasFunctionAction = false;
     this.turnHasOfflineVideo = false;
     this.turnHasReferenceImage = false;
@@ -718,6 +719,9 @@ export class S2SSessionEngine {
       this.markActivity();
       this.actsFired = 0;
       this.responseSpoken = false;
+      this.responseFinalized = false;
+      this.responseAudioChunks = 0;
+      this.responseAudioBytes = 0;
       this.pendingResponseCreate = false;
       this.turnHasOfflineVideo = false;
       this.turnHasReferenceImage = false;
@@ -745,22 +749,57 @@ export class S2SSessionEngine {
       const outputTypes = output
         .map((item: unknown) => (isRecord(item) ? readString(item, 'type') : ''))
         .filter((value: string) => value.length > 0);
-      logger.info('Qwen response.done output', outputTypes.join(',') || 'empty');
+      const functionCalls = output
+        .filter(
+          (item: unknown): item is Record<string, unknown> =>
+            isRecord(item) && item.type === 'function_call',
+        )
+        .map((item: Record<string, unknown>) => {
+          const fn = isRecord(item.function) ? item.function : item;
+          return {
+            name: readString(fn, 'name'),
+            arguments: readString(fn, 'arguments').slice(0, 200),
+          };
+        });
       const responseText = this.extractResponseText(output);
-      const hasSpoken = this.responseSpoken || Boolean(this.replyDraft.trim()) || Boolean(responseText);
+      logger.info(
+        'Qwen response.done',
+        JSON.stringify({
+          outputTypes,
+          text: responseText.slice(0, 200),
+          functionCalls,
+          audioChunks: this.responseAudioChunks,
+          audioBytes: this.responseAudioBytes,
+        }),
+      );
+      const assistantText = this.replyDraft.trim() || responseText;
+      const hasSpoken = this.responseSpoken || Boolean(assistantText);
       this.responseSpoken = hasSpoken;
+      if (assistantText) {
+        this.lastReplyText = assistantText;
+      }
       output.forEach((item: unknown) => {
         if (isRecord(item) && item.type === 'function_call') {
           void this.handleToolCall(item);
         }
       });
-      this.flushOutputText();
-      this.patch({ speaking: false });
-      if (this.draftIds.assistant) {
+      if (!this.responseFinalized && assistantText) {
+        this.finalizeDraft('assistant', assistantText);
+        this.responseFinalized = true;
+      } else if (this.draftIds.assistant && !this.responseFinalized) {
         this.finalizeDraft('assistant', this.replyDraft);
-        this.replyDraft = '';
       }
+      this.replyDraft = '';
+      this.patch({ speaking: false });
       this.maybeWarnSpokenAction(output);
+      if (
+        !assistantText &&
+        functionCalls.length === 0 &&
+        this.responseAudioBytes === 0
+      ) {
+        logger.warn('Qwen 本轮无文本、FC 与音频输出');
+        this.pushSystem('Omini 本轮未返回文本、FC 或音频');
+      }
       if (this.pendingResponseCreate) {
         this.pendingResponseCreate = false;
         if (!hasSpoken) {
@@ -785,7 +824,6 @@ export class S2SSessionEngine {
       if (parsed.text) {
         this.replyDraft += parsed.text;
         this.upsertDraft('assistant', this.replyDraft);
-        this.emitOutputText(parsed.text);
       }
       return;
     }
@@ -795,13 +833,25 @@ export class S2SSessionEngine {
       if (parsed.actions.length > 0) {
         this.spokenTagActions.push(...parsed.actions);
       }
-      const finalText = `${this.replyDraft}${parsed.text}`.trim();
-      if (finalText) {
+      const eventText =
+        readString(event, 'transcript') || readString(event, 'text');
+      let finalText = `${this.replyDraft}${parsed.text}`.trim();
+      if (!finalText && eventText) {
+        const fallback = new ActionTagStream();
+        const fed = fallback.feed(eventText);
+        const rest = fallback.flush();
+        const actions = [...fed.actions, ...rest.actions];
+        if (actions.length > 0) {
+          this.spokenTagActions.push(...actions);
+        }
+        finalText = `${fed.text}${rest.text}`.trim();
+      }
+      if (finalText && !this.responseFinalized) {
         this.responseSpoken = true;
+        this.responseFinalized = true;
         this.lastReplyText = finalText;
         this.finalizeDraft('assistant', finalText);
       }
-      this.flushOutputText();
       this.replyDraft = '';
       return;
     }
@@ -1080,6 +1130,11 @@ export class S2SSessionEngine {
       if (!isRecord(item)) {
         return;
       }
+      const directText =
+        readString(item, 'transcript') || readString(item, 'text');
+      if (directText) {
+        parts.push(directText);
+      }
       const content = Array.isArray(item.content) ? item.content : [];
       content.forEach((part: unknown) => {
         if (!isRecord(part)) {
@@ -1118,42 +1173,6 @@ export class S2SSessionEngine {
         logger.warn('动作下发失败', error);
         this.pushSystem(`动作下发失败 · ${description}`);
       }
-    }
-  }
-
-  private emitOutputText(text: string): void {
-    if (!text) {
-      return;
-    }
-    this.outputBuffer += text;
-    let start = 0;
-    for (let index = 0; index < this.outputBuffer.length; index += 1) {
-      if (!SENTENCE_END.test(this.outputBuffer[index])) {
-        continue;
-      }
-      const sentence = this.outputBuffer.slice(start, index + 1).trim();
-      if (sentence) {
-        this.sendOutputText(sentence);
-      }
-      start = index + 1;
-    }
-    this.outputBuffer = this.outputBuffer.slice(start);
-  }
-
-  private flushOutputText(): void {
-    const rest = this.outputBuffer.trim();
-    this.outputBuffer = '';
-    if (rest) {
-      this.sendOutputText(rest);
-    }
-  }
-
-  private sendOutputText(text: string): void {
-    try {
-      this.vidu?.sendOutputText(text);
-      logger.info(`type=10 → Vidu：${text.slice(0, 40)}`);
-    } catch (error) {
-      logger.warn('输出文本下发失败', error);
     }
   }
 
@@ -1342,7 +1361,10 @@ export class S2SSessionEngine {
     return Math.max(0, Math.floor((Date.now() - this.startedAt) / 1000));
   }
 
-  private buildMetrics(): S2SMetrics {
+  private buildMetrics(): S2SMetrics & {
+    fedSeconds: number;
+    upstreamSeconds: number;
+  } {
     const stats = this.feeder?.stats();
     const disconnect = this.viduDisconnect;
     const disconnectMetrics: Partial<S2SMetrics> =
@@ -1378,6 +1400,8 @@ export class S2SSessionEngine {
       durationSec: this.duration(),
       upstreamSec: this.upstreamSec,
       fedSec: Math.round(stats?.fedSeconds ?? this.view.metrics.fedSec),
+      upstreamSeconds: this.upstreamSec,
+      fedSeconds: Math.round(stats?.fedSeconds ?? this.view.metrics.fedSec),
       underruns: stats?.underruns ?? this.view.metrics.underruns,
       actions: this.actions,
       qwenEvents: this.qwenEvents,

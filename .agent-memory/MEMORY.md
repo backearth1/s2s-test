@@ -12,7 +12,7 @@
 - 页面 `/llm-tts`（导航名 `LLM+TTS`），原体验台 `/` 导航名改为 `Omini`；两页复用 Vidu 会话、ARTC、动作/离线视频/动作库/参考图工具与 `SessionPanel`/`SessionControls`（`mode="llm-tts"`、`textOnly`），新引擎 `LlmTtsSessionEngine` 不申请麦克风/摄像头，只接受文字输入。
 - 服务端：`POST /api/s2s/sessions` 支持 `engine:"llm-tts"`，返回 `llm`（model/instructions/tools/temperature）与 `tts`（model/voiceId/sampleRate）；`POST /api/s2s/llm/chat` 转发 `${llmBaseUrl}/chat/completions`，固定带 `reasoning_effort:"none"`（实测 `reasoningTokens:0`），支持 OpenAI tools 循环；`POST /api/s2s/tts/synthesize` 转发 MiniMax `${minimaxBaseUrl}/t2a_v2`，固定 `speech-2.8-turbo`、`pcm`/24000Hz/单声道/`output_format:"hex"`，后端解码 hex 返回 base64 PCM。
 - 配置表 `s2s_config` 新增 `llm_api_key/llm_base_url/llm_model/minimax_api_key/minimax_base_url/minimax_tts_model`（Key 仍走默认+个人覆盖）；`s2s_persona` 新增 `minimax_voice_id`（人设编辑手动填写，LLM+TTS 启动前必填，为空返回 400）。
-- 新引擎工具循环最多 4 轮；TTS PCM 本地用 AudioBuffer 播放同时 push 给 `PcmFeeder` 喂 Vidu，播放前按句发 type10（可选，仅用于对话文本记录），FC 结果返回后立即下发 type9（不等音频/首句）；打断/挂断清播放源、feeder 并给 Vidu 发 type7。
+- 新引擎工具循环最多 4 轮；TTS PCM 本地用 AudioBuffer 播放同时 push 给 `PcmFeeder` 喂 Vidu；不向 Vidu 发 type10，交互日志由前端 transcript 显示真实回复；FC 结果返回后立即下发 type9（不等音频/首句）；打断/挂断清播放源、feeder 并给 Vidu 发 type7。
 - 坑：MiniMax 当前 `/v1/t2a_v2` 只认 `Authorization: Bearer <API Key>`（接口密钥页的密钥字符串）；19 位纯数字是 GroupId，直接当 Key 会返回 `login fail: Please carry the API secret key in the 'Authorization' field`。
 
 ## 人设空闲状态动作库（Vidu idle_motion）
@@ -54,7 +54,8 @@
 - 单轮动作约束：`perform_action` 合并 intent 与动作库 library 两种模式；引擎只用 `turnActionTriggered` 约束 `perform_action` 每轮一次，`play_offline_video` / `trigger_reference_image` 不再共享该锁，三类 FC 可同轮同时下发；`turnActionTriggered` 仅在 `reset`、`askText`、`input_audio_buffer.speech_started` 重置，不随 `response.created` 重置。
 - 人设级 FC 注册：`perform_action` 始终注册（描述为空回落 `S2S_DEFAULT_INTENT_ACTION_DESCRIPTION`），`actionLibraryRules` 非空时启用 `mode=library`；`play_offline_video` / `trigger_reference_image` 按规则数组非空注册。动作库不再是独立 FC，动作库规则要求动作 FC 始终有效。
 - `s2s_persona` 的 `intent_action_enabled` / `intent_action_description` 保留兼容，但动作 FC 始终开启；人设编辑表单为「动作 FC（perform_action）」区块，描述为空回落默认；全局设置「每轮动作 function 上限」固定 1 次。
-- Vidu 组件版 `type=10` 是回复文本，仅用于对话文本记录，可不传，不是动作通道；动作只看 `type=9`。FC 结果返回后立即下发 type9，不等 Omini 音频或首句；Vidu 动作渲染时延大于声音时延，提前下发让动作先到位。
+- 不向 Vidu 发送 type=10；Omini 交互日志用 `audio_transcript.delta/done` + `response.done` 输出文本兜底显示真实回复，`audio_transcript.done` 需读取 `transcript` 字段；动作只看 `type=9`，FC 结果返回后立即下发 type9。
+- 现象：Omini 部分用户问题完全无声、交互日志没有数字人文字与 FC。根因：Vidu WS 1006 重连时 `onDisconnected/onReconnected` 清空 `PcmFeeder`，断线窗口内到达的 Qwen 音频被丢弃；同时 `audio_transcript.done` 未读取 `transcript` 字段、`response.done` 未把 output 文本回填为 assistant。修复：重连不再清空 feeder，成功后 `restartPacing()` 继续按实时节奏喂流；`response.done` 文本兜底写 assistant 并记录 outputTypes/文本/FC/音频字节；`buildMetrics` 同时发送 `fedSeconds`/`upstreamSeconds`（服务端字段名）便于诊断。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
 - 体验台左侧为贴顶贴底全高竖屏舞台；右侧自上而下为人设/模型/开始挂断栏、字幕链路面板、底部控制区（文字提问 +「动作测试」，动作测试直接走 `sendActionTest` 发 type9）；全局配置/人设库/会话记录走左侧栏。人设选择器展示形象缩略图，复用 `/api/s2s/avatars` 的 `coverUrl`，封面不可用时回退名称首字。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
