@@ -36,12 +36,19 @@ interface ArchitectureDiagramProps {
   model: ArchitectureModel;
 }
 
-function fitLine(value: string, maxChars: number): string {
+function fitLine(value: string, maxWidth: number): string {
   const normalized = value.replace(/\s+/g, ' ').trim();
-  if (normalized.length <= maxChars) {
-    return normalized;
+  let width = 0;
+  let result = '';
+  for (const char of normalized) {
+    const charWidth = char.charCodeAt(0) > 255 ? 1 : 0.56;
+    if (width + charWidth > maxWidth) {
+      return `${result}…`;
+    }
+    result += char;
+    width += charWidth;
   }
-  return `${normalized.slice(0, Math.max(1, maxChars - 1))}…`;
+  return result;
 }
 
 const PERSONA_LAYOUT: Record<
@@ -70,7 +77,7 @@ const PersonaCard = ({ card }: { card: ArchitecturePersonaCard }) => {
   const stroke = isAvatar ? COLOR.viduStroke : COLOR.personaStroke;
   const exampleLines = card.example
     .split('；')
-    .map((line: string) => fitLine(`例：${line}`, 24));
+    .map((line: string) => fitLine(`例：${line}`, 26));
   const exampleStart = layout.y + 68 + card.lines.length * 19 + 8;
 
   return (
@@ -203,7 +210,7 @@ const OminiRow = ({ row }: { row: ArchitectureOminiRow }) => {
           fontSize={11.2}
           fontWeight={600}
         >
-          {fitLine(`例：${line}`, 36)}
+          {fitLine(`例：${line}`, 38)}
         </text>
       ))}
     </g>
@@ -255,7 +262,7 @@ const ViduPortCard = ({
       fontSize={11}
       fontWeight={600}
     >
-      {port.example}
+      {fitLine(port.example, 24.5)}
     </text>
   </g>
 );
@@ -595,7 +602,7 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
         fontSize={11}
         fontWeight={600}
       >
-        {viduPanel.imageExample}
+          {fitLine(viduPanel.imageExample, 27)}
       </text>
 
       <path
@@ -675,7 +682,7 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
         fontSize={11}
         fontWeight={600}
       >
-        {viduPanel.stageExample}
+          {fitLine(viduPanel.stageExample, 27)}
       </text>
 
       <rect

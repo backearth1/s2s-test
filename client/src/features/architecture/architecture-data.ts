@@ -276,6 +276,40 @@ export function buildArchitectureModel(input: {
   const firstActionRule = actionRuleItems[0];
   const firstOfflineRule = offlineRules[0];
   const firstReferenceRule = referenceRules[0];
+  const voiceName = compactText(persona.voice) || '未配置';
+  const actionExampleParts: string[] = [];
+  if (actionText) {
+    actionExampleParts.push(`intent「${truncate(actionText, 44)}」`);
+  }
+  if (firstActionRule) {
+    actionExampleParts.push(
+      `library「${truncate(firstActionRule.trigger, 40)}」→「${firstActionRule.library}」`,
+    );
+  }
+  const actionExample =
+    actionExampleParts.length > 0
+      ? actionExampleParts.join('；')
+      : 'intentActionDescription=空 · actionLibraryRules=0';
+
+  const specialExampleParts: string[] = [];
+  if (firstOfflineRule) {
+    specialExampleParts.push(
+      `offlineVideos[0]「${truncate(firstOfflineRule.trigger, 40)}」→「${firstOfflineRule.fileName}」`,
+    );
+  }
+  if (firstReferenceRule) {
+    specialExampleParts.push(
+      `referenceImageRules[0]「${truncate(firstReferenceRule.trigger, 40)}」→ ${firstReferenceRule.summary}`,
+    );
+  }
+  const specialExample =
+    specialExampleParts.length > 0
+      ? specialExampleParts.join('；')
+      : 'offlineVideos=0 · referenceImageRules=0';
+  const avatarExample =
+    compactText(persona.avatarId) || compactText(persona.avatarLabel)
+      ? `avatarId=${avatarId} · avatarLabel=${avatarLabel}`
+      : 'avatarId / avatarLabel 为空';
 
   const personaCards: ArchitecturePersonaCard[] = [
     {
@@ -286,8 +320,8 @@ export function buildArchitectureModel(input: {
       lines: voiceLines,
       fullText: personaText || undefined,
       example: personaText
-        ? `用户提问 → Omini 按「${persona.name}」的人设文本回复`
-        : '补充人设文本后自动显示',
+        ? `persona「${truncate(personaText, 48)}」`
+        : 'persona=空 · instructions 暂无可引用内容',
       note: personaText
         ? 'Omini 把它写进 instructions，决定语气和内容。'
         : '当前未配置人设文本；补充后 Omini 的 instructions 会自动更新。',
@@ -299,12 +333,7 @@ export function buildArchitectureModel(input: {
       target: '写进 perform_action',
       lines: actionLines,
       fullText: actionText || undefined,
-      example:
-        firstActionRule
-          ? `用户触发「${truncate(firstActionRule.trigger, 18)}」→ 从「${firstActionRule.library}」随机 1 条`
-          : actionText
-            ? '普通回复 → 按动作描述生成动作'
-            : '补充动作描述后自动显示',
+      example: actionExample,
       note:
         actionRuleItems.length > 0
           ? 'Omini 把动作描述写进工具描述；命中规则时走 library 随机选库。'
@@ -323,11 +352,7 @@ export function buildArchitectureModel(input: {
           ? `参考图：${referenceRules.length} 条（${truncate(firstReferenceRule.trigger, 12)}）`
           : '参考图：未配置',
       ],
-      example: firstOfflineRule
-        ? `用户触发「${truncate(firstOfflineRule.trigger, 18)}」→ 播「${truncate(firstOfflineRule.fileName, 12)}」`
-        : firstReferenceRule
-          ? `用户触发「${truncate(firstReferenceRule.trigger, 18)}」→ ${firstReferenceRule.summary}`
-          : '当前未配置；补充规则后自动显示',
+      example: specialExample,
       note:
         offlineRules.length > 0 || referenceRules.length > 0
           ? '配置后 Omini 才会注册对应 FC；可与动作同轮下发。'
@@ -343,7 +368,7 @@ export function buildArchitectureModel(input: {
         `形象 ID：${avatarId}`,
         '写文本 / 动作时要参考它',
       ],
-      example: `写文本和动作描述时，都按「${avatarLabel}」这个形象来写`,
+      example: avatarExample,
       note: '形象图不写进 Omini；但写人设文本和动作描述时要按这个画面来写。',
     },
   ];
@@ -360,8 +385,8 @@ export function buildArchitectureModel(input: {
       ],
       examples: [
         personaText
-          ? `用户提问 → 按「${persona.name}」人设文本回复`
-          : '补充人设文本后自动更新',
+          ? `instructions ← 「${truncate(personaText, 50)}」`
+          : 'persona=空 · instructions 暂无可引用内容',
       ],
     },
     {
@@ -376,10 +401,12 @@ export function buildArchitectureModel(input: {
         'FC 返回立即发 type9，不等语音',
       ],
       examples: [
-        actionText ? '普通回复 → 按动作描述生成动作' : '动作描述未配置',
+        actionText
+          ? `perform_action.intent「${truncate(actionText, 44)}」`
+          : 'intentActionDescription=空',
         firstActionRule
-          ? `用户触发「${truncate(firstActionRule.trigger, 16)}」→ 「${firstActionRule.library}」随机 1 条`
-          : '动作库规则未配置',
+          ? `perform_action.library「${truncate(firstActionRule.trigger, 40)}」→「${firstActionRule.library}」`
+          : 'actionLibraryRules=0',
       ],
     },
     {
@@ -393,11 +420,11 @@ export function buildArchitectureModel(input: {
       ],
       examples: [
         firstOfflineRule
-          ? `用户触发「${truncate(firstOfflineRule.trigger, 14)}」→ type16 播视频`
-          : '离线视频未配置',
+          ? `offlineVideos[0]「${truncate(firstOfflineRule.trigger, 36)}」→「${firstOfflineRule.fileName}」`
+          : 'offlineVideos=0 → 不注册 play_offline_video',
         firstReferenceRule
-          ? `用户触发「${truncate(firstReferenceRule.trigger, 14)}」→ 下发参考图`
-          : '参考图规则未配置',
+          ? `referenceImageRules[0]「${truncate(firstReferenceRule.trigger, 36)}」→ ${firstReferenceRule.summary}`
+          : 'referenceImageRules=0 → 不注册 trigger_reference_image',
       ],
     },
     {
@@ -409,7 +436,7 @@ export function buildArchitectureModel(input: {
         'FC 结果回传 Omini；动作 / 视频 / 参考图互不清空',
       ],
       examples: [
-        `一轮里同时有「${persona.name}」语音 + type9；命中规则时再叠加 type16 / type11`,
+        `persona=${persona.name}（${personaText.length} 字）· actionLibraryRules=${actionRuleItems.length} · offlineVideos=${offlineRules.length} · referenceImageRules=${referenceRules.length}`,
       ],
     },
   ];
@@ -420,14 +447,14 @@ export function buildArchitectureModel(input: {
       `形象 ID：${avatarId}`,
       '不经过 Omini；写文本 / 动作时要参考',
     ],
-    imageExample: `例：${persona.name} 按这个形象出镜`,
+    imageExample: `例：avatarLabel=${avatarLabel} · ID=${avatarId}`,
     portsTitle: '数字人端口',
     ports: [
       {
         id: 'voice',
         title: '语音端口 · PCM',
         detail: `音色：${compactText(persona.voice) || '未配置'} → 口型 / 声音`,
-        example: `例：${persona.name} 回复语音`,
+        example: `例：voice=${voiceName} → 口型 / 声音`,
       },
       {
         id: 'action',
@@ -436,24 +463,26 @@ export function buildArchitectureModel(input: {
           libraryNames.length > 0
             ? `动作描述 /「${libraryNames[0]}」随机动作`
             : '动作描述 / 动作库随机动作',
-        example:
-          libraryNames.length > 0
-            ? `例：「${libraryNames[0]}」随机 1 条`
-            : '例：按动作描述生成动作',
+        example: firstActionRule
+          ? `例：library「${truncate(firstActionRule.trigger, 36)}」→「${firstActionRule.library}」`
+          : actionText
+            ? `例：intent「${truncate(actionText, 36)}」`
+            : '例：intentActionDescription=空 · actionLibraryRules=0',
       },
       {
         id: 'special',
         title: '特殊端口 · type16 / type11',
         detail: `离线视频 ${offlineRules.length} 条 / 参考图 ${referenceRules.length} 条（仅 S3）`,
-        example:
-          offlineRules.length > 0 || referenceRules.length > 0
-            ? '例：命中规则后下发对应内容'
-            : '例：当前未配置特殊规则',
+        example: firstOfflineRule
+          ? `例：offlineVideos[0]「${truncate(firstOfflineRule.trigger, 18)}」`
+          : firstReferenceRule
+            ? `例：referenceImageRules[0]「${truncate(firstReferenceRule.trigger, 18)}」`
+            : '例：offlineVideos=0',
       },
     ],
     stageTitle: 'ARTC 主舞台',
     stageLine: '画面 + 声音',
-    stageExample: `例：看到 ${persona.name} 边说话边做动作`,
+    stageExample: `例：persona=${persona.name} · avatarLabel=${avatarLabel}`,
     timingNote: '动作先下发',
     timingLines: ['Vidu 动作渲染比声音慢', 'perform_action 返回即发 type9'],
     timingExample: '例：语音刚开口，动作已就位',
@@ -464,12 +493,7 @@ export function buildArchitectureModel(input: {
       id: 'perform-action',
       name: 'perform_action',
       when: '每轮固定存在',
-      example:
-        firstActionRule
-          ? `普通回复 → 按动作描述生成动作；用户触发「${firstActionRule.trigger}」→ 从「${firstActionRule.library}」随机 1 条`
-          : actionText
-            ? '普通回复 → 按动作描述生成动作'
-            : '当前未配置动作描述',
+      example: actionExample,
       logic:
         '每轮必须且只能调用 1 次。intent 模式把动作描述作为工具描述生成本轮动作；library 模式命中动作库规则时按 rule_index 随机选 1 条。FC 返回后立即发 type9，不等语音。',
       viduTitle: 'type=9 动作',
@@ -483,8 +507,8 @@ export function buildArchitectureModel(input: {
       name: 'play_offline_video',
       when: `人设配了离线视频规则才注册；${offlineRules.length > 0 ? `已配置 ${offlineRules.length} 条` : '当前未配置'}`,
       example: firstOfflineRule
-        ? `用户触发「${firstOfflineRule.trigger}」→ 播放「${firstOfflineRule.fileName}」`
-        : '当前未配置：补充离线视频规则后这里会自动显示触发条件和视频',
+        ? `offlineVideos[0]「${firstOfflineRule.trigger}」→「${firstOfflineRule.fileName}」`
+        : 'offlineVideos=0：不注册 play_offline_video，暂无规则可引用',
       logic:
         '按触发条件命中后，按 video_index 取视频签名地址播放整段离线视频；不占用动作，每轮动作仍可同时存在。',
       viduTitle: 'type=16 离线视频',
@@ -495,8 +519,8 @@ export function buildArchitectureModel(input: {
       name: 'trigger_reference_image',
       when: `人设配了参考图规则才注册；仅 Vidu S3；${referenceRules.length > 0 ? `已配置 ${referenceRules.length} 条` : '当前未配置'}`,
       example: firstReferenceRule
-        ? `用户触发「${firstReferenceRule.trigger}」→ 下发${firstReferenceRule.summary}`
-        : '当前未配置：补充参考图规则后这里会自动显示触发条件和参考图',
+        ? `referenceImageRules[0]「${firstReferenceRule.trigger}」→ ${firstReferenceRule.summary}`
+        : 'referenceImageRules=0：不注册 trigger_reference_image，暂无规则可引用',
       logic:
         '按触发条件随机选 1 张参考图，带对应指令发给 Vidu，等 Vidu 确认生效；不占用动作。',
       viduTitle: 'type=11 参考图',
