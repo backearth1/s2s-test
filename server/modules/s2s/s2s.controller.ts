@@ -235,7 +235,7 @@ export class S2sController {
           this.personaService.resolveActionLibraryRules(persona),
           this.personaService.resolveReferenceImageRules(persona),
         ]);
-      const agent = this.qwenService.buildAgentConfig(row, {
+      const agent = this.qwenService.buildAgentConfig({
         ...agentOverrides,
         offlineVideos,
         actionLibraryRules,

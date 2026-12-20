@@ -44,7 +44,7 @@ export const settingsSchema = z.object({
   qwenModel: z.string().min(1, '请填写模型'),
   qwenVoice: z.string().min(1, '请填写音色'),
   qwenTemperature: boundedNumber(0, 1.5, '请输入 0 到 1.5 之间的数值'),
-  actionMaxPerReply: z.enum(['0', '1']),
+  actionMaxPerReply: z.enum(['1']),
   idleMotionEnabled: z.boolean(),
   idleMotionSource: z.enum(S2S_IDLE_MOTION_SOURCES),
   idleMotionInterval: boundedNumber(5, 60, '请输入 5 到 60 秒'),
@@ -71,9 +71,7 @@ export function toFormValues(config: S2SConfigView): SettingsFormValues {
     qwenModel: config.qwenModel,
     qwenVoice: config.qwenVoice,
     qwenTemperature: String(config.qwenTemperature),
-    actionMaxPerReply: String(
-      Math.min(1, Math.max(0, config.actionMaxPerReply)),
-    ) as SettingsFormValues['actionMaxPerReply'],
+    actionMaxPerReply: '1',
     idleMotionEnabled: config.idleMotionEnabled,
     idleMotionSource: S2S_IDLE_MOTION_SOURCES.includes(config.idleMotionSource)
       ? config.idleMotionSource
@@ -97,7 +95,7 @@ export function toUpdateRequest(values: SettingsFormValues): UpdateS2SConfigRequ
     qwenModel: values.qwenModel.trim(),
     qwenVoice: values.qwenVoice.trim(),
     qwenTemperature: Number(values.qwenTemperature),
-    actionMaxPerReply: Number(values.actionMaxPerReply),
+    actionMaxPerReply: 1,
     idleMotionEnabled: values.idleMotionEnabled,
     idleMotionSource: values.idleMotionSource,
     idleMotionInterval: Number(values.idleMotionInterval),

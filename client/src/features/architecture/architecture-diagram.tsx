@@ -113,7 +113,7 @@ const PortCard = ({ x, y, port }: PortCardProps) => (
       x={x}
       y={y}
       width={410}
-      height={136}
+      height={140}
       rx={14}
       fill={COLOR.viduFill}
       stroke={COLOR.viduStroke}
@@ -153,7 +153,7 @@ const PortCard = ({ x, y, port }: PortCardProps) => (
     ))}
     <text
       x={x + 18}
-      y={y + 116}
+      y={y + 118}
       fill={COLOR.warnStroke}
       fontFamily={SANS_FONT}
       fontSize={12}
@@ -170,13 +170,13 @@ interface ArchitectureDiagramProps {
 
 const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
   const inputXs: number[] = [48, 520, 992];
-  const rowYs: number[] = [374, 528, 682, 836, 990];
-  const rowCenters: number[] = rowYs.map((y: number) => y + 68);
+  const rowYs: number[] = [374, 532, 690, 848];
+  const rowCenters: number[] = rowYs.map((y: number) => y + 70);
 
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 1500 1712"
+      viewBox="0 0 1500 1570"
       width="100%"
       role="img"
       aria-labelledby="architecture-diagram-title architecture-diagram-desc"
@@ -185,7 +185,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
     >
       <title id="architecture-diagram-title">S2 + Omini 流程架构图</title>
       <desc id="architecture-diagram-desc">
-        用户输入进入 Omini；人设定义写在 Omini 内部，人设文本决定语音内容，意图动作决定每轮动作，动作库规则、离线视频规则、参考图规则分别触发对应端口；输出再发送到 Vidu 的语音、动作、离线视频与参考图端口。
+        用户输入进入 Omini；人设定义写在 Omini 内部，人设文本决定语音内容，动作 FC perform_action 每轮必须且只能调用一次（intent 生成动作 / library 随机动作库），离线视频与参考图规则独立触发；三类 FC 互不互斥，可同轮同时下发到 Vidu 不同端口。
       </desc>
 
       <defs>
@@ -213,7 +213,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         </marker>
       </defs>
 
-      <rect x="0" y="0" width="1500" height="1712" fill={COLOR.paper} />
+      <rect x="0" y="0" width="1500" height="1570" fill={COLOR.paper} />
 
       <rect
         x="32"
@@ -281,7 +281,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         x="32"
         y="222"
         width="900"
-        height="1040"
+        height="900"
         rx="20"
         fill={COLOR.omniFill}
         stroke={COLOR.omniStroke}
@@ -304,7 +304,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontFamily={SANS_FONT}
         fontSize={13}
       >
-        人设定义写在 Omini 内部：它决定语音内容，也决定四类 FC 的触发与下发端口
+        人设定义写在 Omini 内部：人设文本决定语音，动作 FC 与两类媒体规则各自独立触发
       </text>
 
       <rect
@@ -348,7 +348,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
                 x={56}
                 y={rowY}
                 width={852}
-                height={136}
+                height={140}
                 rx={14}
                 fill={COLOR.personaFill}
                 stroke={COLOR.personaStroke}
@@ -387,7 +387,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
               </text>
               <text
                 x={76}
-                y={rowY + 110}
+                y={rowY + 112}
                 fill={COLOR.personaStroke}
                 fontFamily={SANS_FONT}
                 fontSize={12.5}
@@ -421,7 +421,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <rect
         x="56"
-        y="1144"
+        y="1010"
         width="852"
         height="88"
         rx={14}
@@ -432,7 +432,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <text
         x="76"
-        y="1174"
+        y="1040"
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
         fontSize={15.5}
@@ -442,7 +442,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       </text>
       <text
         x="76"
-        y="1200"
+        y="1066"
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
         fontSize={13}
@@ -451,19 +451,19 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       </text>
       <text
         x="76"
-        y="1222"
+        y="1088"
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
         fontSize={13}
       >
-        本轮已播报时不再 response.create；未播报才续答
+        任意 FC 执行后独立回传；本轮已播报时不再 response.create
       </text>
 
       <rect
         x="1010"
         y="222"
         width="458"
-        height="1040"
+        height="900"
         rx="20"
         fill={COLOR.viduFill}
         stroke={COLOR.viduStroke}
@@ -486,7 +486,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontFamily={SANS_FONT}
         fontSize={13}
       >
-        Omini 出来的内容按类型发送到不同端口
+        Omini 出来的内容按类型发送到不同端口，三类互不互斥
       </text>
 
       {ARCHITECTURE_PERSONA_DRIVEN_PORTS.map(
@@ -502,7 +502,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <rect
         x="1034"
-        y="1144"
+        y="1010"
         width="410"
         height="88"
         rx={14}
@@ -512,35 +512,35 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <text
         x="1052"
-        y="1174"
+        y="1040"
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
         fontSize={15.5}
         fontWeight={650}
       >
-        端口汇总
+        下发关系
       </text>
       <text
         x="1052"
-        y="1200"
+        y="1066"
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
         fontSize={12.5}
       >
-        语音 → 音频轨；其余 → Vidu WS 信令
+        动作 FC / 离线视频 / 参考图互不互斥
       </text>
       <text
         x="1052"
-        y="1222"
+        y="1088"
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
         fontSize={12.5}
       >
-        回执 type=12 / 104 回浏览器引擎
+        可同轮同时下发；语音走音频轨，其余走 WS 信令
       </text>
 
       <path
-        d="M 1010 1188 L 908 1188"
+        d="M 1010 1054 L 908 1054"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={1.8}
@@ -549,7 +549,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <text
         x={934}
-        y={1180}
+        y={1046}
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
         fontSize={11}
@@ -559,7 +559,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <NodeBox
         x={32}
-        y={1302}
+        y={1162}
         w={1436}
         h={88}
         title="Vidu WebSocket 信令"
@@ -573,7 +573,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         lineSize={15}
       />
       <path
-        d="M 1239 1262 L 1239 1302"
+        d="M 1239 1122 L 1239 1162"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -581,7 +581,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <path
-        d="M 750 1390 L 750 1430"
+        d="M 750 1250 L 750 1290"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -589,7 +589,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <NodeBox
         x={360}
-        y={1430}
+        y={1290}
         w={780}
         h={84}
         title="Vidu 数字人组件"
@@ -600,7 +600,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         lineSize={15}
       />
       <path
-        d="M 750 1514 L 750 1554"
+        d="M 750 1374 L 750 1414"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2.2}
@@ -608,7 +608,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
       <NodeBox
         x={360}
-        y={1554}
+        y={1414}
         w={780}
         h={78}
         title="ARTC 主舞台（浏览器播放）"
@@ -620,18 +620,18 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       />
 
       <g>
-        <rect x="48" y="1674" width="16" height="16" rx="4" fill={COLOR.personaFill} stroke={COLOR.personaStroke} />
-        <text x="72" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>人设</text>
-        <rect x="156" y="1674" width="16" height="16" rx="4" fill={COLOR.inputFill} stroke={COLOR.inputStroke} />
-        <text x="180" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>用户输入</text>
-        <rect x="284" y="1674" width="16" height="16" rx="4" fill={COLOR.omniFill} stroke={COLOR.omniStroke} />
-        <text x="308" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini</text>
-        <rect x="384" y="1674" width="16" height="16" rx="4" fill={COLOR.viduFill} stroke={COLOR.viduStroke} />
-        <text x="408" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Vidu 端口 / 渲染</text>
-        <rect x="584" y="1674" width="16" height="16" rx="4" fill={COLOR.fcFill} stroke={COLOR.fcStroke} />
-        <text x="608" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>FC</text>
-        <rect x="674" y="1674" width="16" height="16" rx="4" fill={COLOR.stageFill} stroke={COLOR.stageStroke} />
-        <text x="698" y="1687" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>ARTC 主舞台</text>
+        <rect x="48" y="1534" width="16" height="16" rx="4" fill={COLOR.personaFill} stroke={COLOR.personaStroke} />
+        <text x="72" y="1547" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>人设</text>
+        <rect x="156" y="1534" width="16" height="16" rx="4" fill={COLOR.inputFill} stroke={COLOR.inputStroke} />
+        <text x="180" y="1547" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>用户输入</text>
+        <rect x="284" y="1534" width="16" height="16" rx="4" fill={COLOR.omniFill} stroke={COLOR.omniStroke} />
+        <text x="308" y="1547" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Omini</text>
+        <rect x="384" y="1534" width="16" height="16" rx="4" fill={COLOR.viduFill} stroke={COLOR.viduStroke} />
+        <text x="408" y="1547" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>Vidu 端口 / 渲染</text>
+        <rect x="584" y="1534" width="16" height="16" rx="4" fill={COLOR.fcFill} stroke={COLOR.fcStroke} />
+        <text x="608" y="1547" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>FC</text>
+        <rect x="674" y="1534" width="16" height="16" rx="4" fill={COLOR.stageFill} stroke={COLOR.stageStroke} />
+        <text x="698" y="1547" fill={COLOR.muted} fontFamily={SANS_FONT} fontSize={13}>ARTC 主舞台</text>
       </g>
     </svg>
   );

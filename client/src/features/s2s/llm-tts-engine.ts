@@ -83,12 +83,7 @@ const SENTENCE_END = /[。！？!?…~;；\n]/;
 const IDLE_TIMEOUT_MS = 60_000;
 const ACTION_QUEUE_TIMEOUT_MS = 8_000;
 const MAX_TOOL_ROUNDS = 4;
-const ACTION_TOOL_NAMES = new Set([
-  'perform_action',
-  'play_offline_video',
-  'trigger_action_library',
-  'trigger_reference_image',
-]);
+const ACTION_TOOL_NAME = 'perform_action';
 
 export class LlmTtsSessionEngine {
   private view: S2SSessionView = createInitialView();
@@ -127,7 +122,6 @@ export class LlmTtsSessionEngine {
   private actionMax = 2;
   private turnHasFunctionAction = false;
   private turnHasOfflineVideo = false;
-  private turnHasLibraryAction = false;
   private turnHasReferenceImage = false;
   private turnActionTriggered = false;
   private turnActionToolName = '';
@@ -314,7 +308,6 @@ export class LlmTtsSessionEngine {
     this.actsFired = 0;
     this.turnHasFunctionAction = false;
     this.turnHasOfflineVideo = false;
-    this.turnHasLibraryAction = false;
     this.turnHasReferenceImage = false;
     this.turnActionTriggered = false;
     this.turnActionToolName = '';
@@ -372,7 +365,7 @@ export class LlmTtsSessionEngine {
     this.view.avatarLabel = input.avatarLabel;
     this.view.voice = input.voice;
     this.actionEnabled = input.actionEnabled;
-    this.actionMax = Math.max(0, input.actionMaxPerReply);
+    this.actionMax = Math.max(1, input.actionMaxPerReply);
     this.sessionId = '';
     this.live = false;
     this.failing = false;
@@ -719,21 +712,51 @@ export class LlmTtsSessionEngine {
     }
 
     let result = 'skipped';
-    if (ACTION_TOOL_NAMES.has(name) && this.turnActionTriggered) {
+    if (name === ACTION_TOOL_NAME && this.turnActionTriggered) {
       this.turnHasFunctionAction = true;
       result = `本轮已触发动作 function（${this.turnActionToolName}），跳过 ${name}`;
     } else if (name === 'perform_action') {
       this.turnHasFunctionAction = true;
-      if (this.turnHasOfflineVideo) {
-        result = '本轮已下发离线视频，跳过动作';
-      } else if (this.turnHasLibraryAction) {
-        result = '本轮已触发动作库，跳过动作';
-      } else if (this.turnHasReferenceImage) {
-        result = '本轮已触发参考图，跳过动作';
-      } else {
+      const mode = readString(args, 'mode').trim() || 'intent';
+      if (mode === 'library') {
+        const ruleIndex = resolveRuleIndex(
+          args.rule_index,
+          this.actionLibraryRules.length,
+        );
+        const selected =
+          Number.isInteger(ruleIndex) &&
+          ruleIndex >= 1 &&
+          ruleIndex <= this.actionLibraryRules.length
+            ? this.actionLibraryRules[ruleIndex - 1]
+            : null;
+        if (this.actionLibraryRules.length === 0) {
+          result = '当前人设未配置动作库触发规则';
+        } else if (!selected) {
+          result = `动作库触发规则编号无效，应为 1 到 ${this.actionLibraryRules.length}`;
+        } else if (selected.actions.length === 0) {
+          result = '对应动作库暂无可用动作';
+        } else if (!this.vidu) {
+          result = 'Vidu 信令未连接，无法下发动作库动作';
+        } else {
+          const action =
+            selected.actions[Math.floor(Math.random() * selected.actions.length)];
+          this.markActivity();
+          this.actions += 1;
+          logger.info(
+            `动作库触发 → 规则 ${ruleIndex} · ${selected.libraryName} → ${action}`,
+          );
+          this.pushAction(
+            `动作库已触发 · ${selected.libraryName} → ${action}`,
+          );
+          this.queueAction(action);
+          this.turnActionTriggered = true;
+          this.turnActionToolName = name;
+          result = 'done';
+        }
+      } else if (mode === 'intent') {
         const description = readString(args, 'description').trim();
         if (description.length >= 2 && description.length <= 40) {
-          if (this.actsFired < this.actionMax) {
+          if (this.actsFired < Math.max(1, this.actionMax)) {
             this.actsFired += 1;
             this.actions += 1;
             this.pushAction(`来自 FC · ${description}`);
@@ -748,9 +771,10 @@ export class LlmTtsSessionEngine {
           this.pushSystem(`函数调用参数无效 · ${rawArgs.slice(0, 80)}`);
           result = '动作描述无效';
         }
+      } else {
+        result = '动作模式无效，应为 intent 或 library';
       }
     } else if (name === 'play_offline_video') {
-      this.turnHasFunctionAction = true;
       const videoIndex = resolveRuleIndex(
         args.video_index,
         this.offlineVideos.length,
@@ -761,8 +785,8 @@ export class LlmTtsSessionEngine {
         videoIndex <= this.offlineVideos.length
           ? this.offlineVideos[videoIndex - 1]
           : null;
-      if (this.turnHasReferenceImage) {
-        result = '本轮已触发参考图，跳过离线视频';
+      if (this.turnHasOfflineVideo) {
+        result = '本轮已下发离线视频，跳过重复触发';
       } else if (this.offlineVideos.length === 0) {
         result = '当前人设未配置离线视频';
       } else if (!selected) {
@@ -776,13 +800,9 @@ export class LlmTtsSessionEngine {
             switchVideos: [selected.videoUrl],
           });
           this.turnHasOfflineVideo = true;
-          this.pendingActions = [];
-          this.clearActionTimer();
           this.markActivity();
           logger.info(`离线视频下发 → Vidu type=16 · 规则 ${videoIndex}`);
           this.pushAction(`离线视频已下发 · ${selected.triggerCondition}`);
-          this.turnActionTriggered = true;
-          this.turnActionToolName = name;
           result = 'done';
         } catch (error) {
           logger.warn('离线视频下发失败', error);
@@ -790,51 +810,7 @@ export class LlmTtsSessionEngine {
           result = '离线视频下发失败';
         }
       }
-    } else if (name === 'trigger_action_library') {
-      this.turnHasFunctionAction = true;
-      const ruleIndex = resolveRuleIndex(
-        args.rule_index,
-        this.actionLibraryRules.length,
-      );
-      const selected =
-        Number.isInteger(ruleIndex) &&
-        ruleIndex >= 1 &&
-        ruleIndex <= this.actionLibraryRules.length
-          ? this.actionLibraryRules[ruleIndex - 1]
-          : null;
-      if (this.turnHasLibraryAction) {
-        result = '本轮已触发动作库，跳过重复触发';
-      } else if (this.turnHasOfflineVideo) {
-        result = '本轮已下发离线视频，跳过动作库动作';
-      } else if (this.turnHasReferenceImage) {
-        result = '本轮已触发参考图，跳过动作库动作';
-      } else if (this.actionLibraryRules.length === 0) {
-        result = '当前人设未配置动作库触发规则';
-      } else if (!selected) {
-        result = `动作库触发规则编号无效，应为 1 到 ${this.actionLibraryRules.length}`;
-      } else if (selected.actions.length === 0) {
-        result = '对应动作库暂无可用动作';
-      } else if (!this.vidu) {
-        result = 'Vidu 信令未连接，无法下发动作库动作';
-      } else {
-        const action =
-          selected.actions[Math.floor(Math.random() * selected.actions.length)];
-        this.turnHasLibraryAction = true;
-        this.pendingActions = [];
-        this.clearActionTimer();
-        this.markActivity();
-        this.actions += 1;
-        logger.info(
-          `动作库触发 → 规则 ${ruleIndex} · ${selected.libraryName} → ${action}`,
-        );
-        this.pushAction(`动作库已触发 · ${selected.libraryName} → ${action}`);
-        this.queueAction(action);
-        this.turnActionTriggered = true;
-        this.turnActionToolName = name;
-        result = 'done';
-      }
     } else if (name === 'trigger_reference_image') {
-      this.turnHasFunctionAction = true;
       const ruleIndex = resolveRuleIndex(
         args.rule_index,
         this.referenceImageRules.length,
@@ -847,10 +823,6 @@ export class LlmTtsSessionEngine {
           : null;
       if (this.turnHasReferenceImage) {
         result = '本轮已触发参考图，跳过重复触发';
-      } else if (this.turnHasOfflineVideo) {
-        result = '本轮已下发离线视频，跳过参考图';
-      } else if (this.turnHasLibraryAction) {
-        result = '本轮已触发动作库，跳过参考图';
       } else if (this.referenceImageRules.length === 0) {
         result = '当前人设未配置参考图触发规则';
       } else if (!selected || selected.images.length === 0) {
@@ -861,10 +833,6 @@ export class LlmTtsSessionEngine {
         const candidate =
           selected.images[Math.floor(Math.random() * selected.images.length)];
         this.turnHasReferenceImage = true;
-        this.turnActionTriggered = true;
-        this.turnActionToolName = name;
-        this.pendingActions = [];
-        this.clearActionTimer();
         logger.info(
           `参考图触发 → 规则 ${ruleIndex} · ${selected.kind} · ${candidate.fileName}`,
         );
@@ -895,14 +863,10 @@ export class LlmTtsSessionEngine {
           ]);
           if (!applied) {
             this.turnHasReferenceImage = false;
-            this.turnActionTriggered = false;
-            this.turnActionToolName = '';
           }
           result = applied ? 'done' : '参考图未生效';
         } catch (error) {
           this.turnHasReferenceImage = false;
-          this.turnActionTriggered = false;
-          this.turnActionToolName = '';
           const message =
             error instanceof Error ? error.message : '参考图读取失败';
           logger.warn('参考图触发失败', error);

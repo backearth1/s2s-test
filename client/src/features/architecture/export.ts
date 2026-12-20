@@ -48,7 +48,7 @@ export function serializeArchitectureSvg(svg: SVGSVGElement | null): string {
   }
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', '1500');
-  clone.setAttribute('height', '1712');
+  clone.setAttribute('height', '1570');
   clone.removeAttribute('style');
   return new XMLSerializer().serializeToString(clone);
 }
@@ -66,22 +66,20 @@ const MERMAID_DIAGRAM = `flowchart LR
     subgraph PERSONA["人设 s2s_persona（Omini 内部，不是用户输入）"]
       direction TB
       P1["人设文本 persona<br/>决定语音内容与表达"]
-      P2["意图动作<br/>intentActionEnabled / intentActionDescription<br/>决定每轮对话动作"]
-      P3["动作库规则 actionLibraryRules<br/>特殊动作 → 动作库随机 1 条"]
-      P4["离线视频规则 offlineVideos<br/>特殊要求 → 播放完整视频"]
-      P5["参考图规则 referenceImageRules<br/>特定物品 / 服装 → 参考图"]
+      P2["动作 FC perform_action<br/>intent：每轮动作<br/>library：动作库随机 1 条"]
+      P3["离线视频规则 offlineVideos<br/>特殊要求 → 播放完整视频"]
+      P4["参考图规则 referenceImageRules<br/>特定物品 / 服装 → 参考图"]
     end
-    DECIDE["Qwen-Omni 决策<br/>语音回复 + 四类 FC 调用"]
+    DECIDE["Qwen-Omni 决策<br/>语音回复 + FC 调用（三类互不互斥）"]
     FBRES["FC 工具结果（中间产物）<br/>function_call_output 回传 Omini<br/>不是用户输入"]
   end
 
-  subgraph PORTS["Vidu 数字人端口"]
+  subgraph PORTS["Vidu 数字人端口（三类可同轮同时下发）"]
     direction TB
     V1["语音端口 · 24k PCM<br/>PcmFeeder → Vidu WS 音频"]
-    V2["动作端口 · type=9 动作<br/>真实：从椅子上站起来转了个圈"]
-    V3["动作库端口 · type=9 动作<br/>真实：跳舞 → 跟着节奏左右摇摆身体…"]
-    V4["离线视频端口 · type=16 switch_avatar<br/>当前 5 条人设未配置 offlineVideos"]
-    V5["参考图端口 · type=11 prompt_operation<br/>历史：参考图已生效 · 手持物品"]
+    V2["动作端口 · perform_action<br/>type=9 动作：intent / library"]
+    V3["离线视频端口 · play_offline_video<br/>type=16 switch_avatar"]
+    V4["参考图端口 · trigger_reference_image<br/>type=11 prompt_operation"]
   end
 
   V0["Vidu WebSocket 信令<br/>type=1 conn_init / 5 / 7<br/>type=9 / 11 / 12 / 16 / 104"]
@@ -96,26 +94,22 @@ const MERMAID_DIAGRAM = `flowchart LR
   P2 --> DECIDE
   P3 --> DECIDE
   P4 --> DECIDE
-  P5 --> DECIDE
 
   DECIDE --> V1
   DECIDE --> V2
   DECIDE --> V3
   DECIDE --> V4
-  DECIDE --> V5
 
   V1 --> V0
   V2 --> V0
   V3 --> V0
   V4 --> V0
-  V5 --> V0
   V0 --> R --> A
 
   V1 -. "执行后回传" .-> FBRES
   V2 -. "执行后回传" .-> FBRES
   V3 -. "执行后回传" .-> FBRES
   V4 -. "执行后回传" .-> FBRES
-  V5 -. "执行后回传" .-> FBRES
   FBRES --> DECIDE`;
 
 export function buildArchitectureHtml(svgMarkup: string): string {
@@ -322,7 +316,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     <p class="note">Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。</p>
     <div class="grid grid-3">${inputItems}</div>
 
-    <h2>四类 FC 业务逻辑（真实案例）</h2>
+    <h2>三类 FC 业务逻辑（真实案例）</h2>
     <div class="grid grid-2">${fcCards}</div>
 
     <h2>关键机制</h2>
@@ -362,7 +356,7 @@ export function buildArchitectureMarkdown(): string {
   });
   lines.push('', '> Omini 只接收用户语音、用户文字和可选视频；人设定义在 Omini 内部，不是输入。FC 工具结果是 FC 执行后的中间产物，在引擎里回传 Omini，不放在输入区。', '');
 
-  lines.push('## 四类 FC 业务逻辑（真实案例）', '');
+  lines.push('## 三类 FC 业务逻辑（真实案例）', '');
   ARCHITECTURE_FC_SPECS.forEach((spec: ArchitectureFcSpec, index: number) => {
     lines.push(`### ${index + 1}. \`${spec.name}\``, '');
     lines.push(`- 注册条件：${spec.register}`);

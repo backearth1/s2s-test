@@ -557,34 +557,16 @@ export function ActionSettingsSection({ control }: SectionProps) {
       <SectionHeader
         icon={SlidersHorizontal}
         title="动作与缓冲"
-        description="意图动作是否注册 perform_action 由人设里的开关和描述控制；每轮对话最多触发 1 个动作类 function call（意图动作 / 动作库 / 离线视频 / 参考图共用）。"
+        description="动作 FC 已合并为 perform_action：intent 模式生成每轮动作，library 模式命中动作库规则后随机下发。离线视频、参考图与动作 FC 互不互斥，可同轮同时下发。"
       />
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField
-            control={control}
-            name="actionMaxPerReply"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>每轮动作 function 上限</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="0">0 次（不注册意图动作）</SelectItem>
-                    <SelectItem value="1">1 次</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormDescription>
-                  多个动作类工具同时命中时，只执行最先成功的一个。
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2.5">
+            <div className="text-[12px] font-medium">每轮动作 function 上限</div>
+            <div className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+              固定 1 次：每轮必须且只能调用一次 perform_action。
+            </div>
+          </div>
           <FormField
             control={control}
             name="jitterMs"

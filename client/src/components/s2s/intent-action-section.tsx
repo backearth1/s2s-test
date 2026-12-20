@@ -9,7 +9,6 @@ import {
   FormLabel,
   FormMessage,
 } from '@client/src/components/ui/form';
-import { Switch } from '@client/src/components/ui/switch';
 import { Textarea } from '@client/src/components/ui/textarea';
 import type { PersonaFormValues } from '@client/src/features/s2s/persona-schema';
 
@@ -22,39 +21,16 @@ export function IntentActionSection({
   form,
   disabled,
 }: IntentActionSectionProps) {
-  const enabled = form.watch('intentActionEnabled');
-
   return (
     <div className="space-y-3 rounded-md border border-border/70 bg-muted/20 p-3.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-1.5 text-[12px] font-medium">
-            <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            意图动作（function call）
-          </div>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-            默认开启并已预填通用描述，可按需修改或关闭；开启且描述非空时才会注册 perform_action，关闭或描述为空时不会注册。
-          </p>
+      <div>
+        <div className="flex items-center gap-1.5 text-[12px] font-medium">
+          <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          动作 FC（perform_action）
         </div>
-        <FormField
-          control={form.control}
-          name="intentActionEnabled"
-          render={({ field }) => (
-            <FormItem className="flex items-center gap-2 space-y-0">
-              <FormLabel className="text-[12px] font-normal text-muted-foreground">
-                开启
-              </FormLabel>
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={disabled}
-                  aria-label="开启意图动作 function call"
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+          每轮对话必须且只能调用一次 perform_action；普通回复用 intent 模式生成动作，命中动作库规则时用 library 模式随机下发。
+        </p>
       </div>
 
       <FormField
@@ -69,12 +45,12 @@ export function IntentActionSection({
                 rows={4}
                 maxLength={2000}
                 disabled={disabled}
-                placeholder="例如：每次回复都评估是否配合一个可见的上半身动作；回复适合问候、强调、邀请、思考、惊喜、安慰、指向、比心、挥手、点头等动作时必须调用 perform_action，参数是一句 10 至 40 字的具体动作描述。"
+                placeholder="例如：每次回复都必须调用 perform_action，普通回复用 mode=intent，参数是一句 10 至 40 字的具体动作描述；命中动作库规则时用 mode=library 和 rule_index。"
                 className="min-h-[120px] resize-y"
               />
             </FormControl>
             <FormDescription>
-              这段文字会作为 perform_action 的工具描述和动作规则；{enabled ? '当前已开启' : '当前已关闭'}。每轮对话最多只执行一个动作类 function call。
+              这段文字会作为 perform_action 的工具描述和 intent 模式动作规则；动作库规则作为同一 FC 的 library 模式。每轮必须且只能调用一次。
             </FormDescription>
             <FormMessage />
           </FormItem>

@@ -110,12 +110,12 @@ const ArchitecturePage = () => {
           <div>
             <div className="text-[14px] font-medium">交互流程图</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">
-              用户输入 → Omini 内部人设决策 → 语音 / 四类端口 → Vidu 控制 → 数字人渲染
+              用户输入 → Omini 内部人设决策 → 语音 / 三类 FC 端口 → Vidu 控制 → 数字人渲染
             </div>
           </div>
           <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-status-ok" aria-hidden="true" />
-            单轮动作锁：每轮仅 1 个动作类 FC 生效
+            动作 FC 每轮 1 次；动作 / 离线视频 / 参考图互不互斥
           </div>
         </div>
         <div className="overflow-x-auto bg-[#fbfaf6] p-2">
@@ -161,10 +161,10 @@ const ArchitecturePage = () => {
       <section>
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">
-            四类 FC 业务逻辑（真实案例）
+            三类 FC 业务逻辑（真实案例）
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            只注册人设里明确配置的 FC；案例取自当前项目的人设、动作库、图集和历史会话，未配置的类别如实标注。
+            perform_action 已合并意图动作与动作库两种模式，每轮必须且只能调用一次；离线视频、参考图与动作 FC 互不互斥，可同轮同时下发。案例取自当前项目的人设、动作库、图集和历史会话。
           </p>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
@@ -297,7 +297,7 @@ const ArchitecturePage = () => {
       </section>
 
       <footer className="rounded-lg border border-dashed border-border px-4 py-3 text-[11px] text-muted-foreground">
-        导出文件包含「{ARCHITECTURE_TITLE}」流程图、四类 FC 业务逻辑与真实案例、关键机制、启动链路与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
+        导出文件包含「{ARCHITECTURE_TITLE}」流程图、三类 FC 业务逻辑与真实案例、关键机制、启动链路与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
       </footer>
     </div>
   );

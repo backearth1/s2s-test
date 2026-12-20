@@ -200,7 +200,7 @@ export class S2sConfigService {
       qwenTemperature: Number(row.qwenTemperature ?? 0.2),
       persona: row.persona ?? '',
       actionEnabled: row.actionEnabled,
-      actionMaxPerReply: row.actionMaxPerReply,
+      actionMaxPerReply: 1,
       idleMotionEnabled: row.idleMotionEnabled,
       idleMotionSource: isS2SIdleMotionSource(row.idleMotionSource)
         ? row.idleMotionSource
@@ -312,7 +312,10 @@ export class S2sConfigService {
       basePatch.actionEnabled = dto.actionEnabled;
     }
     if (dto.actionMaxPerReply !== undefined) {
-      basePatch.actionMaxPerReply = dto.actionMaxPerReply;
+      if (dto.actionMaxPerReply !== 1) {
+        throw new BadRequestException('每轮必须且只能执行 1 个动作，actionMaxPerReply 固定为 1');
+      }
+      basePatch.actionMaxPerReply = 1;
     }
     if (dto.idleMotionEnabled !== undefined) {
       basePatch.idleMotionEnabled = dto.idleMotionEnabled;

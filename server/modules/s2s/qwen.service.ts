@@ -8,6 +8,7 @@ import { FileService } from '@lark-apaas/fullstack-nestjs-core';
 
 import {
   QWEN_SYSTEM_VOICES,
+  S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
   S2S_REFERENCE_KIND_LABELS,
   type CloneS2SVoiceRequest,
   type CloneS2SVoiceResponse,
@@ -27,49 +28,41 @@ const FORMAT_RULE_BASE =
   '【输出格式铁律（最高优先级）】你的每一句话都会直接变成语音说给对方听，回复必须是纯口语：严禁出现括号、星号、表情符号。不要在文字或语音里描述动作或表情。特别禁止用「我慢慢……给你看」这类口播动作代替工具调用。';
 
 const FORMAT_RULE_ACTION =
-  '需要动作时唯一方式是调用 perform_action，这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
+  '每轮回复必须调用一次 perform_action（mode=intent 或 mode=library），这条禁令不适用于工具调用，不要因为这条规则跳过工具调用。';
 
 const ACTION_SPEECH_BAN =
-  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等。需要动作时只能先调用 perform_action；口语只回应内容和情绪，不复述动作。用户要求动作时，必须先调用 perform_action，再说话，禁止用口播代替。';
+  '【动作口播禁令（最高优先级，覆盖人设）】任何情况下都不要在语音或字幕里说出、描述、暗示身体动作或表情，包括“我慢慢……给你看”“我凑近你”“我挥挥手”等。每轮必须调用一次 perform_action；口语只回应内容和情绪，不复述动作。用户要求动作时，必须先调用 perform_action，再说话，禁止用口播代替。';
 
-const NO_ACTION_RULE =
-  '【动作】当前未开放通用动作生成能力，不要自行执行或描述身体动作或表情；如已提供其他工具，按对应工具说明调用，不要用语音替代工具调用。';
-
-const actionRule = (description: string): string =>
-  `【意图动作】${description}
-每轮用户对话最多调用 1 次 perform_action；动作只能通过 perform_action 下发，参数是一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；严禁在文字或语音里用括号、星号描述动作。用户明确提出动作请求时，必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。`;
-
-const offlineVideoRule = (
-  videos: S2SOfflineVideoConfig[],
-  actionAvoid: string,
+const actionRule = (
+  description: string,
+  libraryRules: S2SActionLibraryRuleConfig[],
 ): string => {
-  const rules = videos
-    .map((video, index) => `${index + 1}. ${video.triggerCondition}`)
-    .join('\n');
-  return `【离线视频】你配置了以下离线视频触发规则：
-${rules}
-当用户的问题满足任意一条触发条件时，必须调用 play_offline_video，并把 video_index 设为对应规则编号（从 1 开始）；每次只播放一个最匹配的视频。调用后系统会把直播画面切换为该离线视频播放；${actionAvoid}。工具返回后，用一句简短口语回应用户即可。`;
-};
-
-const actionLibraryRule = (
-  rules: S2SActionLibraryRuleConfig[],
-  actionAvoid: string,
-): string => {
-  const summaries = rules
+  const common = `【动作 FC】${description}
+每轮用户对话必须且只能调用 1 次 perform_action；动作只能通过 perform_action 下发；严禁在文字或语音里用括号、星号描述动作。用户明确提出动作请求时，必须先调用 perform_action，再生成口语回复；只说话不调用会被系统拦截。
+- mode="intent"：普通回复使用，description 填一句 10 至 40 字的具体动作描述，语言必须和这轮回复一致；
+- mode="library"：命中动作库触发条件时使用，rule_index 填对应规则编号，系统会从对应动作库随机选择 1 条动作下发。`;
+  if (libraryRules.length === 0) {
+    return `${common}\n当前未配置动作库规则，只能使用 mode="intent"。`;
+  }
+  const summaries = libraryRules
     .map(
       (rule, index) =>
         `${index + 1}. ${rule.triggerCondition}（动作库：${rule.libraryName}，${rule.actions.length} 条动作）`,
     )
     .join('\n');
-  return `【动作库触发】你配置了以下动作库触发规则：
-${summaries}
-当用户的问题满足任意一条触发条件时，必须调用 trigger_action_library，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。系统会从对应动作库中随机选择一条动作并下发给数字人；${actionAvoid}。工具返回后，用一句简短口语回应用户即可。`;
+  return `${common}\n【动作库触发规则】\n${summaries}\n当用户问题满足任意一条动作库触发条件时，必须使用 mode="library" 并设置 rule_index；每次只选最匹配的一条。`;
 };
 
-const referenceImageRule = (
-  rules: S2SReferenceImageRuleConfig[],
-  actionAvoid: string,
-): string => {
+const offlineVideoRule = (videos: S2SOfflineVideoConfig[]): string => {
+  const rules = videos
+    .map((video, index) => `${index + 1}. ${video.triggerCondition}`)
+    .join('\n');
+  return `【离线视频】你配置了以下离线视频触发规则：
+${rules}
+当用户的问题满足任意一条触发条件时，必须调用 play_offline_video，并把 video_index 设为对应规则编号（从 1 开始）；每次只播放一个最匹配的视频。调用后系统会把直播画面切换为该离线视频播放；本工具与动作 FC、参考图互不互斥，可在同一轮同时下发。工具返回后，用一句简短口语回应用户即可。`;
+};
+
+const referenceImageRule = (rules: S2SReferenceImageRuleConfig[]): string => {
   const summaries = rules
     .map(
       (rule, index) =>
@@ -78,7 +71,7 @@ const referenceImageRule = (
     .join('\n');
   return `【参考图触发】你配置了以下参考图触发规则：
 ${summaries}
-当用户的问题满足任意一条触发条件时，必须调用 trigger_reference_image，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。调用后系统会从该规则对应分类的候选参考图中随机选择一张并切换数字人参考图；${actionAvoid}。工具返回后，用一句简短口语回应用户即可。`;
+当用户的问题满足任意一条触发条件时，必须调用 trigger_reference_image，并把 rule_index 设为对应规则编号（从 1 开始）；每次只选择一个最匹配的规则。调用后系统会从该规则对应分类的候选参考图中随机选择一张并切换数字人参考图；本工具与动作 FC、离线视频互不互斥，可在同一轮同时下发。工具返回后，用一句简短口语回应用户即可。`;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -125,64 +118,67 @@ export class QwenService {
 
   constructor(private readonly fileService: FileService) {}
 
-  buildAgentConfig(
-    row: S2SConfigRow,
-    overrides: {
-      persona?: string;
-      intentActionEnabled?: boolean;
-      intentActionDescription?: string;
-      offlineVideos?: S2SOfflineVideoConfig[];
-      actionLibraryRules?: S2SActionLibraryRuleConfig[];
-      referenceImageRules?: S2SReferenceImageRuleConfig[];
-    } = {},
-  ): { instructions: string; tools: QwenToolDefinition[] } {
+  buildAgentConfig(overrides: {
+    persona?: string;
+    intentActionEnabled?: boolean;
+    intentActionDescription?: string;
+    offlineVideos?: S2SOfflineVideoConfig[];
+    actionLibraryRules?: S2SActionLibraryRuleConfig[];
+    referenceImageRules?: S2SReferenceImageRuleConfig[];
+  } = {}): { instructions: string; tools: QwenToolDefinition[] } {
     const persona = (overrides.persona ?? '').trim();
-    const maxPerReply = row.actionMaxPerReply;
-    const intentActionDescription = (
-      overrides.intentActionDescription ?? ''
-    ).trim();
-    const tools: QwenToolDefinition[] = [];
-    const actionToolNames: string[] = [];
-    const actionRegistered =
-      overrides.intentActionEnabled === true &&
-      intentActionDescription.length > 0 &&
-      maxPerReply > 0;
-    const actionAvoid = actionRegistered
-      ? '不要再用 perform_action 描述同一个动作'
-      : '不要再用语音或字幕描述同一个动作';
-    const sections: string[] = [
-      actionRegistered
-        ? `${FORMAT_RULE_BASE}${FORMAT_RULE_ACTION}`
-        : FORMAT_RULE_BASE,
-    ];
-
-    if (actionRegistered) {
-      actionToolNames.push('perform_action');
-      sections.push(actionRule(intentActionDescription));
-      tools.push({
-        type: 'function',
-        function: {
-          name: 'perform_action',
-          description: intentActionDescription,
-          parameters: {
-            type: 'object',
-            properties: {
-              description: {
-                type: 'string',
-                description:
-                  '一句具体的动作描述，10 至 40 字，语言与当前回复一致；明确身体部位和动作，并与这句话的意思对应，如「朝镜头挥挥手」。',
-              },
-            },
-            required: ['description'],
-          },
-        },
-      });
-    }
-
+    const intentActionDescription =
+      (overrides.intentActionDescription ?? '').trim() ||
+      S2S_DEFAULT_INTENT_ACTION_DESCRIPTION;
     const offlineVideos = overrides.offlineVideos ?? [];
+    const actionLibraryRules = overrides.actionLibraryRules ?? [];
+    const referenceImageRules = overrides.referenceImageRules ?? [];
+    const tools: QwenToolDefinition[] = [];
+    const sections: string[] = [`${FORMAT_RULE_BASE}${FORMAT_RULE_ACTION}`];
+
+    const actionProperties: Record<string, unknown> = {
+      mode: {
+        type: 'string',
+        enum: actionLibraryRules.length > 0 ? ['intent', 'library'] : ['intent'],
+        description:
+          actionLibraryRules.length > 0
+            ? '动作模式：普通回复用 intent；命中动作库触发条件用 library'
+            : '动作模式：固定 intent',
+      },
+      description: {
+        type: 'string',
+        description:
+          'mode=intent 时必填：一句具体的动作描述，10 至 40 字，语言与当前回复一致；明确身体部位和动作，并与这句话的意思对应，如「朝镜头挥挥手」。',
+      },
+    };
+    if (actionLibraryRules.length > 0) {
+      actionProperties.rule_index = {
+        type: 'integer',
+        description:
+          'mode=library 时必填：命中的动作库触发规则编号（从 1 开始），对应动作规则中列出的规则序号。',
+        minimum: 1,
+        maximum: actionLibraryRules.length,
+      };
+    }
+    tools.push({
+      type: 'function',
+      function: {
+        name: 'perform_action',
+        description: intentActionDescription,
+        parameters: {
+          type: 'object',
+          properties: actionProperties,
+          required:
+            actionLibraryRules.length > 0
+              ? ['mode']
+              : ['mode', 'description'],
+        },
+      },
+    });
+    sections.push(actionRule(intentActionDescription, actionLibraryRules));
+
     if (offlineVideos.length > 0) {
-      actionToolNames.push('play_offline_video');
-      sections.push(offlineVideoRule(offlineVideos, actionAvoid));
+      sections.push(offlineVideoRule(offlineVideos));
       const ruleSummary = offlineVideos
         .map((video, index) => `${index + 1}. ${video.triggerCondition}`)
         .join('；');
@@ -191,7 +187,7 @@ export class QwenService {
         function: {
           name: 'play_offline_video',
           description:
-            `当用户的问题满足以下任一触发条件时调用，立即将数字人直播画面切换为对应离线视频播放：${ruleSummary}。触发后${actionAvoid}。`,
+            `当用户的问题满足以下任一触发条件时调用，立即将数字人直播画面切换为对应离线视频播放：${ruleSummary}。本工具与动作 FC、参考图互不互斥，可在同一轮同时下发。`,
           parameters: {
             type: 'object',
             properties: {
@@ -209,43 +205,8 @@ export class QwenService {
       });
     }
 
-    const actionLibraryRules = overrides.actionLibraryRules ?? [];
-    if (actionLibraryRules.length > 0) {
-      actionToolNames.push('trigger_action_library');
-      sections.push(actionLibraryRule(actionLibraryRules, actionAvoid));
-      const ruleSummary = actionLibraryRules
-        .map(
-          (rule, index) =>
-            `${index + 1}. ${rule.triggerCondition}（${rule.libraryName}）`,
-        )
-        .join('；');
-      tools.push({
-        type: 'function',
-        function: {
-          name: 'trigger_action_library',
-          description:
-            `当用户的问题满足以下任一触发条件时调用，从对应动作库随机下发一条动作：${ruleSummary}。触发后${actionAvoid}。`,
-          parameters: {
-            type: 'object',
-            properties: {
-              rule_index: {
-                type: 'integer',
-                description:
-                  '命中的触发规则编号（从 1 开始），对应工具描述中列出的规则序号。',
-                minimum: 1,
-                maximum: actionLibraryRules.length,
-              },
-            },
-            required: ['rule_index'],
-          },
-        },
-      });
-    }
-
-    const referenceImageRules = overrides.referenceImageRules ?? [];
     if (referenceImageRules.length > 0) {
-      actionToolNames.push('trigger_reference_image');
-      sections.push(referenceImageRule(referenceImageRules, actionAvoid));
+      sections.push(referenceImageRule(referenceImageRules));
       const ruleSummary = referenceImageRules
         .map(
           (rule, index) =>
@@ -257,7 +218,7 @@ export class QwenService {
         function: {
           name: 'trigger_reference_image',
           description:
-            `当用户的问题满足以下任一触发条件时调用，将数字人的参考图切换为对应预设图片（有多张候选时随机选一张）：${ruleSummary}。触发后${actionAvoid}。`,
+            `当用户的问题满足以下任一触发条件时调用，将数字人的参考图切换为对应预设图片（有多张候选时随机选一张）：${ruleSummary}。本工具与动作 FC、离线视频互不互斥，可在同一轮同时下发。`,
           parameters: {
             type: 'object',
             properties: {
@@ -275,16 +236,10 @@ export class QwenService {
       });
     }
 
-    if (actionToolNames.length > 0) {
-      sections.push(
-        `【单轮动作约束】每轮用户对话只能触发一个动作类工具（${actionToolNames.join('、')} 之一），且最多调用一次；如果多个工具都可能匹配，只选择最匹配的一个，禁止在同一轮同时调用多个动作类工具。`,
-      );
-    }
-
     if (persona) {
       sections.push(persona);
     }
-    sections.push(actionRegistered ? ACTION_SPEECH_BAN : NO_ACTION_RULE);
+    sections.push(ACTION_SPEECH_BAN);
     return { instructions: sections.join('\n\n'), tools };
   }
 
@@ -300,7 +255,7 @@ export class QwenService {
       referenceImageRules?: S2SReferenceImageRuleConfig[];
     } = {},
   ): QwenRealtimeConfig {
-    const agent = this.buildAgentConfig(row, overrides);
+    const agent = this.buildAgentConfig(overrides);
     const supportsVideoCompaction = row.qwenModel.startsWith('qwen3.8');
     return {
       model: row.qwenModel,

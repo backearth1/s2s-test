@@ -132,7 +132,7 @@ function PersonaCard({
         <div className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
           <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="line-clamp-2">
-            意图动作 · {persona.intentActionDescription || '未填写描述'}
+            动作 FC · {persona.intentActionDescription || '未填写描述'}
           </span>
         </div>
       ) : null}
@@ -178,7 +178,7 @@ function PersonaCard({
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">
-                    动作库 {index + 1} · {library?.name ?? '已删除的动作库'}
+                    动作库规则 {index + 1} · {library?.name ?? '已删除的动作库'}
                   </span>
                 </div>
                 <p className="line-clamp-2 text-[11px] text-muted-foreground">

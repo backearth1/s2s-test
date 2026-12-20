@@ -61,8 +61,8 @@ export function ActionLibraryRuleList({
             动作库触发
           </div>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-            可配置多组「触发条件 + 动作库」。用户问题命中任意一条时，Qwen 会调用
-            trigger_action_library，从对应动作库中随机下发一条动作。
+            可配置多组「触发条件 + 动作库」。用户问题命中任意一条时，Qwen 会在同一个
+            perform_action 里使用 mode="library" 和 rule_index，从对应动作库中随机下发一条动作。
           </p>
         </div>
         <Button

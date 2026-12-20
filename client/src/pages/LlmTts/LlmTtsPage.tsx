@@ -120,10 +120,8 @@ const LlmTtsPage = () => {
         persona: selectedPersona.persona.trim() || undefined,
         viduModel,
         jitterMs: config.jitterMs,
-        actionEnabled:
-          selectedPersona.intentActionEnabled &&
-          selectedPersona.intentActionDescription.trim().length > 0,
-        actionMaxPerReply: config.actionMaxPerReply,
+        actionEnabled: true,
+        actionMaxPerReply: 1,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '会话启动失败');

@@ -202,8 +202,8 @@ export class UpdateS2SConfigDto implements UpdateS2SConfigRequest {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(0)
-  @Max(4)
+  @Min(1)
+  @Max(1)
   actionMaxPerReply?: number;
 
   @IsOptional()

@@ -51,16 +51,16 @@
 - `session.update` 必须通过服务端下发的 `txt` DataChannel；工具结果用 `conversation.item.create` + `response.create` 续答；用户语音转写用 `qwen3-asr-flash-realtime`。
 - 摄像头默认关闭；会话建立时先用隐藏 canvas 占位轨协商视频 m-line 并立即 `replaceTrack(null)`，会话中用同一 sender `replaceTrack(cameraTrack)`/`null` 开关，不重建会话。
 - 动作主链：`perform_action` function call → `ViduSignaling.sendAction`（type=9，`text_msg.content`）；文本括号标签只清洗字幕，不派发动作；本地待机随机动作已移除。
-- 单轮单动作硬约束：引擎用 `turnActionTriggered` / `turnActionToolName` 在首个成功动作类 function call 后置位，同轮后续 `perform_action` / `play_offline_video` / `trigger_action_library` / `trigger_reference_image` 一律返回跳过；仅在 `reset`、`askText`、`input_audio_buffer.speech_started` 重置，不随 `response.created` 重置。Qwen prompt 同步追加「单轮动作约束」。
-- 人设级 FC 注册：Omni 只注册人设明确配置的 FC。`play_offline_video` / `trigger_action_library` / `trigger_reference_image` 按规则数组非空注册；`perform_action` 仅当人设 `intentActionEnabled=true` 且 `intentActionDescription` 非空（且全局 `actionMaxPerReply>0`）时注册，工具描述与动作规则直接取人设描述。未注册时提示词与其他工具描述都不提 `perform_action`。人设默认开启并预填 `S2S_DEFAULT_INTENT_ACTION_DESCRIPTION`，存量空描述人设已回填。
-- `s2s_persona` 新增 `intent_action_enabled` / `intent_action_description`（默认 true + 默认描述）；人设编辑表单「意图动作（function call）」区块配置，开启时描述必填；全局设置已移除「允许模型触发动作」开关，每轮动作 function 上限只提供 0/1（0 不注册意图动作，1 默认），配合引擎单轮单动作硬约束。
+- 单轮动作约束：`perform_action` 合并 intent 与动作库 library 两种模式；引擎只用 `turnActionTriggered` 约束 `perform_action` 每轮一次，`play_offline_video` / `trigger_reference_image` 不再共享该锁，三类 FC 可同轮同时下发；`turnActionTriggered` 仅在 `reset`、`askText`、`input_audio_buffer.speech_started` 重置，不随 `response.created` 重置。
+- 人设级 FC 注册：`perform_action` 始终注册（描述为空回落 `S2S_DEFAULT_INTENT_ACTION_DESCRIPTION`），`actionLibraryRules` 非空时启用 `mode=library`；`play_offline_video` / `trigger_reference_image` 按规则数组非空注册。动作库不再是独立 FC，动作库规则要求动作 FC 始终有效。
+- `s2s_persona` 的 `intent_action_enabled` / `intent_action_description` 保留兼容，但动作 FC 始终开启；人设编辑表单为「动作 FC（perform_action）」区块，描述为空回落默认；全局设置「每轮动作 function 上限」固定 1 次。
 - Vidu 组件版 `type=10` 是回复文本，仅用于对话文本记录，可不传，不是动作通道；动作只看 `type=9`。动作在首帧音频或首段文本后下发，别在开口前发。
 - 前端动作可见性：收到 `perform_action` 时插入 `tone:'action'` 的「来自 FC · 描述」；`type=9` 发送成功后再插入「type=9 已下发 · 描述」，用于区分模型发 FC 与真正下发 Vidu。
 - 体验台左侧为贴顶贴底全高竖屏舞台；右侧自上而下为人设/模型/开始挂断栏、字幕链路面板、底部控制区（文字提问 +「动作测试」，动作测试直接走 `sendActionTest` 发 type9）；全局配置/人设库/会话记录走左侧栏。人设选择器展示形象缩略图，复用 `/api/s2s/avatars` 的 `coverUrl`，封面不可用时回退名称首字。
 - Vidu 会话 60 秒无用户语音/文字/动作且数字人未说话时，引擎自动 `stop('idle_timeout')`：发送 type5、释放 ARTC，并提示「60 秒无交互，已自动断开」。
 - 舞台上不要放 `.stage-frame::after` 这类内描边叠框，视频画面只保留外层容器边框。
 - 人设编辑弹窗的表单内非提交按钮（如 AvatarPicker 的展开形象库/刷新）必须显式 `type="button"`；缺省会默认 submit 触发表单提交并关闭弹窗。
-- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、`intentActionEnabled`/`intentActionDescription`、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）、`actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）及 `referenceImageRules`（JSONB：triggerCondition+kind+referenceImageIds，字段 `reference_image_rules`，kind=garment/object/background 对应衣服/手持物品/背景；表单按三类分组，衣服/背景可多选、手持物品仅单选；会话快照按规则返回 `images[]` 候选，触发时浏览器随机选一张下发）；Qwen 注册 `play_offline_video(video_index)` FC、`trigger_action_library(rule_index)` FC 与 `trigger_reference_image(rule_index)` FC。两类触发命中后均清空本轮待发 perform_action 队列，同轮抑制 perform_action、其它触发，重复触发只执行一次；动作库触发独立于意图动作开关与全局 actionMaxPerReply。体验台默认选中人设列表第一项，选择人设后形象（缺名称用形象ID）/音色/人设文本/规则只取该人设，不回退全局配置；人设不存在报错。全局设置不再有全局默认人设选项，内置「小夏」已删除；温度、动作、喂流继续读 `s2s_config`（数字人模型除外）。
+- 人设库独立表 `s2s_persona` + `/personas`：每条保存 name/avatarId/avatarLabel/voice/persona、`intentActionEnabled`/`intentActionDescription`、多组 `offlineVideos`（JSONB：triggerCondition+bucketId+filePath+fileName）、`actionLibraryRules`（JSONB：triggerCondition+actionLibraryId，字段 `action_library_rules`）及 `referenceImageRules`（JSONB：triggerCondition+kind+referenceImageIds，字段 `reference_image_rules`，kind=garment/object/background 对应衣服/手持物品/背景；表单按三类分组，衣服/背景可多选、手持物品仅单选；会话快照按规则返回 `images[]` 候选，触发时浏览器随机选一张下发）；Qwen 注册 `perform_action(mode, description, rule_index)`、`play_offline_video(video_index)` 与 `trigger_reference_image(rule_index)`；动作库规则合并进 `perform_action` 的 `library` 模式。动作 FC、离线视频、参考图互不互斥，可同轮同时下发；动作 FC 每轮必须且只能调用一次。体验台默认选中人设列表第一项，选择人设后形象（缺名称用形象ID）/音色/人设文本/规则只取该人设，不回退全局配置；人设不存在报错。全局设置不再有全局默认人设选项，内置「小夏」已删除；温度、动作、喂流继续读 `s2s_config`（数字人模型除外）。
 
 ## Omini 回复重复播报 / 通话记录 assistant 重复
 
@@ -72,9 +72,9 @@
 
 - 现象：对话框没有动作卡，会话 `actionCount=0`，日志无 `function call` / `type=9`，但语音字幕含“我慢慢…给你看”这类动作描述。
 - 根因：模型这一轮直接口播动作，没有触发 function call；工具注册、解析与 type9 链路本身可用（历史会话有成功记录）。
-- 修复：动作只由 Omni function call 触发，已删除用户文本意图兜底；人设未开启意图动作、描述为空或 `actionMaxPerReply=0` 时不注册 perform_action，提示词也不出现调用要求；注册时 prompt 在人设后追加「动作口播禁令」，纯口播仍提示「口播动作已拦截」。Qwen Realtime 没有 `tool_choice`，无法强制工具调用；温度降到 0.2 降低随机性。
+- 修复：动作只由 Omni function call 触发，已删除用户文本意图兜底；`perform_action` 始终注册并强制每轮调用一次（描述为空回落默认）；prompt 在人设后追加「动作口播禁令」，纯口播仍提示「口播动作已拦截」。Qwen Realtime 没有 `tool_choice`，协议层无法强制工具调用；温度降到 0.2 降低随机性。
 - Qwen Realtime `session.update` 用顶层 `input_audio_format`/`output_audio_format`（QwenCloud 为 `pcm`），不要用 OpenAI 嵌套 `audio.input.format`；格式错会导致 `tools` 整包不生效。
-- 动作提示词：注册 `perform_action` 时格式规则才豁免动作禁令并追加动作口播禁令，工具描述与动作规则使用人设 `intentActionDescription`；未注册时改为不做也不描述动作，其他规则工具描述不提 perform_action。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
+- 动作提示词：`perform_action` 始终注册，工具描述与 intent 动作规则使用人设 `intentActionDescription`；instructions 明确每轮必须且只能调用一次，`mode=intent` 生成动作描述，`mode=library` 命中动作库规则随机下发；离线视频/参考图工具说明明确与动作 FC 互不互斥。解析兜底 `response.function_call_arguments.done`、`response.output_item.done`、`response.done.response.output`。
 - 舞台按 ARTC `videoWidth/videoHeight` 自适应：竖屏用高度预算限制 `max-height` 并按比例收窄居中，避免 16:9 容器裁切/撑满。
 - 形象封面：`GET /live/v1/avatars` 返回 `image_uri`（S3 签名 URL，24h 有效），不是 `cover_url`；未映射会导致配置页只有名字首字。前端四列缩略图，加载中/失败都保留首字占位。
 - 音色：系统音色用 `QWEN_SYSTEM_VOICES`（仅 Qwen 实时支持的 47 个）；复刻才 Qwen `qwen-voice-enrollment`（`/api/v1/services/audio/tts/customization`，list/create）。试听走 `/api/s2s/voices/preview-sdp` + recvonly WebRTC，`turn_detection:null`、text/audio、`conversation.item.create` + `response.create`，不建 Vidu 会话。

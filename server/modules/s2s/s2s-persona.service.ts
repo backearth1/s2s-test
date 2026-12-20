@@ -21,7 +21,6 @@ import {
 } from '@server/database/schema';
 import {
   S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
-  S2S_DEFAULT_INTENT_ACTION_ENABLED,
   S2S_REFERENCE_DEFAULT_USER_TEXT,
   isS2SReferenceKind,
   qwenRealtimeVoiceRejection,
@@ -50,6 +49,17 @@ function assertRealtimeVoice(voice: string): string {
     throw new BadRequestException(error);
   }
   return trimmed;
+}
+
+function resolveIntentActionEnabled(enabled: boolean | undefined): boolean {
+  if (enabled === false) {
+    throw new BadRequestException('每轮对话必须有一个动作输出，动作 FC 不能关闭');
+  }
+  return true;
+}
+
+function resolveIntentActionDescription(description: string | undefined): string {
+  return description?.trim() || S2S_DEFAULT_INTENT_ACTION_DESCRIPTION;
 }
 
 function normalizeOfflineVideos(
@@ -270,8 +280,10 @@ export class S2sPersonaService {
       minimaxVoiceId: row.minimaxVoiceId ?? '',
       idleMotions: parseStoredIdleMotions(row.idleMotions),
       persona: row.persona,
-      intentActionEnabled: Boolean(row.intentActionEnabled),
-      intentActionDescription: row.intentActionDescription ?? '',
+      intentActionEnabled: true,
+      intentActionDescription:
+        (row.intentActionDescription ?? '').trim() ||
+        S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
       offlineVideos: parseStoredOfflineVideos(row.offlineVideos),
       actionLibraryRules: parseStoredActionLibraryRules(row.actionLibraryRules),
       referenceImageRules: parseStoredReferenceImageRules(
@@ -483,14 +495,12 @@ export class S2sPersonaService {
     dto: CreateS2SPersonaRequest,
     userId?: string,
   ): Promise<S2SPersona> {
-    const intentActionEnabled =
-      dto.intentActionEnabled ?? S2S_DEFAULT_INTENT_ACTION_ENABLED;
-    const rawIntentActionDescription = (
-      dto.intentActionDescription ?? ''
-    ).trim();
-    const intentActionDescription =
-      rawIntentActionDescription ||
-      (intentActionEnabled ? S2S_DEFAULT_INTENT_ACTION_DESCRIPTION : '');
+    const intentActionEnabled = resolveIntentActionEnabled(
+      dto.intentActionEnabled,
+    );
+    const intentActionDescription = resolveIntentActionDescription(
+      dto.intentActionDescription,
+    );
     const rows = await this.db
       .insert(s2sPersona)
       .values({
@@ -545,10 +555,14 @@ export class S2sPersonaService {
       patch.persona = dto.persona.trim();
     }
     if (dto.intentActionEnabled !== undefined) {
-      patch.intentActionEnabled = dto.intentActionEnabled;
+      patch.intentActionEnabled = resolveIntentActionEnabled(
+        dto.intentActionEnabled,
+      );
     }
     if (dto.intentActionDescription !== undefined) {
-      patch.intentActionDescription = dto.intentActionDescription.trim();
+      patch.intentActionDescription = resolveIntentActionDescription(
+        dto.intentActionDescription,
+      );
     }
     if (dto.offlineVideos !== undefined) {
       patch.offlineVideos = normalizeOfflineVideos(dto.offlineVideos);

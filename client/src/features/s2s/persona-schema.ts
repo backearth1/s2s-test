@@ -93,7 +93,7 @@ export const personaSchema = z.object({
     .trim()
     .min(1, '请输入人设文本')
     .max(12000, '最多 12000 个字符'),
-  intentActionEnabled: z.boolean(),
+  intentActionEnabled: z.boolean().optional(),
   intentActionDescription: z
     .string()
     .trim()
@@ -103,10 +103,20 @@ export const personaSchema = z.object({
   referenceImageRules: z.array(personaReferenceRuleSchema),
 }).refine(
   (values) =>
-    !values.intentActionEnabled || values.intentActionDescription.length > 0,
+    values.intentActionEnabled === false ||
+    values.intentActionDescription.length > 0,
   {
-    message: '开启意图动作后请填写 Function 描述',
+    message: '请填写 Function 描述',
     path: ['intentActionDescription'],
+  },
+).refine(
+  (values) =>
+    values.actionLibraryRules.length === 0 ||
+    (values.intentActionEnabled !== false &&
+      values.intentActionDescription.trim().length > 0),
+  {
+    message: '配置动作库规则时必须开启动作 FC 并填写描述',
+    path: ['actionLibraryRules'],
   },
 );
 
@@ -208,7 +218,7 @@ export function toPersonaFormValues(
     minimaxVoiceId: persona.minimaxVoiceId ?? '',
     idleMotionsText: (persona.idleMotions ?? []).join('\n'),
     persona: persona.persona,
-    intentActionEnabled: Boolean(persona.intentActionEnabled),
+    intentActionEnabled: true,
     intentActionDescription:
       persona.intentActionDescription ?? S2S_DEFAULT_INTENT_ACTION_DESCRIPTION,
     offlineVideos: persona.offlineVideos.map(toOfflineVideoFormValue),

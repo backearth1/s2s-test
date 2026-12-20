@@ -306,7 +306,7 @@ export function PersonaFormDialog({
         minimaxVoiceId: values.minimaxVoiceId.trim(),
         idleMotions: parseIdleMotionLines(values.idleMotionsText),
         persona: values.persona,
-        intentActionEnabled: values.intentActionEnabled,
+        intentActionEnabled: true,
         intentActionDescription: values.intentActionDescription,
         offlineVideos,
         actionLibraryRules,
