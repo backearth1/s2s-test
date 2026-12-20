@@ -188,7 +188,7 @@ const LlmTtsPage = () => {
   return (
     <div className="flex min-h-full flex-col lg:h-dvh lg:min-h-0 lg:flex-row">
       <div className="flex h-[62dvh] w-full shrink-0 justify-center lg:h-full lg:w-auto">
-        <SessionStage videoRef={videoRef} view={view} muted />
+        <SessionStage videoRef={videoRef} view={view} />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:overflow-y-auto lg:p-5">

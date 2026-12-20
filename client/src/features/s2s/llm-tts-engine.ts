@@ -112,8 +112,6 @@ export class LlmTtsSessionEngine {
   private reconnectAttempts = 0;
   private reconnectResult: 'recovered' | 'failed' | '' = '';
   private artc: ArtcSession | null = null;
-  private audioContext: AudioContext | null = null;
-  private playbackSource: AudioBufferSourceNode | null = null;
   private speakingTimer: number | null = null;
 
   private tickTimer: number | null = null;
@@ -157,7 +155,6 @@ export class LlmTtsSessionEngine {
     }
     this.starting = true;
     this.reset(input);
-    this.ensureAudioContext();
     this.patch({ phase: 'starting' });
     this.setLink('vidu', 'connecting', '创建会话');
 
@@ -265,7 +262,6 @@ export class LlmTtsSessionEngine {
     }
     const token = this.turnToken + 1;
     this.turnToken = token;
-    this.ensureAudioContext();
     this.resetTurnState();
     this.turnActive = true;
     this.markActivity();
@@ -310,11 +306,6 @@ export class LlmTtsSessionEngine {
     }
     this.cancelCurrentTurn(false);
     this.stopPlayback();
-    const context = this.audioContext;
-    this.audioContext = null;
-    if (context) {
-      void context.close().catch(() => undefined);
-    }
   }
 
   private resetTurnState(): void {
@@ -662,34 +653,6 @@ export class LlmTtsSessionEngine {
         logger.warn('TTS 音频喂流失败', error);
       }
     }
-    const context = this.ensureAudioContext();
-    let source: AudioBufferSourceNode | null = null;
-    if (context && pcm.length > 0) {
-      try {
-        const buffer = context.createBuffer(1, pcm.length, sampleRate);
-        const channel = buffer.getChannelData(0);
-        for (let index = 0; index < pcm.length; index += 1) {
-          channel[index] = pcm[index] / 32768;
-        }
-        const node = context.createBufferSource();
-        node.buffer = buffer;
-        node.connect(context.destination);
-        this.playbackSource = node;
-        node.onended = () => {
-          if (this.playbackSource === node) {
-            this.playbackSource = null;
-          }
-          this.finishPlayback(token);
-        };
-        source = node;
-        void context.resume().catch(() => undefined);
-        node.start();
-      } catch (error) {
-        logger.warn('本地 TTS 音频播放失败，继续喂流', error);
-        source = null;
-        this.playbackSource = null;
-      }
-    }
     this.patch({ speaking: true });
     this.clearSpeakingTimer();
     const fallbackMs = Math.max(300, durationMs + 500);
@@ -698,9 +661,7 @@ export class LlmTtsSessionEngine {
       this.finishPlayback(token);
     }, fallbackMs);
     logger.info(
-      `TTS 播放开始 · ${sampleRate}Hz · ${durationMs}ms · ${
-        source ? '本地声音 + 喂流' : '仅喂流'
-      }`,
+      `TTS 已喂流 · ${sampleRate}Hz · ${durationMs}ms · 声音由 Vidu 画面输出`,
     );
   }
 
@@ -709,61 +670,20 @@ export class LlmTtsSessionEngine {
       return;
     }
     this.clearSpeakingTimer();
-    this.stopPlaybackSource();
     this.turnActive = false;
     if (this.view.speaking) {
       this.patch({ speaking: false });
     }
   }
 
-  private stopPlaybackSource(): void {
-    const source = this.playbackSource;
-    this.playbackSource = null;
-    if (!source) {
-      return;
-    }
-    source.onended = null;
-    try {
-      source.stop();
-    } catch {
-      // 已停止时忽略
-    }
-    try {
-      source.disconnect();
-    } catch {
-      // ignore
-    }
-  }
-
   private stopPlayback(): void {
     this.clearSpeakingTimer();
-    this.stopPlaybackSource();
   }
 
   private clearSpeakingTimer(): void {
     if (this.speakingTimer !== null) {
       window.clearTimeout(this.speakingTimer);
       this.speakingTimer = null;
-    }
-  }
-
-  private ensureAudioContext(): AudioContext | null {
-    if (this.audioContext) {
-      if (this.audioContext.state === 'suspended') {
-        void this.audioContext.resume().catch(() => undefined);
-      }
-      return this.audioContext;
-    }
-    try {
-      const context = new AudioContext();
-      this.audioContext = context;
-      if (context.state === 'suspended') {
-        void context.resume().catch(() => undefined);
-      }
-      return context;
-    } catch (error) {
-      logger.warn('创建本地音频上下文失败', error);
-      return null;
     }
   }
 
@@ -1230,12 +1150,6 @@ export class LlmTtsSessionEngine {
 
     this.artc?.leave();
     this.artc = null;
-
-    const context = this.audioContext;
-    this.audioContext = null;
-    if (context) {
-      void context.close().catch(() => undefined);
-    }
 
     this.llm = null;
     this.tts = null;

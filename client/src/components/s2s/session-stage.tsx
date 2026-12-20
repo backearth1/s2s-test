@@ -10,14 +10,9 @@ import type { S2SSessionView } from '@client/src/features/s2s/types';
 interface SessionStageProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   view: S2SSessionView;
-  muted?: boolean;
 }
 
-export function SessionStage({
-  videoRef,
-  view,
-  muted = false,
-}: SessionStageProps) {
+export function SessionStage({ videoRef, view }: SessionStageProps) {
   const [needsPlay, setNeedsPlay] = useState(false);
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const isLive = view.phase === 'live';
@@ -35,12 +30,6 @@ export function SessionStage({
   const stageRatio = hasVideoSize
     ? `${view.metrics.videoWidth} / ${view.metrics.videoHeight}`
     : '9 / 16';
-
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = muted;
-    }
-  }, [muted, videoRef]);
 
   useEffect(() => {
     if (!view.videoReady) {
@@ -76,7 +65,6 @@ export function SessionStage({
           view.videoReady ? 'opacity-100' : 'opacity-0',
         )}
         autoPlay
-        muted={muted}
         playsInline
         aria-label="数字人画面"
       />
