@@ -81,7 +81,6 @@ function decodePcmBase64(audioBase64: string): Int16Array {
 
 const SENTENCE_END = /[。！？!?…~;；\n]/;
 const IDLE_TIMEOUT_MS = 60_000;
-const ACTION_QUEUE_TIMEOUT_MS = 8_000;
 const MAX_TOOL_ROUNDS = 4;
 const ACTION_TOOL_NAME = 'perform_action';
 
@@ -127,8 +126,6 @@ export class LlmTtsSessionEngine {
   private turnActionToolName = '';
 
   private pendingActions: string[] = [];
-  private actionTimer: number | null = null;
-  private audioSeen = false;
   private outputBuffer = '';
 
   private turnToken = 0;
@@ -312,8 +309,6 @@ export class LlmTtsSessionEngine {
     this.turnActionTriggered = false;
     this.turnActionToolName = '';
     this.pendingActions = [];
-    this.clearActionTimer();
-    this.audioSeen = false;
     this.outputBuffer = '';
   }
 
@@ -331,8 +326,6 @@ export class LlmTtsSessionEngine {
     this.stopPlayback();
     this.feeder?.clear();
     this.pendingActions = [];
-    this.clearActionTimer();
-    this.audioSeen = false;
     this.outputBuffer = '';
     this.turnActive = false;
     if (sendInterrupt) {
@@ -374,13 +367,11 @@ export class LlmTtsSessionEngine {
     this.activeReferences = [];
     this.referenceQueue = Promise.resolve();
     this.pendingActions = [];
-    this.audioSeen = false;
     this.outputBuffer = '';
     this.turnToken += 1;
     this.turnActive = false;
     this.turnAbort = null;
     this.llmMessages = [];
-    this.clearActionTimer();
     this.lastActivityAt = 0;
     this.viduDisconnect = null;
     this.reconnectAttempts = 0;
@@ -483,8 +474,6 @@ export class LlmTtsSessionEngine {
 
   private sendAudio(chunk: Uint8Array): void {
     this.vidu?.sendAudio(chunk);
-    this.audioSeen = true;
-    this.flushPendingActions();
   }
 
   private async runTurn(token: number, userText: string): Promise<void> {
@@ -614,7 +603,6 @@ export class LlmTtsSessionEngine {
       this.pushSystem(`TTS 合成失败 · ${message}`);
       this.patch({ error: message, speaking: false });
       this.pendingActions = [];
-      this.clearActionTimer();
       this.turnActive = false;
       if (/401|403|invalid|access|api.?key|unauthorized/i.test(message)) {
         void this.failRuntime(message);
@@ -927,20 +915,10 @@ export class LlmTtsSessionEngine {
 
   private queueAction(description: string): void {
     this.pendingActions.push(description);
-    if (this.audioSeen) {
-      this.flushPendingActions();
-      return;
-    }
-    if (this.actionTimer === null) {
-      this.actionTimer = window.setTimeout(() => {
-        this.actionTimer = null;
-        this.flushPendingActions();
-      }, ACTION_QUEUE_TIMEOUT_MS);
-    }
+    this.flushPendingActions();
   }
 
   private flushPendingActions(): void {
-    this.clearActionTimer();
     if (this.pendingActions.length === 0) {
       return;
     }
@@ -962,20 +940,12 @@ export class LlmTtsSessionEngine {
     }
   }
 
-  private clearActionTimer(): void {
-    if (this.actionTimer !== null) {
-      window.clearTimeout(this.actionTimer);
-      this.actionTimer = null;
-    }
-  }
-
   private emitOutputText(text: string): void {
     if (!text) {
       return;
     }
     this.outputBuffer += text;
     let start = 0;
-    let sent = false;
     for (let index = 0; index < this.outputBuffer.length; index += 1) {
       if (!SENTENCE_END.test(this.outputBuffer[index])) {
         continue;
@@ -983,14 +953,10 @@ export class LlmTtsSessionEngine {
       const sentence = this.outputBuffer.slice(start, index + 1).trim();
       if (sentence) {
         this.sendOutputText(sentence);
-        sent = true;
       }
       start = index + 1;
     }
     this.outputBuffer = this.outputBuffer.slice(start);
-    if (sent) {
-      this.flushPendingActions();
-    }
   }
 
   private flushOutputText(): void {
@@ -998,7 +964,6 @@ export class LlmTtsSessionEngine {
     this.outputBuffer = '';
     if (rest) {
       this.sendOutputText(rest);
-      this.flushPendingActions();
     }
   }
 
@@ -1115,7 +1080,6 @@ export class LlmTtsSessionEngine {
       window.clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
-    this.clearActionTimer();
     this.pendingActions = [];
     this.feeder?.stop();
     this.feeder = null;

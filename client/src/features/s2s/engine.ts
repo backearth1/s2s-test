@@ -107,8 +107,6 @@ export class S2SSessionEngine {
   private responseSpoken = false;
   private toolDeltas = new Map<string, string>();
   private pendingActions: string[] = [];
-  private actionTimer: number | null = null;
-  private audioSeen = false;
   private outputBuffer = '';
 
   private tagStream = new ActionTagStream();
@@ -395,9 +393,7 @@ export class S2SSessionEngine {
     this.responseSpoken = false;
     this.toolDeltas.clear();
     this.pendingActions = [];
-    this.audioSeen = false;
     this.outputBuffer = '';
-    this.clearActionTimer();
     this.lastActivityAt = 0;
     this.tagStream = new ActionTagStream();
     this.replyDraft = '';
@@ -584,8 +580,6 @@ export class S2SSessionEngine {
 
   private sendAudio(chunk: Uint8Array): void {
     this.vidu?.sendAudio(chunk);
-    this.audioSeen = true;
-    this.flushPendingActions();
   }
 
   private captureRemoteAudio(stream: MediaStream): void {
@@ -678,7 +672,6 @@ export class S2SSessionEngine {
       this.patch({ userSpeaking: true, speaking: false });
       this.pendingActions = [];
       this.outputBuffer = '';
-      this.clearActionTimer();
     this.turnHasFunctionAction = false;
     this.turnHasOfflineVideo = false;
     this.turnHasReferenceImage = false;
@@ -724,7 +717,6 @@ export class S2SSessionEngine {
     if (type === 'response.created') {
       this.markActivity();
       this.actsFired = 0;
-      this.audioSeen = false;
       this.responseSpoken = false;
       this.pendingResponseCreate = false;
       this.turnHasOfflineVideo = false;
@@ -1104,20 +1096,10 @@ export class S2SSessionEngine {
 
   private queueAction(description: string): void {
     this.pendingActions.push(description);
-    if (this.audioSeen) {
-      this.flushPendingActions();
-      return;
-    }
-    if (this.actionTimer === null) {
-      this.actionTimer = window.setTimeout(() => {
-        this.actionTimer = null;
-        this.flushPendingActions();
-      }, 8000);
-    }
+    this.flushPendingActions();
   }
 
   private flushPendingActions(): void {
-    this.clearActionTimer();
     if (this.pendingActions.length === 0) {
       return;
     }
@@ -1139,20 +1121,12 @@ export class S2SSessionEngine {
     }
   }
 
-  private clearActionTimer(): void {
-    if (this.actionTimer !== null) {
-      window.clearTimeout(this.actionTimer);
-      this.actionTimer = null;
-    }
-  }
-
   private emitOutputText(text: string): void {
     if (!text) {
       return;
     }
     this.outputBuffer += text;
     let start = 0;
-    let sent = false;
     for (let index = 0; index < this.outputBuffer.length; index += 1) {
       if (!SENTENCE_END.test(this.outputBuffer[index])) {
         continue;
@@ -1160,14 +1134,10 @@ export class S2SSessionEngine {
       const sentence = this.outputBuffer.slice(start, index + 1).trim();
       if (sentence) {
         this.sendOutputText(sentence);
-        sent = true;
       }
       start = index + 1;
     }
     this.outputBuffer = this.outputBuffer.slice(start);
-    if (sent) {
-      this.flushPendingActions();
-    }
   }
 
   private flushOutputText(): void {

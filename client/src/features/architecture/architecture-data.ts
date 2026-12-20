@@ -126,9 +126,9 @@ export const ARCHITECTURE_FC_SPECS: ArchitectureFcSpec[] = [
     example:
       '真实会话 sit：「从椅子上站起来转了个圈」；L2-Nancy：「跳舞 → 跟着节奏左右摇摆身体，双臂自然摆动，面带微笑」',
     logic:
-      '每轮必须且只能调用 1 次；mode=intent 生成 2~40 字动作描述；mode=library 按 rule_index 从动作库随机选 1 条；两者都入动作队列，等首帧音频 / 首句后发 type9（8 秒兜底）。',
+      '每轮必须且只能调用 1 次；mode=intent 生成 2~40 字动作描述；mode=library 按 rule_index 从动作库随机选 1 条；FC 结果返回后立即发 type9，不等 Omini 音频 / 首句（Vidu 动作渲染时延大于声音，提前下发让动作先到位）。',
     diagramCase: 'intent：sit 转圈；library：L2-Nancy 跳舞随机动作',
-    route: '每轮 1 次 → 动作队列 → 等首帧 / 首句',
+    route: '每轮 1 次 → FC 结果返回 → 立即下发 type9',
     viduTitle: 'type=9 动作',
     viduLines: [
       'content=动作描述 / 动作库随机动作',
