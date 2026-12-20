@@ -2,10 +2,8 @@ import type { RefObject } from 'react';
 
 import {
   ARCHITECTURE_INPUTS,
-  ARCHITECTURE_OMINI_ROWS,
-  ARCHITECTURE_PERSONA_CARDS,
-  ARCHITECTURE_VIDU_PANEL,
   type ArchitectureInput,
+  type ArchitectureModel,
   type ArchitectureOminiRow,
   type ArchitecturePersonaCard,
   type ArchitectureViduPort,
@@ -35,6 +33,15 @@ const COLOR = {
 
 interface ArchitectureDiagramProps {
   svgRef: RefObject<SVGSVGElement | null>;
+  model: ArchitectureModel;
+}
+
+function fitLine(value: string, maxChars: number): string {
+  const normalized = value.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxChars) {
+    return normalized;
+  }
+  return `${normalized.slice(0, Math.max(1, maxChars - 1))}…`;
 }
 
 const PERSONA_LAYOUT: Record<
@@ -61,7 +68,9 @@ const PersonaCard = ({ card }: { card: ArchitecturePersonaCard }) => {
   const layout = PERSONA_LAYOUT[card.id];
   const isAvatar = card.id === 'avatar';
   const stroke = isAvatar ? COLOR.viduStroke : COLOR.personaStroke;
-  const exampleLines = card.example.split('；');
+  const exampleLines = card.example
+    .split('；')
+    .map((line: string) => fitLine(`例：${line}`, 24));
   const exampleStart = layout.y + 68 + card.lines.length * 19 + 8;
 
   return (
@@ -128,7 +137,7 @@ const PersonaCard = ({ card }: { card: ArchitecturePersonaCard }) => {
           fontSize={11.2}
           fontWeight={600}
         >
-          例：{line}
+          {line}
         </text>
       ))}
     </g>
@@ -194,7 +203,7 @@ const OminiRow = ({ row }: { row: ArchitectureOminiRow }) => {
           fontSize={11.2}
           fontWeight={600}
         >
-          例：{line}
+          {fitLine(`例：${line}`, 36)}
         </text>
       ))}
     </g>
@@ -251,7 +260,8 @@ const ViduPortCard = ({
   </g>
 );
 
-const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
+const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
+  const viduPanel = model.viduPanel;
   const voiceCenter = PERSONA_LAYOUT.voice.y + PERSONA_LAYOUT.voice.h / 2;
   const actionCenter = PERSONA_LAYOUT.action.y + PERSONA_LAYOUT.action.h / 2;
   const specialCenter = PERSONA_LAYOUT.special.y + PERSONA_LAYOUT.special.h / 2;
@@ -269,7 +279,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
     >
       <title id="architecture-diagram-title">S2 + Omini 流程架构图</title>
       <desc id="architecture-diagram-desc">
-        以 L2-Nancy 为例：左边人设写说什么、做什么、何时变化和形象图；中间 Omini 把业务内容装配成 instructions 与 FC tools；右边 Vidu 按人设形象渲染语音、动作和特殊内容。
+        {`以 ${model.personaName} 为例：左边人设写说什么、做什么、何时变化和形象图；中间 Omini 把业务内容装配成 instructions 与 FC tools；右边 Vidu 按人设形象渲染语音、动作和特殊内容。`}
       </desc>
 
       <defs>
@@ -393,7 +403,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={21}
         fontWeight={700}
       >
-        人设 · L2-Nancy
+        {`人设 · ${model.personaName}`}
       </text>
       <text
         x="56"
@@ -404,7 +414,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       >
         只写业务内容，Omini 再装配成 instructions + tools
       </text>
-      {ARCHITECTURE_PERSONA_CARDS.map((card: ArchitecturePersonaCard) => (
+      {model.personaCards.map((card: ArchitecturePersonaCard) => (
         <PersonaCard key={card.id} card={card} />
       ))}
 
@@ -459,7 +469,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       >
         把人设装配成 instructions + tools，在运行时完成 FC 调用
       </text>
-      {ARCHITECTURE_OMINI_ROWS.map((row: ArchitectureOminiRow) => (
+      {model.ominiRows.map((row: ArchitectureOminiRow) => (
         <OminiRow key={row.id} row={row} />
       ))}
 
@@ -563,9 +573,9 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={15}
         fontWeight={650}
       >
-        {ARCHITECTURE_VIDU_PANEL.imageTitle}
+        {viduPanel.imageTitle}
       </text>
-      {ARCHITECTURE_VIDU_PANEL.imageLines.map((line: string, index: number) => (
+      {viduPanel.imageLines.map((line: string, index: number) => (
         <text
           key={line}
           x={1126}
@@ -585,7 +595,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={11}
         fontWeight={600}
       >
-        {ARCHITECTURE_VIDU_PANEL.imageExample}
+        {viduPanel.imageExample}
       </text>
 
       <path
@@ -614,9 +624,9 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={14}
         fontWeight={650}
       >
-        {ARCHITECTURE_VIDU_PANEL.portsTitle}
+        {viduPanel.portsTitle}
       </text>
-      {ARCHITECTURE_VIDU_PANEL.ports.map((port: ArchitectureViduPort, index: number) => (
+      {viduPanel.ports.map((port: ArchitectureViduPort, index: number) => (
         <ViduPortCard key={port.id} port={port} y={portYs[index]} />
       ))}
 
@@ -646,7 +656,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={14.5}
         fontWeight={650}
       >
-        {ARCHITECTURE_VIDU_PANEL.stageTitle}
+        {viduPanel.stageTitle}
       </text>
       <text
         x={1126}
@@ -655,7 +665,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontFamily={SANS_FONT}
         fontSize={11.6}
       >
-        {ARCHITECTURE_VIDU_PANEL.stageLine}
+        {viduPanel.stageLine}
       </text>
       <text
         x={1126}
@@ -665,7 +675,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={11}
         fontWeight={600}
       >
-        {ARCHITECTURE_VIDU_PANEL.stageExample}
+        {viduPanel.stageExample}
       </text>
 
       <rect
@@ -686,9 +696,9 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={13.5}
         fontWeight={650}
       >
-        {ARCHITECTURE_VIDU_PANEL.timingNote}
+        {viduPanel.timingNote}
       </text>
-      {ARCHITECTURE_VIDU_PANEL.timingLines.map((line: string, index: number) => (
+      {viduPanel.timingLines.map((line: string, index: number) => (
         <text
           key={line}
           x={1126}
@@ -708,7 +718,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         fontSize={11}
         fontWeight={600}
       >
-        {ARCHITECTURE_VIDU_PANEL.timingExample}
+        {viduPanel.timingExample}
       </text>
 
       <path

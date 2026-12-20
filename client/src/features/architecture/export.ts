@@ -1,14 +1,8 @@
 import {
-  ARCHITECTURE_FC_SPECS,
-  ARCHITECTURE_MECHANISMS,
-  ARCHITECTURE_OMINI_ROWS,
-  ARCHITECTURE_PERSONA_CARDS,
-  ARCHITECTURE_STARTUP_STEPS,
-  ARCHITECTURE_SUBTITLE,
   ARCHITECTURE_TITLE,
-  ARCHITECTURE_VIDU_MESSAGE_TYPES,
   type ArchitectureFcSpec,
   type ArchitectureMechanism,
+  type ArchitectureModel,
   type ArchitectureOminiRow,
   type ArchitecturePersonaCard,
   type ViduMessageType,
@@ -23,6 +17,10 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function mermaidText(value: string): string {
+  return value.replace(/"/g, "'").replace(/\n/g, ' ');
 }
 
 function downloadText(filename: string, content: string, mime: string): void {
@@ -52,7 +50,24 @@ export function serializeArchitectureSvg(svg: SVGSVGElement | null): string {
   return new XMLSerializer().serializeToString(clone);
 }
 
-const MERMAID_DIAGRAM = `flowchart TB
+function buildMermaidDiagram(model: ArchitectureModel): string {
+  const personaNodes: string = model.personaCards
+    .map(
+      (card: ArchitecturePersonaCard, index: number) =>
+        `    P${index + 1}["${mermaidText(card.label)} · ${mermaidText(card.title)}<br/>${mermaidText(card.lines.join(' / '))}"]`,
+    )
+    .join('\n');
+  const ominiNodes: string = model.ominiRows
+    .map(
+      (row: ArchitectureOminiRow, index: number) =>
+        `    O${index + 1}["${mermaidText(row.title)}<br/>${mermaidText(row.lines.join(' / '))}"]`,
+    )
+    .join('\n');
+  const ports: string = model.viduPanel.ports
+    .map((port) => `${mermaidText(port.title)}<br/>${mermaidText(port.detail)}`)
+    .join(' / ');
+
+  return `flowchart TB
   subgraph INPUT["用户输入"]
     direction TB
     I1["① 说话<br/>麦克风实时收音"]
@@ -60,26 +75,21 @@ const MERMAID_DIAGRAM = `flowchart TB
     I3["③ 摄像头（可选）<br/>默认关闭，可中途打开"]
   end
 
-  subgraph PERSONA["人设 · L2-Nancy（只写业务内容）"]
+  subgraph PERSONA["人设 · ${mermaidText(model.personaName)}（实时读取人设库）"]
     direction TB
-    P1["说什么 · 人设文本<br/>站在卧室、面向镜头、简短爱撒娇"]
-    P2["做什么 · 动作描述 + 动作库<br/>普通回复回正面站立 / 要求跳舞随机 1 条"]
-    P3["何时变化 · 特殊规则<br/>离线视频 / 参考图（Nancy 未配置）"]
-    A1["形象图 ss8<br/>只交给 Vidu，不进 Omini"]
+${personaNodes}
   end
 
   subgraph OMINI["Omini（instructions + FC 实现）"]
     direction TB
-    O1["instructions ← 人设文本<br/>例：用户问“在干嘛” → 撒娇回应"]
-    O2["perform_action · 每轮 1 次<br/>intent=动作描述 / library=动作库随机<br/>例：用户说“跳个舞” → 随机跳舞动作"]
-    O3["特殊 FC · 配了规则才注册<br/>play_offline_video → type16<br/>trigger_reference_image → type11"]
+${ominiNodes}
   end
 
   subgraph VIDU["Vidu 数字人"]
     direction TB
-    V1["形象图 · ss8"]
-    V2["数字人端口<br/>语音 PCM / type9 动作<br/>type16 离线视频 / type11 参考图"]
-    V3["ARTC 主舞台<br/>画面 + 声音"]
+    V1["${mermaidText(model.viduPanel.imageTitle)}<br/>${mermaidText(model.viduPanel.imageLines.join(' / '))}"]
+    V2["${ports}"]
+    V3["${mermaidText(model.viduPanel.stageTitle)}<br/>${mermaidText(model.viduPanel.stageLine)}"]
   end
 
   I1 --> O1
@@ -88,28 +98,37 @@ const MERMAID_DIAGRAM = `flowchart TB
   P1 --> O1
   P2 --> O2
   P3 --> O3
-  A1 -. "不进 Omini" .-> V1
+  P4 -. "不进 Omini" .-> V1
   O1 --> V2
   O2 --> V2
   O3 --> V2
+  O4 --> V2
   V1 --> V2
   V2 --> V3`;
+}
 
-export function buildArchitectureHtml(svgMarkup: string): string {
-  const personaCards: string = ARCHITECTURE_PERSONA_CARDS.map(
+export function buildArchitectureHtml(
+  svgMarkup: string,
+  model: ArchitectureModel,
+): string {
+  const personaCards: string = model.personaCards.map(
     (card: ArchitecturePersonaCard) => `
       <div class="mini-card">
         <div class="mini-head">
           <div class="mini-title">${escapeHtml(card.label)} · ${escapeHtml(card.title)}</div>
           <span class="tag">${escapeHtml(card.target)}</span>
         </div>
-        ${card.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
+        ${
+          card.fullText
+            ? `<div class="source-text">${escapeHtml(card.fullText)}</div>`
+            : card.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')
+        }
         <div class="example">例：${escapeHtml(card.example)}</div>
         <p class="note-line">${escapeHtml(card.note)}</p>
       </div>`,
   ).join('');
 
-  const ominiCards: string = ARCHITECTURE_OMINI_ROWS.map(
+  const ominiCards: string = model.ominiRows.map(
     (row: ArchitectureOminiRow) => `
       <div class="mini-card">
         <div class="mini-head">
@@ -121,7 +140,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       </div>`,
   ).join('');
 
-  const fcCards: string = ARCHITECTURE_FC_SPECS.map(
+  const fcCards: string = model.fcSpecs.map(
     (spec: ArchitectureFcSpec, index: number) => `
       <article class="fc-card">
         <div class="fc-head">
@@ -137,7 +156,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       </article>`,
   ).join('');
 
-  const mechanismCards: string = ARCHITECTURE_MECHANISMS.map(
+  const mechanismCards: string = model.mechanisms.map(
     (item: ArchitectureMechanism) => `
       <div class="mechanism-card">
         <div class="mechanism-title">${escapeHtml(item.title)}</div>
@@ -145,7 +164,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       </div>`,
   ).join('');
 
-  const startupSteps: string = ARCHITECTURE_STARTUP_STEPS.map(
+  const startupSteps: string = model.startupSteps.map(
     (step: string, index: number) => `
       <div class="step">
         <span class="step-index">${index + 1}</span>
@@ -153,7 +172,7 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       </div>`,
   ).join('');
 
-  const messageRows: string = ARCHITECTURE_VIDU_MESSAGE_TYPES.map(
+  const messageRows: string = model.viduMessageTypes.map(
     (item: ViduMessageType) => `
       <tr>
         <td><code>type=${escapeHtml(item.type)}</code></td>
@@ -161,6 +180,11 @@ export function buildArchitectureHtml(svgMarkup: string): string {
         <td>${escapeHtml(item.detail)}</td>
       </tr>`,
   ).join('');
+
+  const missingNote: string =
+    model.missingFields.length > 0
+      ? `<p class="missing">当前人设缺少：${escapeHtml(model.missingFields.join('、'))}。补充人设后导出内容会自动更新。</p>`
+      : '';
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -206,6 +230,15 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .note { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .missing {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border: 1px solid rgba(196, 138, 27, 0.35);
+      background: rgba(196, 138, 27, 0.1);
+      border-radius: 8px;
+      color: var(--amber);
+      font-size: 13px;
+    }
     .mini-card, .mechanism-card, .fc-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -229,6 +262,13 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       color: var(--violet);
     }
     .mini-line { color: var(--muted); font-size: 13px; }
+    .source-text {
+      margin-top: 8px;
+      color: var(--ink);
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
     .example {
       margin-top: 10px;
       padding: 8px 10px;
@@ -314,14 +354,16 @@ export function buildArchitectureHtml(svgMarkup: string): string {
   <main class="page">
     <header>
       <h1>${escapeHtml(ARCHITECTURE_TITLE)}</h1>
-      <p class="subtitle">${escapeHtml(ARCHITECTURE_SUBTITLE)}</p>
+      <p class="subtitle">${escapeHtml(model.subtitle)}</p>
+      <p class="note">数据来自人设库「${escapeHtml(model.personaName)}」，更新于 ${escapeHtml(model.personaUpdatedAt)}。</p>
     </header>
 
     <h2>交互流程图</h2>
     <div class="diagram">${svgMarkup}</div>
+    ${missingNote}
 
-    <h2>人设只写业务内容：L2-Nancy</h2>
-    <p class="note">说什么、做什么、何时变化都用大白话写；形象图也在这里，但它只交给 Vidu，不写进 Omini。</p>
+    <h2>人设只写业务内容：${escapeHtml(model.personaName)}</h2>
+    <p class="note">说什么、做什么、何时变化都直接取人设库配置；形象图也在这里，但它只交给 Vidu，不写进 Omini。</p>
     <div class="grid grid-2">${personaCards}</div>
 
     <h2>Omini 里怎么实现</h2>
@@ -350,24 +392,45 @@ export function buildArchitectureHtml(svgMarkup: string): string {
 </html>`;
 }
 
-export function buildArchitectureMarkdown(): string {
+export function buildArchitectureMarkdown(model: ArchitectureModel): string {
   const lines: string[] = [];
-  lines.push(`# ${ARCHITECTURE_TITLE}`, '', ARCHITECTURE_SUBTITLE, '');
-  lines.push('## 交互流程图', '', `${MARKDOWN_FENCE}mermaid`, MERMAID_DIAGRAM, MARKDOWN_FENCE, '');
+  lines.push(`# ${ARCHITECTURE_TITLE}`, '', model.subtitle, '');
+  lines.push(
+    `> 数据来自人设库「${model.personaName}」，更新于 ${model.personaUpdatedAt}。`,
+    '',
+  );
+  if (model.missingFields.length > 0) {
+    lines.push(
+      `> 当前人设缺少：${model.missingFields.join('、')}。补充人设后导出内容会自动更新。`,
+      '',
+    );
+  }
+  lines.push(
+    '## 交互流程图',
+    '',
+    `${MARKDOWN_FENCE}mermaid`,
+    buildMermaidDiagram(model),
+    MARKDOWN_FENCE,
+    '',
+  );
 
-  lines.push('## 人设只写业务内容：L2-Nancy', '');
-  lines.push('说什么、做什么、何时变化都用大白话写；形象图也在这里，但它只交给 Vidu，不写进 Omini。', '');
-  ARCHITECTURE_PERSONA_CARDS.forEach((card: ArchitecturePersonaCard) => {
+  lines.push(`## 人设只写业务内容：${model.personaName}`, '');
+  lines.push('说什么、做什么、何时变化都直接取人设库配置；形象图也在这里，但它只交给 Vidu，不写进 Omini。', '');
+  model.personaCards.forEach((card: ArchitecturePersonaCard) => {
     lines.push(`### ${card.label} · ${card.title}`, '');
     lines.push(`- 去向：${card.target}`);
-    card.lines.forEach((line: string) => lines.push(`- ${line}`));
+    if (card.fullText) {
+      lines.push(`- 配置原文：${card.fullText}`);
+    } else {
+      card.lines.forEach((line: string) => lines.push(`- ${line}`));
+    }
     lines.push(`- 例：${card.example}`);
     lines.push(`- ${card.note}`, '');
   });
 
   lines.push('## Omini 里怎么实现', '');
   lines.push('Omini 负责人设到 instructions 与 FC tools 的装配：instruction 决定说什么，perform_action 决定每轮做什么，特殊规则命中时再调用对应 FC。', '');
-  ARCHITECTURE_OMINI_ROWS.forEach((row: ArchitectureOminiRow) => {
+  model.ominiRows.forEach((row: ArchitectureOminiRow) => {
     lines.push(`### ${row.title}（${row.badge}）`, '');
     row.lines.forEach((line: string) => lines.push(`- ${line}`));
     row.examples.forEach((example: string) => lines.push(`- 例：${example}`));
@@ -376,7 +439,7 @@ export function buildArchitectureMarkdown(): string {
 
   lines.push('## 三个动作 FC 怎么分工', '');
   lines.push('动作 FC 每轮固定存在；离线视频和参考图只有人设配置了对应规则才出现。三者可以同轮叠加，互不占用。', '');
-  ARCHITECTURE_FC_SPECS.forEach((spec: ArchitectureFcSpec, index: number) => {
+  model.fcSpecs.forEach((spec: ArchitectureFcSpec, index: number) => {
     lines.push(`### ${index + 1}. \`${spec.name}\``, '');
     lines.push(`- 何时出现：${spec.when}`);
     lines.push(`- 例子：${spec.example}`);
@@ -385,16 +448,16 @@ export function buildArchitectureMarkdown(): string {
   });
 
   lines.push('## 关键点', '');
-  ARCHITECTURE_MECHANISMS.forEach((item: ArchitectureMechanism) => {
+  model.mechanisms.forEach((item: ArchitectureMechanism) => {
     lines.push(`- **${item.title}**：${item.detail}`);
   });
   lines.push('');
 
   lines.push('## 启动顺序', '');
-  lines.push(ARCHITECTURE_STARTUP_STEPS.map((step: string, index: number) => `${index + 1}. ${step}`).join('\n'), '');
+  lines.push(model.startupSteps.map((step: string, index: number) => `${index + 1}. ${step}`).join('\n'), '');
 
   lines.push('## Vidu 消息类型', '', '| 类型 | 名称 | 说明 |', '|---|---|---|');
-  ARCHITECTURE_VIDU_MESSAGE_TYPES.forEach((item: ViduMessageType) => {
+  model.viduMessageTypes.forEach((item: ViduMessageType) => {
     lines.push(`| \`type=${item.type}\` | ${item.label} | ${item.detail} |`);
   });
   lines.push('', '---', '', '由 S2S测试 · 流程架构页导出');
@@ -402,16 +465,19 @@ export function buildArchitectureMarkdown(): string {
   return lines.join('\n');
 }
 
-export function exportArchitectureHtml(svg: SVGSVGElement | null): void {
+export function exportArchitectureHtml(
+  svg: SVGSVGElement | null,
+  model: ArchitectureModel,
+): void {
   const svgMarkup = serializeArchitectureSvg(svg);
-  const html = buildArchitectureHtml(svgMarkup);
+  const html = buildArchitectureHtml(svgMarkup, model);
   downloadText('S2-Omini-流程架构.html', html, 'text/html;charset=utf-8');
 }
 
-export function exportArchitectureMarkdown(): void {
+export function exportArchitectureMarkdown(model: ArchitectureModel): void {
   downloadText(
     'S2-Omini-流程架构.md',
-    buildArchitectureMarkdown(),
+    buildArchitectureMarkdown(model),
     'text/markdown;charset=utf-8',
   );
 }
