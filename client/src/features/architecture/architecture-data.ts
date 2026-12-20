@@ -9,33 +9,34 @@ import type {
 export interface ArchitectureInput {
   index: string;
   title: string;
-  detail: string;
 }
 
 export interface ArchitecturePersonaCard {
   id: 'voice' | 'action' | 'special' | 'avatar';
   label: string;
-  example: string;
+  lines: string[];
 }
 
 export interface ArchitectureOminiRow {
-  id: 'instructions' | 'perform-action' | 'special-fc' | 'runtime';
+  id:
+    | 'instructions'
+    | 'perform-action'
+    | 'play-offline-video'
+    | 'trigger-reference-image';
   title: string;
   badge: string;
-  examples: string[];
+  lines: string[];
 }
 
 export interface ArchitectureViduPort {
-  id: 'voice' | 'action' | 'special';
+  id: 'voice' | 'action' | 'offline-video' | 'reference-image';
   title: string;
-  example: string;
+  lines: string[];
 }
 
 export interface ArchitectureViduPanel {
   portsTitle: string;
   ports: ArchitectureViduPort[];
-  stageTitle: string;
-  stageExample: string;
 }
 
 export interface ArchitectureFcSpec {
@@ -79,15 +80,15 @@ export const ARCHITECTURE_TITLE = 'S2 + Omini 流程架构';
 export const ARCHITECTURE_TARGET_PERSONA_NAME = 'L2-Nancy';
 
 export const ARCHITECTURE_INPUTS: ArchitectureInput[] = [
-  { index: '①', title: '说话', detail: '' },
-  { index: '②', title: '打字', detail: '' },
-  { index: '③', title: '摄像头（可选）', detail: '' },
+  { index: '①', title: '说话' },
+  { index: '②', title: '打字' },
+  { index: '③', title: '摄像头（可选）' },
 ];
 
 export const ARCHITECTURE_STARTUP_STEPS: string[] = [
   '保存人设：形象图 + 人设文本 + 动作描述 + 特殊规则',
   '创建 Vidu 会话，带入选定形象',
-  '浏览器连 Vidu 信令与 ARTC 主舞台',
+  '浏览器连 Vidu 信令与 ARTC',
   'Omini 装配 instructions 与 tools（动作描述、动作库规则、特殊规则）',
   '开始对话：说什么、做什么、特殊情况怎么办同时生效',
 ];
@@ -192,110 +193,114 @@ export function buildArchitectureModel(input: {
   }
 
   const voiceName = compactText(persona.voice) || '未配置';
-  const actionExampleParts: string[] = [];
-  if (actionText) {
-    actionExampleParts.push(`intent「${actionText}」`);
-  }
-  actionRuleItems.forEach((item, index: number) => {
-    actionExampleParts.push(
-      `actionLibraryRules[${index}]「${item.trigger}」→「${item.library}」`,
-    );
-  });
-  const actionExample =
-    actionExampleParts.length > 0
-      ? actionExampleParts.join('；')
-      : 'intentActionDescription=空 · actionLibraryRules=0';
-
-  const offlineExampleParts = offlineRules.map(
-    (rule, index: number) =>
-      `offlineVideos[${index}]「${rule.trigger}」→「${rule.fileName}」`,
-  );
-  const referenceExampleParts = referenceRules.map(
-    (rule, index: number) =>
-      `referenceImageRules[${index}]「${rule.trigger}」→ ${rule.summary}`,
-  );
-  const specialExampleParts = [
-    ...offlineExampleParts,
-    ...referenceExampleParts,
+  const voiceLines = [
+    personaText ? `人设文本：${personaText}` : '人设文本：未配置',
   ];
-  const specialExample =
-    specialExampleParts.length > 0
-      ? specialExampleParts.join('；')
-      : 'offlineVideos=0 · referenceImageRules=0';
+  const actionLines = [
+    actionText ? `动作描述：${actionText}` : '动作描述：未配置',
+    ...(actionRuleItems.length > 0
+      ? actionRuleItems.map(
+          (item, index: number) =>
+            `动作库[${index}]：触发「${item.trigger}」→「${item.library}」`,
+        )
+      : ['动作库规则：未配置']),
+  ];
+  const offlineLines =
+    offlineRules.length > 0
+      ? offlineRules.map(
+          (rule, index: number) =>
+            `offlineVideos[${index}]：触发「${rule.trigger}」→「${rule.fileName}」`,
+        )
+      : ['offlineVideos：未配置'];
+  const referenceLines =
+    referenceRules.length > 0
+      ? referenceRules.map(
+          (rule, index: number) =>
+            `referenceImageRules[${index}]：触发「${rule.trigger}」→ ${rule.summary}`,
+        )
+      : ['referenceImageRules：未配置'];
+  const specialLines = [
+    ...(offlineRules.length > 0
+      ? offlineRules.map(
+          (rule, index: number) =>
+            `离线视频[${index}]（play_offline_video → type=16）：触发「${rule.trigger}」→「${rule.fileName}」`,
+        )
+      : ['离线视频（play_offline_video → type=16）：未配置']),
+    ...(referenceRules.length > 0
+      ? referenceRules.map(
+          (rule, index: number) =>
+            `参考图[${index}]（trigger_reference_image → type=11）：触发「${rule.trigger}」→ ${rule.summary}`,
+        )
+      : ['参考图（trigger_reference_image → type=11）：未配置']),
+  ];
+
+  const actionExample = [
+    actionText ? `intent「${actionText}」` : 'intentActionDescription=空',
+    ...actionRuleItems.map(
+      (item, index: number) =>
+        `actionLibraryRules[${index}]「${item.trigger}」→「${item.library}」`,
+    ),
+  ].join('；');
+  const offlineExample = offlineLines.join('；');
+  const referenceExample = referenceLines.join('；');
 
   const personaCards: ArchitecturePersonaCard[] = [
     {
       id: 'voice',
       label: '说什么',
-      example: personaText ? `persona「${personaText}」` : 'persona=空',
+      lines: voiceLines,
     },
     {
       id: 'action',
       label: '做什么',
-      example: actionExample,
+      lines: actionLines,
     },
     {
       id: 'special',
       label: '特殊情况怎么办',
-      example: specialExample,
+      lines: specialLines,
     },
     {
       id: 'avatar',
       label: '形象图',
-      example: '',
+      lines: [],
     },
   ];
-
-  const performActionExamples: string[] = [
-    actionText
-      ? `perform_action.intent「${actionText}」`
-      : 'intentActionDescription=空',
-    ...actionRuleItems.map(
-      (item, index: number) =>
-        `perform_action.library[${index}]「${item.trigger}」→「${item.library}」`,
-    ),
-  ];
-  if (actionRuleItems.length === 0) {
-    performActionExamples.push('actionLibraryRules=0');
-  }
 
   const ominiRows: ArchitectureOminiRow[] = [
     {
       id: 'instructions',
       title: 'instructions ← 人设文本',
       badge: '说什么',
-      examples: [
-        personaText
-          ? `instructions ← 「${personaText}」`
-          : 'persona=空',
-      ],
+      lines: voiceLines.map((line: string) =>
+        line.replace('人设文本：', 'instructions：'),
+      ),
     },
     {
       id: 'perform-action',
       title: 'perform_action',
       badge: '做什么',
-      examples: performActionExamples,
-    },
-    {
-      id: 'special-fc',
-      title: '特殊 FC',
-      badge: '特殊情况怎么办',
-      examples: [
-        ...(offlineExampleParts.length > 0
-          ? offlineExampleParts
-          : ['offlineVideos=0']),
-        ...(referenceExampleParts.length > 0
-          ? referenceExampleParts
-          : ['referenceImageRules=0']),
+      lines: [
+        actionText ? `intent：${actionText}` : 'intent：未配置',
+        ...(actionRuleItems.length > 0
+          ? actionRuleItems.map(
+              (item, index: number) =>
+                `library[${index}]：触发「${item.trigger}」→「${item.library}」`,
+            )
+          : ['library：未配置']),
       ],
     },
     {
-      id: 'runtime',
-      title: '运行规则',
-      badge: '每轮',
-      examples: [
-        `persona=${persona.name}（${personaText.length} 字）· actionLibraryRules=${actionRuleItems.length} · offlineVideos=${offlineRules.length} · referenceImageRules=${referenceRules.length}`,
-      ],
+      id: 'play-offline-video',
+      title: 'play_offline_video',
+      badge: '离线视频',
+      lines: offlineLines,
+    },
+    {
+      id: 'trigger-reference-image',
+      title: 'trigger_reference_image',
+      badge: '参考图',
+      lines: referenceLines,
     },
   ];
 
@@ -305,21 +310,24 @@ export function buildArchitectureModel(input: {
       {
         id: 'voice',
         title: '语音端口 · PCM',
-        example: `voice=${voiceName}`,
+        lines: [`音色：${voiceName}`],
       },
       {
         id: 'action',
         title: '动作端口 · type9',
-        example: actionExample,
+        lines: actionLines,
       },
       {
-        id: 'special',
-        title: '特殊端口 · type16 / type11',
-        example: specialExample,
+        id: 'offline-video',
+        title: '离线视频 · type16',
+        lines: offlineLines,
+      },
+      {
+        id: 'reference-image',
+        title: '参考图 · type11',
+        lines: referenceLines,
       },
     ],
-    stageTitle: 'ARTC 主舞台',
-    stageExample: `persona=${persona.name} · avatarLabel=${avatarLabel}`,
   };
 
   const fcSpecs: ArchitectureFcSpec[] = [
@@ -340,10 +348,7 @@ export function buildArchitectureModel(input: {
       id: 'play-offline-video',
       name: 'play_offline_video',
       when: `人设配了离线视频规则才注册；${offlineRules.length > 0 ? `已配置 ${offlineRules.length} 条` : '当前未配置'}`,
-      example:
-        offlineExampleParts.length > 0
-          ? offlineExampleParts.join('；')
-          : 'offlineVideos=0',
+      example: offlineExample,
       logic:
         '按触发条件命中后，按 video_index 取视频签名地址播放整段离线视频；不占用动作，每轮动作仍可同时存在。',
       viduTitle: 'type=16 离线视频',
@@ -353,10 +358,7 @@ export function buildArchitectureModel(input: {
       id: 'trigger-reference-image',
       name: 'trigger_reference_image',
       when: `人设配了参考图规则才注册；仅 Vidu S3；${referenceRules.length > 0 ? `已配置 ${referenceRules.length} 条` : '当前未配置'}`,
-      example:
-        referenceExampleParts.length > 0
-          ? referenceExampleParts.join('；')
-          : 'referenceImageRules=0',
+      example: referenceExample,
       logic:
         '按触发条件随机选 1 张参考图，带对应指令发给 Vidu，等 Vidu 确认生效；不占用动作。',
       viduTitle: 'type=11 参考图',

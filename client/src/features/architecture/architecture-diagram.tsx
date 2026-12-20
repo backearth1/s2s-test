@@ -26,8 +26,6 @@ const COLOR = {
   omniStroke: '#c48a1b',
   viduFill: '#e9f6ec',
   viduStroke: '#2f7d47',
-  stageFill: '#e8f1f8',
-  stageStroke: '#4d7b9d',
   warnStroke: '#d97706',
 };
 
@@ -48,8 +46,8 @@ const OMINI_CARD = { x: 500, w: 496 };
 const VIDU_PANEL = { x: 1084, w: 384 };
 const VIDU_CARD = { x: 1108, w: 336 };
 
-const PERSONA_AVATAR_HEIGHT = 284;
-const VIDU_IMAGE_HEIGHT = 244;
+const AVATAR_THUMB = { w: 80, h: 100 };
+const AVATAR_CARD_HEIGHT = 156;
 
 function charWidth(char: string): number {
   return char.charCodeAt(0) > 255 ? 1 : 0.56;
@@ -82,21 +80,8 @@ function wrapByWidth(value: string, maxWidth: number): string[] {
   return lines;
 }
 
-function buildExampleLines(examples: string[], maxWidth: number): string[] {
-  const lines: string[] = [];
-  examples.forEach((example: string) => {
-    const parts = example
-      .split('；')
-      .map((part: string) => part.trim())
-      .filter(Boolean);
-    parts.forEach((part: string) => {
-      const wrapped = wrapByWidth(part, maxWidth - 2);
-      wrapped.forEach((line: string, index: number) => {
-        lines.push(index === 0 ? `例：${line}` : line);
-      });
-    });
-  });
-  return lines;
+function buildLines(lines: string[], maxWidth: number): string[] {
+  return lines.flatMap((line: string) => wrapByWidth(line, maxWidth));
 }
 
 interface Stacked<T> {
@@ -121,92 +106,77 @@ function stackItems<T>(
   return result;
 }
 
-interface PersonaCardLayout {
+interface TextLayout {
   y: number;
   h: number;
-  exampleLines: string[];
-}
-
-interface OminiRowLayout {
-  y: number;
-  h: number;
-  exampleLines: string[];
-}
-
-interface ViduPortLayout {
-  y: number;
-  h: number;
-  exampleLines: string[];
+  lines: string[];
 }
 
 const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
-  const personaCards: { card: ArchitecturePersonaCard; layout: PersonaCardLayout }[] =
-    stackItems(
-      model.personaCards,
-      CONTENT_TOP,
-      CARD_GAP,
-      (card: ArchitecturePersonaCard): number => {
-        if (card.id === 'avatar') {
-          return PERSONA_AVATAR_HEIGHT;
-        }
-        const exampleLines = buildExampleLines([card.example], 26);
-        return 51 + exampleLines.length * 17;
-      },
-    ).map(({ item, y, h }) => ({
-      card: item,
-      layout: {
-        y,
-        h,
-        exampleLines:
-          item.id === 'avatar' ? [] : buildExampleLines([item.example], 26),
-      },
-    }));
+  const personaCards: {
+    card: ArchitecturePersonaCard;
+    layout: TextLayout;
+  }[] = stackItems(
+    model.personaCards,
+    CONTENT_TOP,
+    CARD_GAP,
+    (card: ArchitecturePersonaCard): number => {
+      if (card.id === 'avatar') {
+        return AVATAR_CARD_HEIGHT;
+      }
+      return 50 + buildLines(card.lines, 28).length * 17;
+    },
+  ).map(({ item, y, h }) => ({
+    card: item,
+    layout: {
+      y,
+      h,
+      lines: item.id === 'avatar' ? [] : buildLines(item.lines, 28),
+    },
+  }));
 
-  const ominiRows: { row: ArchitectureOminiRow; layout: OminiRowLayout }[] =
-    stackItems(
-      model.ominiRows,
-      CONTENT_TOP,
-      CARD_GAP,
-      (row: ArchitectureOminiRow): number =>
-        52 + buildExampleLines(row.examples, 38).length * 17,
-    ).map(({ item, y, h }) => ({
-      row: item,
-      layout: {
-        y,
-        h,
-        exampleLines: buildExampleLines(item.examples, 38),
-      },
-    }));
+  const ominiRows: {
+    row: ArchitectureOminiRow;
+    layout: TextLayout;
+  }[] = stackItems(
+    model.ominiRows,
+    CONTENT_TOP,
+    CARD_GAP,
+    (row: ArchitectureOminiRow): number =>
+      50 + buildLines(row.lines, 40).length * 17,
+  ).map(({ item, y, h }) => ({
+    row: item,
+    layout: {
+      y,
+      h,
+      lines: buildLines(item.lines, 40),
+    },
+  }));
 
-  const viduImageLayout = { y: CONTENT_TOP, h: VIDU_IMAGE_HEIGHT };
-  const portsBoxY = viduImageLayout.y + viduImageLayout.h + 18;
-  const portLayouts: { port: ArchitectureViduPort; layout: ViduPortLayout }[] =
-    stackItems(
-      model.viduPanel.ports,
-      portsBoxY + 42,
-      10,
-      (port: ArchitectureViduPort): number =>
-        48 + buildExampleLines([port.example], 24).length * 17,
-    ).map(({ item, y, h }) => ({
-      port: item,
-      layout: {
-        y,
-        h,
-        exampleLines: buildExampleLines([item.example], 24),
-      },
-    }));
+  const portsBoxY = CONTENT_TOP;
+  const portLayouts: {
+    port: ArchitectureViduPort;
+    layout: TextLayout;
+  }[] = stackItems(
+    model.viduPanel.ports,
+    portsBoxY + 42,
+    10,
+    (port: ArchitectureViduPort): number =>
+      46 + buildLines(port.lines, 24).length * 17,
+  ).map(({ item, y, h }) => ({
+    port: item,
+    layout: {
+      y,
+      h,
+      lines: buildLines(item.lines, 24),
+    },
+  }));
   const portsContentHeight =
     portLayouts.length > 0
       ? portLayouts[portLayouts.length - 1].layout.y +
         portLayouts[portLayouts.length - 1].layout.h
       : portsBoxY + 42;
   const portsBoxH = portsContentHeight - portsBoxY + 14;
-  const stageY = portsBoxY + portsBoxH + 18;
-  const stageExampleLines = buildExampleLines(
-    [model.viduPanel.stageExample],
-    26,
-  );
-  const stageH = 56 + stageExampleLines.length * 17;
 
   const personaBottom =
     personaCards.length > 0
@@ -218,44 +188,71 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
       ? ominiRows[ominiRows.length - 1].layout.y +
         ominiRows[ominiRows.length - 1].layout.h
       : CONTENT_TOP;
-  const viduBottom = stageY + stageH;
+  const viduBottom = portsBoxY + portsBoxH;
   const panelBottom = Math.max(personaBottom, ominiBottom, viduBottom) + 24;
   const panelHeight = panelBottom - PANEL_TOP;
-  const svgHeight = panelBottom + 80;
+  const svgHeight = panelBottom + 40;
 
   const avatarLayout = personaCards.find(
     ({ card }: { card: ArchitecturePersonaCard }) => card.id === 'avatar',
   );
-  const personaAvatarY = avatarLayout ? avatarLayout.layout.y : CONTENT_TOP;
-  const avatarBottom = avatarLayout
-    ? avatarLayout.layout.y + avatarLayout.layout.h
-    : CONTENT_TOP;
-  const pathY = panelBottom + 28;
-  const viduStageCenterX = VIDU_CARD.x + VIDU_CARD.w / 2;
+  const avatarY = avatarLayout ? avatarLayout.layout.y : CONTENT_TOP;
 
-  const personaConnectors: { id: string; d: string }[] = personaCards
-    .slice(0, 3)
-    .flatMap(({ card, layout }, index) => {
-      const target = ominiRows[index];
-      if (!target) {
-        return [];
-      }
-      const fromY = layout.y + layout.h / 2;
-      const toY = target.layout.y + target.layout.h / 2;
-      return [
-        {
-          id: card.id as string,
-          d: `M 432 ${fromY} H 452 V ${toY} H 472`,
-        },
-      ];
+  const personaToOmini: { id: string; d: string }[] = [];
+  const scenePersona = personaCards[0];
+  const actionPersona = personaCards[1];
+  const specialPersona = personaCards[2];
+  const instructionsRow = ominiRows[0];
+  const performRow = ominiRows[1];
+  const offlineRow = ominiRows[2];
+  const referenceRow = ominiRows[3];
+  if (scenePersona && instructionsRow) {
+    personaToOmini.push({
+      id: 'voice',
+      d: `M 432 ${scenePersona.layout.y + scenePersona.layout.h / 2} H 452 V ${instructionsRow.layout.y + instructionsRow.layout.h / 2} H 472`,
     });
+  }
+  if (actionPersona && performRow) {
+    personaToOmini.push({
+      id: 'action',
+      d: `M 432 ${actionPersona.layout.y + actionPersona.layout.h / 2} H 452 V ${performRow.layout.y + performRow.layout.h / 2} H 472`,
+    });
+  }
+  if (specialPersona && offlineRow) {
+    personaToOmini.push({
+      id: 'special-offline',
+      d: `M 432 ${specialPersona.layout.y + specialPersona.layout.h / 2} H 452 V ${offlineRow.layout.y + offlineRow.layout.h / 2} H 472`,
+    });
+  }
+  if (specialPersona && referenceRow) {
+    personaToOmini.push({
+      id: 'special-reference',
+      d: `M 432 ${specialPersona.layout.y + specialPersona.layout.h / 2} H 452 V ${referenceRow.layout.y + referenceRow.layout.h / 2} H 472`,
+    });
+  }
 
-  const ominiConnectors = ominiRows.slice(0, 3).map(({ row, layout }) => ({
-    id: row.id,
-    y: layout.y + layout.h / 2,
-  }));
-  const connectorLabels = ['语音', '动作', '特殊'];
-
+  const ominiConnectors: { id: string; d: string }[] = [];
+  ominiRows.forEach(
+    (
+      {
+        row,
+        layout,
+      }: {
+        row: ArchitectureOminiRow;
+        layout: TextLayout;
+      },
+      index: number,
+    ) => {
+      const port = portLayouts[index];
+      if (!port) {
+        return;
+      }
+      ominiConnectors.push({
+        id: row.id,
+        d: `M 1020 ${layout.y + layout.h / 2} H 1052 V ${port.layout.y + port.layout.h / 2} H 1080`,
+      });
+    },
+  );
   return (
     <svg
       ref={svgRef}
@@ -294,38 +291,16 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
         >
           <path d="M 0 0 L 10 5 L 0 10 z" fill={COLOR.personaStroke} />
         </marker>
-        <marker
-          id="arch-arrow-vidu"
-          viewBox="0 0 10 10"
-          refX="8.5"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 0 L 10 5 L 0 10 z" fill={COLOR.viduStroke} />
-        </marker>
         {model.avatarCoverUrl ? (
-          <>
-            <clipPath id="arch-persona-avatar-clip">
-              <rect
-                x={PERSONA_CARD.x + 16}
-                y={personaAvatarY + 14}
-                width={PERSONA_CARD.w - 32}
-                height={PERSONA_AVATAR_HEIGHT - 28}
-                rx={10}
-              />
-            </clipPath>
-            <clipPath id="arch-vidu-image-clip">
-              <rect
-                x={VIDU_CARD.x + 16}
-                y={viduImageLayout.y + 12}
-                width={VIDU_CARD.w - 32}
-                height={VIDU_IMAGE_HEIGHT - 24}
-                rx={10}
-              />
-            </clipPath>
-          </>
+          <clipPath id="arch-persona-avatar-clip">
+            <rect
+              x={PERSONA_CARD.x + 18}
+              y={avatarY + 38}
+              width={AVATAR_THUMB.w}
+              height={AVATAR_THUMB.h}
+              rx={8}
+            />
+          </clipPath>
         ) : null}
       </defs>
 
@@ -413,7 +388,7 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
           layout,
         }: {
           card: ArchitecturePersonaCard;
-          layout: PersonaCardLayout;
+          layout: TextLayout;
         }) => {
           const isAvatar = card.id === 'avatar';
           const stroke = isAvatar ? COLOR.viduStroke : COLOR.personaStroke;
@@ -429,54 +404,63 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
                 stroke={stroke}
                 strokeWidth={1.5}
               />
+              <text
+                x={PERSONA_CARD.x + 18}
+                y={layout.y + 26}
+                fill={COLOR.ink}
+                fontFamily={SANS_FONT}
+                fontSize={15.5}
+                fontWeight={650}
+              >
+                {card.label}
+              </text>
               {isAvatar ? (
-                model.avatarCoverUrl ? (
-                  <image
-                    href={model.avatarCoverUrl}
-                    x={PERSONA_CARD.x + 16}
-                    y={layout.y + 14}
-                    width={PERSONA_CARD.w - 32}
-                    height={PERSONA_AVATAR_HEIGHT - 28}
-                    preserveAspectRatio="xMidYMid meet"
-                    clipPath="url(#arch-persona-avatar-clip)"
-                  />
-                ) : null
-              ) : (
                 <>
-                  <text
+                  <rect
                     x={PERSONA_CARD.x + 18}
-                    y={layout.y + 26}
-                    fill={COLOR.ink}
-                    fontFamily={SANS_FONT}
-                    fontSize={15.5}
-                    fontWeight={650}
-                  >
-                    {card.label}
-                  </text>
-                  {layout.exampleLines.map((line: string, index: number) => (
-                    <text
-                      key={`${card.id}-example-${index}`}
+                    y={layout.y + 38}
+                    width={AVATAR_THUMB.w}
+                    height={AVATAR_THUMB.h}
+                    rx={8}
+                    fill="#ffffff"
+                    stroke={COLOR.viduStroke}
+                    strokeWidth={1.1}
+                  />
+                  {model.avatarCoverUrl ? (
+                    <image
+                      href={model.avatarCoverUrl}
                       x={PERSONA_CARD.x + 18}
-                      y={layout.y + 52 + index * 17}
-                      fill={COLOR.warnStroke}
-                      fontFamily={SANS_FONT}
-                      fontSize={11.2}
-                      fontWeight={600}
-                    >
-                      {line}
-                    </text>
-                  ))}
+                      y={layout.y + 38}
+                      width={AVATAR_THUMB.w}
+                      height={AVATAR_THUMB.h}
+                      preserveAspectRatio="xMidYMid meet"
+                      clipPath="url(#arch-persona-avatar-clip)"
+                    />
+                  ) : null}
                 </>
+              ) : (
+                layout.lines.map((line: string, index: number) => (
+                  <text
+                    key={`${card.id}-line-${index}`}
+                    x={PERSONA_CARD.x + 18}
+                    y={layout.y + 48 + index * 17}
+                    fill={COLOR.muted}
+                    fontFamily={SANS_FONT}
+                    fontSize={11.2}
+                  >
+                    {line}
+                  </text>
+                ))
               )}
             </g>
           );
         },
       )}
 
-      {personaConnectors.map((connector) => (
+      {personaToOmini.map((item) => (
         <path
-          key={`p2o-${connector.id}`}
-          d={connector.d}
+          key={`p2o-${item.id}`}
+          d={item.d}
           fill="none"
           stroke={COLOR.personaStroke}
           strokeWidth={1.8}
@@ -510,7 +494,7 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
           layout,
         }: {
           row: ArchitectureOminiRow;
-          layout: OminiRowLayout;
+          layout: TextLayout;
         }) => (
           <g key={row.id}>
             <rect
@@ -544,15 +528,14 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
             >
               {row.badge}
             </text>
-            {layout.exampleLines.map((line: string, index: number) => (
+            {layout.lines.map((line: string, index: number) => (
               <text
-                key={`${row.id}-example-${index}`}
+                key={`${row.id}-line-${index}`}
                 x={OMINI_CARD.x + 18}
-                y={layout.y + 54 + index * 17}
-                fill={COLOR.warnStroke}
+                y={layout.y + 52 + index * 17}
+                fill={COLOR.muted}
                 fontFamily={SANS_FONT}
                 fontSize={11.2}
-                fontWeight={600}
               >
                 {line}
               </text>
@@ -561,26 +544,15 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
         ),
       )}
 
-      {ominiConnectors.map((connector, index) => (
-        <g key={`o2v-${connector.id}`}>
-          <path
-            d={`M 1020 ${connector.y} H 1080`}
-            fill="none"
-            stroke={COLOR.arrow}
-            strokeWidth={1.8}
-            markerEnd="url(#arch-arrow)"
-          />
-          <text
-            x={1052}
-            y={connector.y - 8}
-            fill={COLOR.muted}
-            fontFamily={SANS_FONT}
-            fontSize={10.2}
-            textAnchor="middle"
-          >
-            {connectorLabels[index]}
-          </text>
-        </g>
+      {ominiConnectors.map((item) => (
+        <path
+          key={`o2v-${item.id}`}
+          d={item.d}
+          fill="none"
+          stroke={COLOR.arrow}
+          strokeWidth={1.8}
+          markerEnd="url(#arch-arrow)"
+        />
       ))}
 
       <rect
@@ -603,36 +575,6 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
       >
         Vidu 数字人
       </text>
-
-      <rect
-        x={VIDU_CARD.x}
-        y={viduImageLayout.y}
-        width={VIDU_CARD.w}
-        height={viduImageLayout.h}
-        rx={14}
-        fill="#ffffff"
-        stroke={COLOR.viduStroke}
-        strokeWidth={1.3}
-      />
-      {model.avatarCoverUrl ? (
-        <image
-          href={model.avatarCoverUrl}
-          x={VIDU_CARD.x + 16}
-          y={viduImageLayout.y + 12}
-          width={VIDU_CARD.w - 32}
-          height={VIDU_IMAGE_HEIGHT - 24}
-          preserveAspectRatio="xMidYMid meet"
-          clipPath="url(#arch-vidu-image-clip)"
-        />
-      ) : null}
-
-      <path
-        d={`M 1276 ${viduImageLayout.y + viduImageLayout.h} L 1276 ${portsBoxY}`}
-        fill="none"
-        stroke={COLOR.viduStroke}
-        strokeWidth={1.5}
-        markerEnd="url(#arch-arrow-vidu)"
-      />
 
       <rect
         x={VIDU_CARD.x}
@@ -660,7 +602,7 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
           layout,
         }: {
           port: ArchitectureViduPort;
-          layout: ViduPortLayout;
+          layout: TextLayout;
         }) => (
           <g key={port.id}>
             <rect
@@ -683,15 +625,14 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
             >
               {port.title}
             </text>
-            {layout.exampleLines.map((line: string, index: number) => (
+            {layout.lines.map((line: string, index: number) => (
               <text
-                key={`${port.id}-example-${index}`}
+                key={`${port.id}-line-${index}`}
                 x={VIDU_CARD.x + 30}
-                y={layout.y + 46 + index * 17}
-                fill={COLOR.warnStroke}
+                y={layout.y + 44 + index * 17}
+                fill={COLOR.muted}
                 fontFamily={SANS_FONT}
                 fontSize={11}
-                fontWeight={600}
               >
                 {line}
               </text>
@@ -699,57 +640,6 @@ const ArchitectureDiagram = ({ svgRef, model }: ArchitectureDiagramProps) => {
           </g>
         ),
       )}
-
-      <path
-        d={`M 1276 ${portsBoxY + portsBoxH} L 1276 ${stageY}`}
-        fill="none"
-        stroke={COLOR.viduStroke}
-        strokeWidth={1.5}
-        markerEnd="url(#arch-arrow-vidu)"
-      />
-
-      <rect
-        x={VIDU_CARD.x}
-        y={stageY}
-        width={VIDU_CARD.w}
-        height={stageH}
-        rx={14}
-        fill={COLOR.stageFill}
-        stroke={COLOR.stageStroke}
-        strokeWidth={1.3}
-      />
-      <text
-        x={VIDU_CARD.x + 18}
-        y={stageY + 28}
-        fill={COLOR.ink}
-        fontFamily={SANS_FONT}
-        fontSize={14.5}
-        fontWeight={650}
-      >
-        {model.viduPanel.stageTitle}
-      </text>
-      {stageExampleLines.map((line: string, index: number) => (
-        <text
-          key={`stage-example-${index}`}
-          x={VIDU_CARD.x + 18}
-          y={stageY + 54 + index * 17}
-          fill={COLOR.warnStroke}
-          fontFamily={SANS_FONT}
-          fontSize={11}
-          fontWeight={600}
-        >
-          {line}
-        </text>
-      ))}
-
-      <path
-        d={`M ${PERSONA_CARD.x + PERSONA_CARD.w / 2} ${avatarBottom} L ${PERSONA_CARD.x + PERSONA_CARD.w / 2} ${pathY} L ${viduStageCenterX} ${pathY} L ${viduStageCenterX} ${stageY + stageH}`}
-        fill="none"
-        stroke={COLOR.viduStroke}
-        strokeWidth={1.7}
-        strokeDasharray="6 5"
-        markerEnd="url(#arch-arrow-vidu)"
-      />
     </svg>
   );
 };

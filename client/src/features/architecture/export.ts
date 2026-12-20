@@ -56,19 +56,20 @@ function buildMermaidDiagram(model: ArchitectureModel): string {
   const personaNodes: string = model.personaCards
     .map((card: ArchitecturePersonaCard, index: number) =>
       card.id === 'avatar'
-        ? `    P${index + 1}[" "]`
-        : `    P${index + 1}["${mermaidText(card.label)}<br/>${mermaidText(card.example)}"]`,
+        ? `    P${index + 1}["${mermaidText(card.label)}"]`
+        : `    P${index + 1}["${mermaidText(card.label)}<br/>${mermaidText(card.lines.join(' / '))}"]`,
     )
     .join('\n');
   const ominiNodes: string = model.ominiRows
     .map(
       (row: ArchitectureOminiRow, index: number) =>
-        `    O${index + 1}["${mermaidText(row.title)}<br/>${mermaidText(row.examples.join(' / '))}"]`,
+        `    O${index + 1}["${mermaidText(row.title)}<br/>${mermaidText(row.lines.join(' / '))}"]`,
     )
     .join('\n');
   const ports: string = model.viduPanel.ports
     .map(
-      (port) => `${mermaidText(port.title)}<br/>${mermaidText(port.example)}`,
+      (port) =>
+        `${mermaidText(port.title)}<br/>${mermaidText(port.lines.join(' / '))}`,
     )
     .join(' / ');
 
@@ -92,9 +93,7 @@ ${ominiNodes}
 
   subgraph VIDU["Vidu 数字人"]
     direction TB
-    V1[" "]
-    V2["${ports}"]
-    V3["${mermaidText(model.viduPanel.stageTitle)}<br/>${mermaidText(model.viduPanel.stageExample)}"]
+    V1["${ports}"]
   end
 
   I1 --> O1
@@ -103,13 +102,11 @@ ${ominiNodes}
   P1 --> O1
   P2 --> O2
   P3 --> O3
-  P4 -.-> V1
-  O1 --> V2
-  O2 --> V2
-  O3 --> V2
-  O4 --> V2
-  V1 --> V2
-  V2 --> V3`;
+  P3 --> O4
+  O1 --> V1
+  O2 --> V1
+  O3 --> V1
+  O4 --> V1`;
 }
 
 export function buildArchitectureHtml(
@@ -119,17 +116,20 @@ export function buildArchitectureHtml(
   const personaCards: string = model.personaCards
     .map((card: ArchitecturePersonaCard) =>
       card.id === 'avatar'
-        ? `<div class="mini-card avatar-only">${
-            model.avatarCoverUrl
-              ? `<img src="${escapeHtml(model.avatarCoverUrl)}" alt="${escapeHtml(model.personaName)} 的形象" />`
-              : ''
-          }</div>`
+        ? `<div class="mini-card">
+        <div class="mini-title">${escapeHtml(card.label)}</div>
+        ${
+          model.avatarCoverUrl
+            ? `<img class="thumb" src="${escapeHtml(model.avatarCoverUrl)}" alt="${escapeHtml(model.personaName)} 的形象" />`
+            : ''
+        }
+      </div>`
         : `
       <div class="mini-card">
         <div class="mini-head">
           <div class="mini-title">${escapeHtml(card.label)}</div>
         </div>
-        <div class="example">例：${escapeHtml(card.example)}</div>
+        ${card.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
       </div>`,
     )
     .join('');
@@ -141,7 +141,7 @@ export function buildArchitectureHtml(
           <div class="mini-title"><code>${escapeHtml(row.title)}</code></div>
           <span class="tag flow">${escapeHtml(row.badge)}</span>
         </div>
-        <div class="example">${row.examples.map((example: string) => `例：${escapeHtml(example)}`).join('<br/>')}</div>
+        ${row.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
       </div>`,
   ).join('');
 
@@ -266,8 +266,8 @@ export function buildArchitectureHtml(
       background: rgba(129, 87, 194, 0.1);
       color: var(--violet);
     }
-    .avatar-only { display: flex; align-items: center; justify-content: center; min-height: 220px; }
-    .avatar-only img { max-height: 220px; max-width: 100%; object-fit: contain; border-radius: 8px; }
+    .thumb { display: block; width: 80px; height: 100px; margin-top: 10px; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .mini-line { color: var(--muted); font-size: 13px; word-break: break-word; }
     .source-text {
       margin-top: 8px;
       color: var(--ink);
@@ -423,21 +423,22 @@ export function buildArchitectureMarkdown(model: ArchitectureModel): string {
   lines.push(`## 人设只写业务内容：${model.personaName}`, '');
   lines.push('说什么、做什么、特殊情况怎么办都直接取人设库配置；形象图只展示图片预览。', '');
   model.personaCards.forEach((card: ArchitecturePersonaCard) => {
+    lines.push(`### ${card.label}`, '');
     if (card.id === 'avatar') {
       if (model.avatarCoverUrl) {
         lines.push(`![${model.personaName} 的形象](${model.avatarCoverUrl})`, '');
       }
       return;
     }
-    lines.push(`### ${card.label}`, '');
-    lines.push(`- 例：${card.example}`, '');
+    card.lines.forEach((line: string) => lines.push(`- ${line}`));
+    lines.push('');
   });
 
   lines.push('## Omini 里怎么实现', '');
   lines.push('Omini 负责人设到 instructions 与 FC tools 的装配：instruction 决定说什么，perform_action 决定每轮做什么，特殊规则命中时再调用对应 FC。', '');
   model.ominiRows.forEach((row: ArchitectureOminiRow) => {
     lines.push(`### ${row.title}（${row.badge}）`, '');
-    row.examples.forEach((example: string) => lines.push(`- 例：${example}`));
+    row.lines.forEach((line: string) => lines.push(`- ${line}`));
     lines.push('');
   });
 

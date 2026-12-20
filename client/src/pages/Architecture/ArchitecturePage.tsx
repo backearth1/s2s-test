@@ -320,31 +320,35 @@ const ArchitecturePage = () => {
               </p>
             </div>
             <div className="grid gap-3 lg:grid-cols-2">
-              {model.personaCards.map((card: ArchitecturePersonaCard) =>
-                card.id === 'avatar' ? (
-                  <div
-                    key={card.id}
-                    className="panel flex min-h-[220px] items-center justify-center rounded-lg p-4"
-                  >
-                    {model.avatarCoverUrl ? (
+              {model.personaCards.map((card: ArchitecturePersonaCard) => (
+                <div key={card.id} className="panel rounded-lg p-4">
+                  <div className="flex items-center gap-2 text-[14px] font-medium">
+                    {card.label}
+                  </div>
+                  {card.id === 'avatar' ? (
+                    model.avatarCoverUrl ? (
                       <Image
                         src={model.avatarCoverUrl}
                         alt={`${model.personaName} 的形象`}
-                        width={240}
-                        sizes="240px"
-                        className="max-h-[220px] w-auto rounded-md object-contain"
+                        width={80}
+                        sizes="80px"
+                        className="mt-2.5 h-[100px] w-20 rounded-md border border-border object-contain"
                       />
-                    ) : null}
-                  </div>
-                ) : (
-                  <div key={card.id} className="panel rounded-lg p-4">
-                    <div className="text-[14px] font-medium">{card.label}</div>
-                    <div className="mt-2.5 whitespace-pre-wrap break-words rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] leading-relaxed text-status-warn">
-                      例：{card.example}
-                    </div>
-                  </div>
-                ),
-              )}
+                    ) : null
+                  ) : (
+                    <ul className="mt-2.5 space-y-1 text-[12px] leading-relaxed text-foreground/90">
+                      {card.lines.map((line: string) => (
+                        <li
+                          key={line}
+                          className="whitespace-pre-wrap break-words"
+                        >
+                          · {line}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
             </div>
           </section>
 
@@ -368,11 +372,16 @@ const ArchitecturePage = () => {
                       {row.badge}
                     </span>
                   </div>
-                  <div className="mt-2.5 space-y-1 whitespace-pre-wrap break-words rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] leading-relaxed text-status-warn">
-                    {row.examples.map((example: string) => (
-                      <div key={example}>例：{example}</div>
+                  <ul className="mt-2.5 space-y-1 text-[12px] leading-relaxed text-foreground/90">
+                    {row.lines.map((line: string) => (
+                      <li
+                        key={line}
+                        className="whitespace-pre-wrap break-words"
+                      >
+                        · {line}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               ))}
             </div>
