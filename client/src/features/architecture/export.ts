@@ -1,14 +1,15 @@
 import {
   ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_MECHANISMS,
+  ARCHITECTURE_OMINI_ROWS,
   ARCHITECTURE_PERSONA_CARDS,
-  ARCHITECTURE_SCENARIO,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
   ARCHITECTURE_TITLE,
   ARCHITECTURE_VIDU_MESSAGE_TYPES,
   type ArchitectureFcSpec,
   type ArchitectureMechanism,
+  type ArchitectureOminiRow,
   type ArchitecturePersonaCard,
   type ViduMessageType,
 } from './architecture-data';
@@ -46,7 +47,7 @@ export function serializeArchitectureSvg(svg: SVGSVGElement | null): string {
   }
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', '1500');
-  clone.setAttribute('height', '1050');
+  clone.setAttribute('height', '1020');
   clone.removeAttribute('style');
   return new XMLSerializer().serializeToString(clone);
 }
@@ -59,25 +60,25 @@ const MERMAID_DIAGRAM = `flowchart TB
     I3["③ 摄像头（可选）<br/>默认关闭，可中途打开"]
   end
 
-  subgraph PERSONA["开播前配置 · 人设 L2-Nancy"]
+  subgraph PERSONA["人设 · L2-Nancy（只写业务内容）"]
     direction TB
     P1["说什么 · 人设文本<br/>站在卧室、面向镜头、简短爱撒娇"]
-    P2["做什么 · 动作描述<br/>正面站立开始，做完回到正面站立"]
-    P3["何时变化 · 动作库规则<br/>用户要求跳舞 → 随机 1 条"]
-    A1["形象图 ss8<br/>只交给 Vidu 渲染，不写进 Omini"]
+    P2["做什么 · 动作描述 + 动作库<br/>普通回复回正面站立 / 要求跳舞随机 1 条"]
+    P3["何时变化 · 特殊规则<br/>离线视频 / 参考图（Nancy 未配置）"]
+    A1["形象图 ss8<br/>只交给 Vidu，不进 Omini"]
   end
 
-  subgraph OMINI["Qwen-Omni Realtime（Omini）"]
+  subgraph OMINI["Omini（instructions + FC 实现）"]
     direction TB
-    O1["说什么<br/>按人设文本回复 → 语音 PCM"]
-    O2["做什么<br/>每轮 1 次 perform_action<br/>普通回复=动作描述 / 命中规则=动作库随机"]
-    O3["何时变化<br/>离线视频 type16 / 参考图 type11<br/>人设配了规则才出现"]
+    O1["instructions ← 人设文本<br/>例：用户问“在干嘛” → 撒娇回应"]
+    O2["perform_action · 每轮 1 次<br/>intent=动作描述 / library=动作库随机<br/>例：用户说“跳个舞” → 随机跳舞动作"]
+    O3["特殊 FC · 配了规则才注册<br/>play_offline_video → type16<br/>trigger_reference_image → type11"]
   end
 
   subgraph VIDU["Vidu 数字人"]
     direction TB
     V1["形象图 · ss8"]
-    V2["数字人组件<br/>口型 ← 语音 / 动作 ← type9"]
+    V2["数字人端口<br/>语音 PCM / type9 动作<br/>type16 离线视频 / type11 参考图"]
     V3["ARTC 主舞台<br/>画面 + 声音"]
   end
 
@@ -86,17 +87,13 @@ const MERMAID_DIAGRAM = `flowchart TB
   I3 --> O1
   P1 --> O1
   P2 --> O2
-  P3 --> O2
+  P3 --> O3
   A1 -. "不进 Omini" .-> V1
   O1 --> V2
   O2 --> V2
   O3 --> V2
   V1 --> V2
-  V2 --> V3
-
-  N["同一个请求：Nancy 用户说“跳个舞”<br/>语音：简短撒娇地回一句 → 动作：命中动作库随机 1 条 → 立即发 type9<br/>Vidu 用 ss8 形象同时出声 + 跳舞"]
-  O2 -.-> N
-  N -.-> V2`;
+  V2 --> V3`;
 
 export function buildArchitectureHtml(svgMarkup: string): string {
   const personaCards: string = ARCHITECTURE_PERSONA_CARDS.map(
@@ -106,19 +103,21 @@ export function buildArchitectureHtml(svgMarkup: string): string {
           <div class="mini-title">${escapeHtml(card.label)} · ${escapeHtml(card.title)}</div>
           <span class="tag">${escapeHtml(card.target)}</span>
         </div>
-        <code>${escapeHtml(card.field)}</code>
         ${card.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
+        <div class="example">例：${escapeHtml(card.example)}</div>
         <p class="note-line">${escapeHtml(card.note)}</p>
       </div>`,
   ).join('');
 
-  const scenarioSteps: string = ARCHITECTURE_SCENARIO.steps.map(
-    (step, index: number) => `
+  const ominiCards: string = ARCHITECTURE_OMINI_ROWS.map(
+    (row: ArchitectureOminiRow) => `
       <div class="mini-card">
         <div class="mini-head">
-          <div class="mini-title"><span class="step-index">${index + 1}</span>${escapeHtml(step.label)}</div>
+          <div class="mini-title"><code>${escapeHtml(row.title)}</code></div>
+          <span class="tag flow">${escapeHtml(row.badge)}</span>
         </div>
-        <p class="note-line">${escapeHtml(step.detail)}</p>
+        ${row.lines.map((line: string) => `<div class="mini-line">· ${escapeHtml(line)}</div>`).join('')}
+        <div class="example">${row.examples.map((example: string) => `例：${escapeHtml(example)}`).join('<br/>')}</div>
       </div>`,
   ).join('');
 
@@ -224,7 +223,21 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       padding: 2px 8px;
       font-size: 12px;
     }
+    .tag.flow {
+      border-color: rgba(129, 87, 194, 0.35);
+      background: rgba(129, 87, 194, 0.1);
+      color: var(--violet);
+    }
     .mini-line { color: var(--muted); font-size: 13px; }
+    .example {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border: 1px solid rgba(196, 138, 27, 0.25);
+      background: rgba(196, 138, 27, 0.1);
+      border-radius: 6px;
+      color: var(--amber);
+      font-size: 12px;
+    }
     .note-line { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
     .fc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .fc-index {
@@ -276,7 +289,6 @@ export function buildArchitectureHtml(svgMarkup: string): string {
       color: var(--accent);
       font-size: 11px;
       font-weight: 700;
-      margin-right: 6px;
     }
     table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
     th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: top; }
@@ -308,13 +320,13 @@ export function buildArchitectureHtml(svgMarkup: string): string {
     <h2>交互流程图</h2>
     <div class="diagram">${svgMarkup}</div>
 
-    <h2>人设怎么写：L2-Nancy</h2>
-    <p class="note">人设文本决定说什么，动作描述决定每轮做什么，动作库规则决定何时变化；形象图不写进 Omini，但写文本和动作时要参考它。</p>
+    <h2>人设只写业务内容：L2-Nancy</h2>
+    <p class="note">说什么、做什么、何时变化都用大白话写；形象图也在这里，但它只交给 Vidu，不写进 Omini。</p>
     <div class="grid grid-2">${personaCards}</div>
 
-    <h2>同一个请求怎么跑</h2>
-    <p class="note">${escapeHtml(ARCHITECTURE_SCENARIO.title)}</p>
-    <div class="grid grid-3">${scenarioSteps}</div>
+    <h2>Omini 里怎么实现</h2>
+    <p class="note">Omini 负责人设到 instructions 与 FC tools 的装配：instruction 决定说什么，perform_action 决定每轮做什么，特殊规则命中时再调用对应 FC。</p>
+    <div class="grid grid-2">${ominiCards}</div>
 
     <h2>三个动作 FC 怎么分工</h2>
     <p class="note">动作 FC 每轮固定存在；离线视频和参考图只有人设配置了对应规则才出现。三者可以同轮叠加，互不占用。</p>
@@ -343,20 +355,24 @@ export function buildArchitectureMarkdown(): string {
   lines.push(`# ${ARCHITECTURE_TITLE}`, '', ARCHITECTURE_SUBTITLE, '');
   lines.push('## 交互流程图', '', `${MARKDOWN_FENCE}mermaid`, MERMAID_DIAGRAM, MARKDOWN_FENCE, '');
 
-  lines.push('## 人设怎么写：L2-Nancy', '');
-  lines.push('人设文本决定说什么，动作描述决定每轮做什么，动作库规则决定何时变化；形象图不写进 Omini，但写文本和动作时要参考它。', '');
+  lines.push('## 人设只写业务内容：L2-Nancy', '');
+  lines.push('说什么、做什么、何时变化都用大白话写；形象图也在这里，但它只交给 Vidu，不写进 Omini。', '');
   ARCHITECTURE_PERSONA_CARDS.forEach((card: ArchitecturePersonaCard) => {
-    lines.push(`### ${card.label} · ${card.title}（\`${card.field}\`）`, '');
+    lines.push(`### ${card.label} · ${card.title}`, '');
     lines.push(`- 去向：${card.target}`);
     card.lines.forEach((line: string) => lines.push(`- ${line}`));
+    lines.push(`- 例：${card.example}`);
     lines.push(`- ${card.note}`, '');
   });
 
-  lines.push('## 同一个请求怎么跑', '', `### ${ARCHITECTURE_SCENARIO.title}`, '');
-  ARCHITECTURE_SCENARIO.steps.forEach((step, index: number) => {
-    lines.push(`${index + 1}. **${step.label}**：${step.detail}`);
+  lines.push('## Omini 里怎么实现', '');
+  lines.push('Omini 负责人设到 instructions 与 FC tools 的装配：instruction 决定说什么，perform_action 决定每轮做什么，特殊规则命中时再调用对应 FC。', '');
+  ARCHITECTURE_OMINI_ROWS.forEach((row: ArchitectureOminiRow) => {
+    lines.push(`### ${row.title}（${row.badge}）`, '');
+    row.lines.forEach((line: string) => lines.push(`- ${line}`));
+    row.examples.forEach((example: string) => lines.push(`- 例：${example}`));
+    lines.push('');
   });
-  lines.push('');
 
   lines.push('## 三个动作 FC 怎么分工', '');
   lines.push('动作 FC 每轮固定存在；离线视频和参考图只有人设配置了对应规则才出现。三者可以同轮叠加，互不占用。', '');

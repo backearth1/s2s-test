@@ -11,14 +11,15 @@ import ArchitectureDiagram from '@client/src/features/architecture/architecture-
 import {
   ARCHITECTURE_FC_SPECS,
   ARCHITECTURE_MECHANISMS,
+  ARCHITECTURE_OMINI_ROWS,
   ARCHITECTURE_PERSONA_CARDS,
-  ARCHITECTURE_SCENARIO,
   ARCHITECTURE_STARTUP_STEPS,
   ARCHITECTURE_SUBTITLE,
   ARCHITECTURE_TITLE,
   ARCHITECTURE_VIDU_MESSAGE_TYPES,
   type ArchitectureFcSpec,
   type ArchitectureMechanism,
+  type ArchitectureOminiRow,
   type ArchitecturePersonaCard,
   type ViduMessageType,
 } from '@client/src/features/architecture/architecture-data';
@@ -108,7 +109,7 @@ const ArchitecturePage = () => {
           <div>
             <div className="text-[14px] font-medium">交互流程图</div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">
-              用户输入 → 人设决定说什么 / 做什么 / 何时变化 → Vidu 按人设形象渲染
+              用户输入 → 左侧人设 → 中间 Omini 的 instructions + FC 实现 → 右侧 Vidu 渲染
             </div>
           </div>
           <div className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
@@ -124,10 +125,10 @@ const ArchitecturePage = () => {
       <section>
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">
-            人设怎么写：L2-Nancy
+            人设只写业务内容：L2-Nancy
           </h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            人设文本决定说什么，动作描述决定每轮做什么，动作库规则决定何时变化；形象图不写进 Omini，但写文本和动作时要参考它。
+            说什么、做什么、何时变化都用大白话写；形象图也在这里，但它只交给 Vidu，不写进 Omini。
           </p>
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
@@ -144,14 +145,14 @@ const ArchitecturePage = () => {
                   {card.target}
                 </span>
               </div>
-              <code className="mt-2 block break-all font-mono text-[11px] text-muted-foreground">
-                {card.field}
-              </code>
               <ul className="mt-2.5 space-y-1 text-[12px] text-foreground/90">
                 {card.lines.map((line: string) => (
                   <li key={line}>· {line}</li>
                 ))}
               </ul>
+              <div className="mt-2.5 rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] text-status-warn">
+                例：{card.example}
+              </div>
               <p className="mt-2.5 text-[12px] leading-relaxed text-muted-foreground">
                 {card.note}
               </p>
@@ -163,29 +164,35 @@ const ArchitecturePage = () => {
       <section>
         <div className="mb-3">
           <h2 className="font-display text-[18px] font-semibold">
-            同一个请求怎么跑
+            Omini 里怎么实现
           </h2>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            Omini 负责人设到 instructions 与 FC tools 的装配：instruction 决定说什么，perform_action 决定每轮做什么，特殊规则命中时再调用对应 FC。
+          </p>
         </div>
-        <div className="panel rounded-lg p-4">
-          <div className="text-[13px] font-medium">{ARCHITECTURE_SCENARIO.title}</div>
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
-            {ARCHITECTURE_SCENARIO.steps.map((step, index: number) => (
-              <div
-                key={step.label}
-                className="rounded-lg border border-border bg-muted/25 p-3"
-              >
-                <div className="flex items-center gap-2 text-[12px] font-medium">
-                  <span className="tnum flex h-5 w-5 items-center justify-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary">
-                    {index + 1}
-                  </span>
-                  {step.label}
-                </div>
-                <p className="mt-1.5 text-[12px] leading-relaxed text-muted-foreground">
-                  {step.detail}
-                </p>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {ARCHITECTURE_OMINI_ROWS.map((row: ArchitectureOminiRow) => (
+            <div key={row.id} className="panel rounded-lg p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <code className="break-all text-[13px] font-semibold text-foreground">
+                  {row.title}
+                </code>
+                <span className="rounded-md border border-status-flow/35 bg-status-flow/10 px-2 py-0.5 text-[11px] font-medium text-status-flow">
+                  {row.badge}
+                </span>
               </div>
-            ))}
-          </div>
+              <ul className="mt-2.5 space-y-1 text-[12px] text-foreground/90">
+                {row.lines.map((line: string) => (
+                  <li key={line}>· {line}</li>
+                ))}
+              </ul>
+              <div className="mt-2.5 space-y-1 rounded-md border border-status-warn/25 bg-status-warn/10 px-2.5 py-1.5 text-[12px] text-status-warn">
+                {row.examples.map((example: string) => (
+                  <div key={example}>例：{example}</div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -304,7 +311,7 @@ const ArchitecturePage = () => {
       </section>
 
       <footer className="rounded-lg border border-dashed border-border px-4 py-3 text-[11px] text-muted-foreground">
-        导出文件包含「{ARCHITECTURE_TITLE}」流程图、L2-Nancy 人设示例、请求走查、三个动作 FC、关键点、启动顺序与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
+        导出文件包含「{ARCHITECTURE_TITLE}」流程图、L2-Nancy 人设示例、Omini 内部 FC 实现、三个动作 FC、关键点、启动顺序与 Vidu 消息类型。HTML 可直接用浏览器打开后打印为 PDF，Markdown 可用于导入飞书文档。
       </footer>
     </div>
   );

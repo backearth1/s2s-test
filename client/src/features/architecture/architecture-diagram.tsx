@@ -4,11 +4,11 @@ import {
   ARCHITECTURE_INPUTS,
   ARCHITECTURE_OMINI_ROWS,
   ARCHITECTURE_PERSONA_CARDS,
-  ARCHITECTURE_SCENARIO,
   ARCHITECTURE_VIDU_PANEL,
-  type ArchitectureFlowRow,
   type ArchitectureInput,
+  type ArchitectureOminiRow,
   type ArchitecturePersonaCard,
+  type ArchitectureViduPort,
 } from './architecture-data';
 
 const SANS_FONT = 'Noto Sans SC, Noto Sans, sans-serif';
@@ -39,48 +39,46 @@ interface ArchitectureDiagramProps {
 
 const PERSONA_LAYOUT: Record<
   ArchitecturePersonaCard['id'],
-  { x: number; w: number; target: string }
+  { y: number; h: number; target: string }
 > = {
-  voice: { x: 444, w: 220, target: '→ Omini 语音' },
-  action: { x: 680, w: 220, target: '→ perform_action' },
-  rules: { x: 916, w: 228, target: '→ library 分支' },
-  avatar: { x: 1196, w: 248, target: '→ Vidu 形象' },
+  voice: { y: 242, h: 146, target: '→ Omini' },
+  action: { y: 400, h: 184, target: '→ Omini' },
+  special: { y: 596, h: 150, target: '→ Omini' },
+  avatar: { y: 758, h: 150, target: '→ Vidu' },
 };
 
-const OMINI_ROW_LAYOUT: Record<
-  ArchitectureFlowRow['id'],
-  { y: number; h: number; linesY: number }
+const OMINI_LAYOUT: Record<
+  ArchitectureOminiRow['id'],
+  { y: number; h: number }
 > = {
-  voice: { y: 442, h: 104, linesY: 496 },
-  action: { y: 562, h: 172, linesY: 616 },
-  special: { y: 750, h: 96, linesY: 804 },
+  instructions: { y: 242, h: 146 },
+  'perform-action': { y: 400, h: 184 },
+  'special-fc': { y: 596, h: 150 },
+  runtime: { y: 758, h: 150 },
 };
 
-const PersonaCard = ({
-  card,
-}: {
-  card: ArchitecturePersonaCard;
-}) => {
+const PersonaCard = ({ card }: { card: ArchitecturePersonaCard }) => {
   const layout = PERSONA_LAYOUT[card.id];
   const isAvatar = card.id === 'avatar';
-  const fill = isAvatar ? COLOR.viduFill : COLOR.personaFill;
   const stroke = isAvatar ? COLOR.viduStroke : COLOR.personaStroke;
+  const exampleLines = card.example.split('；');
+  const exampleStart = layout.y + 68 + card.lines.length * 19 + 8;
 
   return (
     <g>
       <rect
-        x={layout.x}
-        y={106}
-        width={layout.w}
-        height={178}
+        x={56}
+        y={layout.y}
+        width={352}
+        height={layout.h}
         rx={14}
-        fill={fill}
+        fill={isAvatar ? COLOR.viduFill : COLOR.personaFill}
         stroke={stroke}
-        strokeWidth={1.6}
+        strokeWidth={1.5}
       />
       <text
-        x={layout.x + 18}
-        y={133}
+        x={74}
+        y={layout.y + 27}
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
         fontSize={15.5}
@@ -89,78 +87,86 @@ const PersonaCard = ({
         {card.label}
       </text>
       <text
-        x={layout.x + 18}
-        y={153}
+        x={390}
+        y={layout.y + 27}
         fill={stroke}
-        fontFamily={MONO_FONT}
-        fontSize={10.5}
+        fontFamily={SANS_FONT}
+        fontSize={11}
         fontWeight={600}
+        textAnchor="end"
       >
-        {card.field}
+        {layout.target}
       </text>
-      {isAvatar ? (
-        <g stroke={stroke} strokeWidth={1.4} fill="none">
-          <rect x={layout.x + layout.w - 42} y={116} width={24} height={28} rx={4} />
-          <circle cx={layout.x + layout.w - 30} cy={127} r={4.5} />
-          <path d={`M ${layout.x + layout.w - 38} 139 Q ${layout.x + layout.w - 30} 131 ${layout.x + layout.w - 22} 139`} />
-        </g>
-      ) : null}
+      <text
+        x={74}
+        y={layout.y + 47}
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={11.5}
+      >
+        {card.title}
+      </text>
       {card.lines.map((line: string, index: number) => (
         <text
-          key={`${card.id}-${index}`}
-          x={layout.x + 18}
-          y={181 + index * 20}
+          key={`${card.id}-line-${index}`}
+          x={74}
+          y={layout.y + 68 + index * 19}
           fill={COLOR.muted}
           fontFamily={SANS_FONT}
-          fontSize={12.3}
+          fontSize={11.8}
         >
           {line}
         </text>
       ))}
-      <text
-        x={layout.x + 18}
-        y={262}
-        fill={stroke}
-        fontFamily={SANS_FONT}
-        fontSize={11.5}
-        fontWeight={600}
-      >
-        {layout.target}
-      </text>
+      {exampleLines.map((line: string, index: number) => (
+        <text
+          key={`${card.id}-example-${index}`}
+          x={74}
+          y={exampleStart + index * 19}
+          fill={COLOR.warnStroke}
+          fontFamily={SANS_FONT}
+          fontSize={11.2}
+          fontWeight={600}
+        >
+          例：{line}
+        </text>
+      ))}
     </g>
   );
 };
 
-const OminiRow = ({ row }: { row: ArchitectureFlowRow }) => {
-  const layout = OMINI_ROW_LAYOUT[row.id];
+const OminiRow = ({ row }: { row: ArchitectureOminiRow }) => {
+  const layout = OMINI_LAYOUT[row.id];
+  const exampleStart = layout.y + 52 + row.lines.length * 19 + 10;
+
   return (
     <g>
       <rect
-        x={56}
+        x={500}
         y={layout.y}
-        width={972}
+        width={496}
         height={layout.h}
         rx={14}
-        fill={COLOR.personaFill}
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.5}
+        fill="#fffdf7"
+        stroke={COLOR.omniStroke}
+        strokeWidth={1.4}
       />
       <text
-        x={76}
-        y={layout.y + 29}
+        x={518}
+        y={layout.y + 28}
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
-        fontSize={15.5}
+        fontSize={14.5}
         fontWeight={650}
       >
         {row.title}
       </text>
       <text
-        x={1008}
-        y={layout.y + 29}
-        fill={COLOR.personaStroke}
+        x={978}
+        y={layout.y + 28}
+        fill={COLOR.omniStroke}
         fontFamily={MONO_FONT}
-        fontSize={11.5}
+        fontSize={11}
         fontWeight={600}
         textAnchor="end"
       >
@@ -168,32 +174,93 @@ const OminiRow = ({ row }: { row: ArchitectureFlowRow }) => {
       </text>
       {row.lines.map((line: string, index: number) => (
         <text
-          key={`${row.id}-${index}`}
-          x={76}
-          y={layout.linesY + index * 21}
+          key={`${row.id}-line-${index}`}
+          x={518}
+          y={layout.y + 52 + index * 19}
           fill={COLOR.muted}
           fontFamily={SANS_FONT}
-          fontSize={12.8}
+          fontSize={11.8}
         >
           {line}
+        </text>
+      ))}
+      {row.examples.map((line: string, index: number) => (
+        <text
+          key={`${row.id}-example-${index}`}
+          x={518}
+          y={exampleStart + index * 19}
+          fill={COLOR.warnStroke}
+          fontFamily={SANS_FONT}
+          fontSize={11.2}
+          fontWeight={600}
+        >
+          例：{line}
         </text>
       ))}
     </g>
   );
 };
 
+const ViduPortCard = ({
+  port,
+  y,
+}: {
+  port: ArchitectureViduPort;
+  y: number;
+}) => (
+  <g>
+    <rect
+      x={1122}
+      y={y}
+      width={308}
+      height={84}
+      rx={10}
+      fill="#ffffff"
+      stroke={COLOR.viduStroke}
+      strokeWidth={1.2}
+    />
+    <text
+      x={1138}
+      y={y + 24}
+      fill={COLOR.ink}
+      fontFamily={SANS_FONT}
+      fontSize={12.5}
+      fontWeight={650}
+    >
+      {port.title}
+    </text>
+    <text
+      x={1138}
+      y={y + 44}
+      fill={COLOR.muted}
+      fontFamily={SANS_FONT}
+      fontSize={11.5}
+    >
+      {port.detail}
+    </text>
+    <text
+      x={1138}
+      y={y + 66}
+      fill={COLOR.warnStroke}
+      fontFamily={SANS_FONT}
+      fontSize={11}
+      fontWeight={600}
+    >
+      {port.example}
+    </text>
+  </g>
+);
+
 const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
-  const voiceRow = OMINI_ROW_LAYOUT.voice;
-  const actionRow = OMINI_ROW_LAYOUT.action;
-  const specialRow = OMINI_ROW_LAYOUT.special;
-  const voiceCenter = voiceRow.y + voiceRow.h / 2;
-  const actionCenter = actionRow.y + actionRow.h / 2;
-  const specialCenter = specialRow.y + specialRow.h / 2;
+  const voiceCenter = PERSONA_LAYOUT.voice.y + PERSONA_LAYOUT.voice.h / 2;
+  const actionCenter = PERSONA_LAYOUT.action.y + PERSONA_LAYOUT.action.h / 2;
+  const specialCenter = PERSONA_LAYOUT.special.y + PERSONA_LAYOUT.special.h / 2;
+  const portYs = [430, 526, 622];
 
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 1500 1050"
+      viewBox="0 0 1500 1020"
       width="100%"
       role="img"
       aria-labelledby="architecture-diagram-title architecture-diagram-desc"
@@ -202,7 +269,7 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
     >
       <title id="architecture-diagram-title">S2 + Omini 流程架构图</title>
       <desc id="architecture-diagram-desc">
-        以 L2-Nancy 为例：人设文本决定 Omini 说什么，动作描述和动作库规则决定每轮做什么，特殊规则决定何时播放离线视频或下发参考图；形象图只交给 Vidu 渲染，不写进 Omini。
+        以 L2-Nancy 为例：左边人设写说什么、做什么、何时变化和形象图；中间 Omini 把业务内容装配成 instructions 与 FC tools；右边 Vidu 按人设形象渲染语音、动作和特殊内容。
       </desc>
 
       <defs>
@@ -241,58 +308,58 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         </marker>
       </defs>
 
-      <rect x="0" y="0" width="1500" height="1050" fill={COLOR.paper} />
+      <rect x="0" y="0" width="1500" height="1020" fill={COLOR.paper} />
 
       <rect
         x="32"
         y="32"
-        width="368"
-        height="272"
-        rx="18"
+        width="1436"
+        height="96"
+        rx="16"
         fill="#ffffff"
         stroke={COLOR.inputStroke}
-        strokeWidth={1.6}
+        strokeWidth={1.5}
       />
       <text
         x="52"
-        y="68"
+        y="84"
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
-        fontSize={20}
+        fontSize={18}
         fontWeight={700}
       >
         用户输入
       </text>
       {ARCHITECTURE_INPUTS.map((input: ArchitectureInput, index: number) => {
-        const y = 88 + index * 60;
+        const x = 190 + index * 420;
         return (
           <g key={input.title}>
             <rect
-              x={52}
-              y={y}
-              width={328}
-              height={50}
+              x={x}
+              y={48}
+              width={400}
+              height={60}
               rx={10}
               fill={COLOR.inputFill}
               stroke={COLOR.inputStroke}
-              strokeWidth={1.2}
+              strokeWidth={1.1}
             />
             <text
-              x={68}
-              y={y + 21}
+              x={x + 16}
+              y={74}
               fill={COLOR.ink}
               fontFamily={SANS_FONT}
-              fontSize={14}
+              fontSize={13.5}
               fontWeight={650}
             >
               {input.index} {input.title}
             </text>
             <text
-              x={68}
-              y={y + 39}
+              x={x + 16}
+              y={94}
               fill={COLOR.muted}
               fontFamily={SANS_FONT}
-              fontSize={11.5}
+              fontSize={11.2}
             >
               {input.detail}
             </text>
@@ -300,80 +367,8 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
         );
       })}
 
-      <rect
-        x="420"
-        y="32"
-        width="1048"
-        height="272"
-        rx="18"
-        fill="#ffffff"
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.6}
-      />
-      <text
-        x="444"
-        y="68"
-        fill={COLOR.ink}
-        fontFamily={SANS_FONT}
-        fontSize={20}
-        fontWeight={700}
-      >
-        开播前配置 · 人设 L2-Nancy
-      </text>
-      <text
-        x="444"
-        y="88"
-        fill={COLOR.muted}
-        fontFamily={SANS_FONT}
-        fontSize={12.3}
-      >
-        同一份人设：文本 / 动作 / 规则进入 Omini，形象图直接交给 Vidu
-      </text>
-      {ARCHITECTURE_PERSONA_CARDS.map((card: ArchitecturePersonaCard) => (
-        <PersonaCard key={card.id} card={card} />
-      ))}
-
       <path
-        d="M 554 284 L 554 352"
-        fill="none"
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.8}
-        markerEnd="url(#arch-arrow-persona)"
-      />
-      <path
-        d="M 790 284 L 790 352"
-        fill="none"
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.8}
-        markerEnd="url(#arch-arrow-persona)"
-      />
-      <path
-        d="M 1030 284 L 1030 352"
-        fill="none"
-        stroke={COLOR.personaStroke}
-        strokeWidth={1.8}
-        markerEnd="url(#arch-arrow-persona)"
-      />
-      <path
-        d="M 1320 284 L 1320 352"
-        fill="none"
-        stroke={COLOR.viduStroke}
-        strokeWidth={1.8}
-        markerEnd="url(#arch-arrow-vidu)"
-      />
-      <text
-        x={1332}
-        y={326}
-        fill={COLOR.viduStroke}
-        fontFamily={SANS_FONT}
-        fontSize={11.5}
-        fontWeight={600}
-      >
-        不进 Omini
-      </text>
-
-      <path
-        d="M 216 304 L 216 352"
+        d="M 750 128 L 750 156"
         fill="none"
         stroke={COLOR.arrow}
         strokeWidth={2}
@@ -382,117 +377,187 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
 
       <rect
         x="32"
-        y="360"
-        width="1020"
-        height="650"
-        rx="20"
-        fill={COLOR.omniFill}
-        stroke={COLOR.omniStroke}
-        strokeWidth={2}
+        y="160"
+        width="400"
+        height="800"
+        rx="18"
+        fill="#ffffff"
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.6}
       />
       <text
         x="56"
-        y="398"
+        y="198"
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
-        fontSize={22}
+        fontSize={21}
+        fontWeight={700}
+      >
+        人设 · L2-Nancy
+      </text>
+      <text
+        x="56"
+        y="222"
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={11.5}
+      >
+        只写业务内容，Omini 再装配成 instructions + tools
+      </text>
+      {ARCHITECTURE_PERSONA_CARDS.map((card: ArchitecturePersonaCard) => (
+        <PersonaCard key={card.id} card={card} />
+      ))}
+
+      <path
+        d={`M 432 ${voiceCenter} L 472 ${voiceCenter}`}
+        fill="none"
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.8}
+        markerEnd="url(#arch-arrow-persona)"
+      />
+      <path
+        d={`M 432 ${actionCenter} L 472 ${actionCenter}`}
+        fill="none"
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.8}
+        markerEnd="url(#arch-arrow-persona)"
+      />
+      <path
+        d={`M 432 ${specialCenter} L 472 ${specialCenter}`}
+        fill="none"
+        stroke={COLOR.personaStroke}
+        strokeWidth={1.8}
+        markerEnd="url(#arch-arrow-persona)"
+      />
+
+      <rect
+        x="476"
+        y="160"
+        width="544"
+        height="800"
+        rx="18"
+        fill={COLOR.omniFill}
+        stroke={COLOR.omniStroke}
+        strokeWidth={1.8}
+      />
+      <text
+        x="500"
+        y="198"
+        fill={COLOR.ink}
+        fontFamily={SANS_FONT}
+        fontSize={21}
         fontWeight={700}
       >
         Qwen-Omni Realtime（Omini）
       </text>
       <text
-        x="56"
-        y="422"
+        x="500"
+        y="222"
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
-        fontSize={12.5}
+        fontSize={11.5}
       >
-        同一份人设，分别决定说什么 / 做什么 / 何时变化
+        把人设装配成 instructions + tools，在运行时完成 FC 调用
       </text>
-
-      {ARCHITECTURE_OMINI_ROWS.map((row: ArchitectureFlowRow) => (
+      {ARCHITECTURE_OMINI_ROWS.map((row: ArchitectureOminiRow) => (
         <OminiRow key={row.id} row={row} />
       ))}
 
-      <rect
-        x={56}
-        y={862}
-        width={972}
-        height={124}
-        rx={14}
-        fill="#fffdf7"
-        stroke={COLOR.border}
-        strokeWidth={1.4}
+      <path
+        d={`M 1020 ${voiceCenter} L 1080 ${voiceCenter}`}
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={1.8}
+        markerEnd="url(#arch-arrow)"
+      />
+      <path
+        d={`M 1020 ${actionCenter} L 1080 ${actionCenter}`}
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={1.8}
+        markerEnd="url(#arch-arrow)"
+      />
+      <path
+        d={`M 1020 ${specialCenter} L 1080 ${specialCenter}`}
+        fill="none"
+        stroke={COLOR.arrow}
+        strokeWidth={1.8}
+        markerEnd="url(#arch-arrow)"
       />
       <text
-        x={76}
-        y={890}
-        fill={COLOR.ink}
+        x={1052}
+        y={voiceCenter - 8}
+        fill={COLOR.muted}
         fontFamily={SANS_FONT}
-        fontSize={14.5}
-        fontWeight={650}
+        fontSize={10.2}
+        textAnchor="middle"
       >
-        {ARCHITECTURE_SCENARIO.title}
+        语音
       </text>
-      {ARCHITECTURE_SCENARIO.steps.map((step, index: number) => (
-        <text
-          key={step.label}
-          x={76}
-          y={916 + index * 23}
-          fill={COLOR.muted}
-          fontFamily={SANS_FONT}
-          fontSize={12.6}
-        >
-          <tspan fill={COLOR.personaStroke} fontWeight={600}>
-            {step.label}：
-          </tspan>
-          {step.detail}
-        </text>
-      ))}
+      <text
+        x={1052}
+        y={actionCenter - 8}
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={10.2}
+        textAnchor="middle"
+      >
+        动作
+      </text>
+      <text
+        x={1052}
+        y={specialCenter - 8}
+        fill={COLOR.muted}
+        fontFamily={SANS_FONT}
+        fontSize={10.2}
+        textAnchor="middle"
+      >
+        变化
+      </text>
 
       <rect
-        x="1128"
-        y="360"
-        width="340"
-        height="650"
-        rx="20"
+        x="1084"
+        y="160"
+        width="384"
+        height="800"
+        rx="18"
         fill={COLOR.viduFill}
         stroke={COLOR.viduStroke}
-        strokeWidth={2}
+        strokeWidth={1.8}
       />
       <text
-        x="1152"
-        y="398"
+        x="1108"
+        y="198"
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
-        fontSize={22}
+        fontSize={21}
         fontWeight={700}
       >
         Vidu 数字人
       </text>
       <text
-        x="1152"
-        y="422"
+        x="1108"
+        y="222"
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
-        fontSize={12.5}
+        fontSize={11.5}
       >
         按人设形象渲染
       </text>
 
       <rect
-        x="1152"
-        y="442"
-        width="292"
-        height="92"
+        x="1108"
+        y="242"
+        width="336"
+        height="132"
         rx={14}
         fill="#ffffff"
         stroke={COLOR.viduStroke}
-        strokeWidth={1.4}
+        strokeWidth={1.3}
       />
       <text
-        x="1170"
-        y="470"
+        x={1126}
+        y={270}
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
         fontSize={15}
@@ -503,117 +568,119 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       {ARCHITECTURE_VIDU_PANEL.imageLines.map((line: string, index: number) => (
         <text
           key={line}
-          x="1170"
-          y={496 + index * 21}
+          x={1126}
+          y={294 + index * 21}
           fill={COLOR.muted}
           fontFamily={SANS_FONT}
-          fontSize={12.2}
+          fontSize={11.6}
         >
           {line}
         </text>
       ))}
+      <text
+        x={1126}
+        y={350}
+        fill={COLOR.warnStroke}
+        fontFamily={SANS_FONT}
+        fontSize={11}
+        fontWeight={600}
+      >
+        {ARCHITECTURE_VIDU_PANEL.imageExample}
+      </text>
 
       <path
-        d="M 1298 534 L 1298 546"
+        d="M 1276 374 L 1276 384"
         fill="none"
         stroke={COLOR.viduStroke}
-        strokeWidth={1.6}
+        strokeWidth={1.5}
         markerEnd="url(#arch-arrow-vidu)"
       />
 
       <rect
-        x="1152"
-        y="550"
-        width="292"
-        height="172"
+        x="1108"
+        y="386"
+        width="336"
+        height="330"
         rx={14}
-        fill="#ffffff"
+        fill="#f7fcf8"
         stroke={COLOR.viduStroke}
-        strokeWidth={1.4}
+        strokeWidth={1.3}
       />
       <text
-        x="1170"
-        y="578"
+        x={1126}
+        y={414}
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
-        fontSize={15}
+        fontSize={14}
         fontWeight={650}
       >
-        {ARCHITECTURE_VIDU_PANEL.renderTitle}
+        {ARCHITECTURE_VIDU_PANEL.portsTitle}
       </text>
-      {ARCHITECTURE_VIDU_PANEL.renderLines.map((line: string, index: number) => (
-        <text
-          key={line}
-          x="1170"
-          y={604 + index * 21}
-          fill={COLOR.muted}
-          fontFamily={SANS_FONT}
-          fontSize={12.2}
-        >
-          {line}
-        </text>
+      {ARCHITECTURE_VIDU_PANEL.ports.map((port: ArchitectureViduPort, index: number) => (
+        <ViduPortCard key={port.id} port={port} y={portYs[index]} />
       ))}
 
       <path
-        d="M 1298 722 L 1298 734"
+        d="M 1276 716 L 1276 726"
         fill="none"
         stroke={COLOR.viduStroke}
-        strokeWidth={1.6}
+        strokeWidth={1.5}
         markerEnd="url(#arch-arrow-vidu)"
       />
 
       <rect
-        x="1152"
-        y="738"
-        width="292"
-        height="108"
+        x="1108"
+        y="728"
+        width="336"
+        height="100"
         rx={14}
         fill={COLOR.stageFill}
         stroke={COLOR.stageStroke}
-        strokeWidth={1.5}
+        strokeWidth={1.3}
       />
       <text
-        x="1170"
-        y="766"
+        x={1126}
+        y={756}
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
-        fontSize={15}
+        fontSize={14.5}
         fontWeight={650}
       >
         {ARCHITECTURE_VIDU_PANEL.stageTitle}
       </text>
       <text
-        x="1170"
-        y="794"
+        x={1126}
+        y={780}
         fill={COLOR.muted}
         fontFamily={SANS_FONT}
-        fontSize={12.2}
-      >
-        浏览器播放画面 + 声音
-      </text>
-      <text
-        x="1170"
-        y="816"
-        fill={COLOR.muted}
-        fontFamily={SANS_FONT}
-        fontSize={12.2}
+        fontSize={11.6}
       >
         {ARCHITECTURE_VIDU_PANEL.stageLine}
       </text>
+      <text
+        x={1126}
+        y={804}
+        fill={COLOR.warnStroke}
+        fontFamily={SANS_FONT}
+        fontSize={11}
+        fontWeight={600}
+      >
+        {ARCHITECTURE_VIDU_PANEL.stageExample}
+      </text>
 
       <rect
-        x="1152"
-        y="862"
-        width="292"
-        height="124"
+        x="1108"
+        y="840"
+        width="336"
+        height="108"
         rx={14}
         fill="#fffdf7"
         stroke={COLOR.border}
-        strokeWidth={1.3}
+        strokeWidth={1.2}
       />
       <text
-        x="1170"
-        y="890"
+        x={1126}
+        y={868}
         fill={COLOR.ink}
         fontFamily={SANS_FONT}
         fontSize={13.5}
@@ -624,66 +691,44 @@ const ArchitectureDiagram = ({ svgRef }: ArchitectureDiagramProps) => {
       {ARCHITECTURE_VIDU_PANEL.timingLines.map((line: string, index: number) => (
         <text
           key={line}
-          x="1170"
-          y={916 + index * 22}
+          x={1126}
+          y={892 + index * 20}
           fill={COLOR.muted}
           fontFamily={SANS_FONT}
-          fontSize={12.2}
+          fontSize={11.5}
         >
           {line}
         </text>
       ))}
+      <text
+        x={1126}
+        y={936}
+        fill={COLOR.warnStroke}
+        fontFamily={SANS_FONT}
+        fontSize={11}
+        fontWeight={600}
+      >
+        {ARCHITECTURE_VIDU_PANEL.timingExample}
+      </text>
 
       <path
-        d={`M 1052 ${voiceCenter} L 1122 ${voiceCenter}`}
+        d="M 232 908 L 232 990 L 1268 990 L 1268 964"
         fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={1.8}
-        markerEnd="url(#arch-arrow)"
-      />
-      <path
-        d={`M 1052 ${actionCenter} L 1122 ${actionCenter}`}
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={1.8}
-        markerEnd="url(#arch-arrow)"
-      />
-      <path
-        d={`M 1052 ${specialCenter} L 1122 ${specialCenter}`}
-        fill="none"
-        stroke={COLOR.arrow}
-        strokeWidth={1.8}
-        markerEnd="url(#arch-arrow)"
+        stroke={COLOR.viduStroke}
+        strokeWidth={1.7}
+        strokeDasharray="6 5"
+        markerEnd="url(#arch-arrow-vidu)"
       />
       <text
-        x={1090}
-        y={voiceCenter - 8}
-        fill={COLOR.muted}
+        x={760}
+        y={982}
+        fill={COLOR.viduStroke}
         fontFamily={SANS_FONT}
-        fontSize={10.5}
+        fontSize={11.2}
+        fontWeight={600}
         textAnchor="middle"
       >
-        语音
-      </text>
-      <text
-        x={1090}
-        y={actionCenter - 8}
-        fill={COLOR.muted}
-        fontFamily={SANS_FONT}
-        fontSize={10.5}
-        textAnchor="middle"
-      >
-        动作
-      </text>
-      <text
-        x={1090}
-        y={specialCenter - 8}
-        fill={COLOR.muted}
-        fontFamily={SANS_FONT}
-        fontSize={10.5}
-        textAnchor="middle"
-      >
-        变化
+        形象图只给 Vidu 渲染，不进 Omini
       </text>
     </svg>
   );
